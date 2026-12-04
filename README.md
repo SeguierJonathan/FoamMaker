@@ -71,7 +71,11 @@ Sous Edge / Chrome, Ctrl+S réécrit directement le même fichier ; sous Firefox
 
 Clair, sombre, ou automatique selon Windows (boutons en haut à droite). Le choix est mémorisé.
 
-## Lancer
+## En ligne
+
+L'application est publiée sur GitHub Pages : **https://seguierjonathan.github.io/FoamMaker/**
+
+## Lancer en local
 
 Les navigateurs bloquent les modules JavaScript ouverts directement depuis le disque : il faut un petit serveur local.
 
