@@ -25,6 +25,15 @@ class Store extends EventTarget {
 
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
+  /** Remplace tout le contenu (ouverture / nouveau projet) : l'historique repart de zéro. */
+  load(pieces) {
+    this.pieces = pieces;
+    this.selection = new Set();
+    this.undoStack = [];
+    this.redoStack = [];
+    this.emit('change', { label: 'Ouverture', load: true });
+  }
+
   snapshot() { return this.pieces.map((p) => ({ ...p })); }
 
   /** Applique une modification avec possibilité d'annulation. */

@@ -4,6 +4,7 @@ import { readDrawing } from '../io/cad2d.js';
 import { prepareProfiles, loftProfiles } from '../geometry/loft.js';
 import { transformMesh } from '../geometry/mesh.js';
 import { store, makePiece } from '../core/store.js';
+import { cssVar } from './theme.js';
 
 const COLORS = { A: '#ff7a1a', B: '#7aa2f7' };
 const saved = JSON.parse(localStorage.getItem('fm.loft') || '{}');
@@ -145,7 +146,7 @@ export function openLoftDialog(initial) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, hgt);
     if (!prepared) {
-      ctx.fillStyle = '#5d6574';
+      ctx.fillStyle = cssVar('--faint');
       ctx.font = '13px system-ui';
       ctx.textAlign = 'center';
       ctx.fillText('Choisis un fichier DXF ou DWG contenant au moins un contour fermé.', w / 2, hgt / 2);
@@ -163,7 +164,7 @@ export function openLoftDialog(initial) {
     const X = (x) => ox + x * s, Y = (y) => oy - y * s;
 
     // repère
-    ctx.strokeStyle = '#1f2430';
+    ctx.strokeStyle = cssVar('--line-2');
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0)); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), hgt); ctx.stroke();
 
@@ -246,7 +247,7 @@ function drawThumb(c, pts) {
   const pad = 10;
   const s = Math.min((c.width - pad * 2) / (maxX - minX || 1), (c.height - pad * 2) / (maxY - minY || 1));
   const ox = (c.width - (maxX - minX) * s) / 2, oy = (c.height + (maxY - minY) * s) / 2;
-  ctx.strokeStyle = '#c0caf5';
+  ctx.strokeStyle = cssVar('--text');
   ctx.lineWidth = 2;
   ctx.beginPath();
   pts.forEach((p, i) => {

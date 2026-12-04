@@ -35,7 +35,36 @@ const ICONS = {
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
   wing: '<path d="M3 15c5-6 11-7 18-6-6 2-11 4-18 6Z"/><path d="M3 15l2 3"/>',
   cursor: '<path d="m4 4 7 17 2.5-7.5L21 11z"/>',
+  filePlus: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 12v6M9 15h6"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  save: '<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3"/><rect x="7" y="13" width="10" height="8" rx="1"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
 };
+
+/**
+ * Petite fenêtre de choix. buttons : [{ label, value, kind:'primary'|'ghost'|'danger' }]
+ * Retourne la valeur du bouton cliqué, ou null (Échap / clic à côté).
+ */
+export function choiceDialog({ title, message, buttons }) {
+  return new Promise((resolve) => {
+    const root = h('div', { class: 'modal-backdrop' });
+    const done = (v) => { root.remove(); window.removeEventListener('keydown', onKey, true); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+    window.addEventListener('keydown', onKey, true);
+    root.addEventListener('mousedown', (e) => { if (e.target === root) done(null); });
+    const btns = buttons.map((b) => h('button', { class: 'btn ' + (b.kind || ''), onclick: () => done(b.value) }, b.label));
+    root.append(h('div', { class: 'modal small' },
+      h('div', { class: 'modal-head' }, h('h2', {}, title)),
+      h('div', { class: 'modal-text' }, message),
+      h('div', { class: 'modal-foot' }, ...btns),
+    ));
+    document.body.append(root);
+    const primary = btns[buttons.findIndex((b) => b.kind === 'primary')];
+    if (primary) primary.focus();
+  });
+}
 
 export function icon(name, cls = '') {
   const span = document.createElement('span');

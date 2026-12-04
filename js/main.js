@@ -1,4 +1,6 @@
 // FoamMaker — point d'entrée de la section 1 « Préparation ».
+import { getThemeMode, setThemeMode, resolvedTheme } from './ui/theme.js';
+import { createProjectMenu } from './ui/projectMenu.js';
 import { store, makePiece } from './core/store.js';
 import { selectionBounds } from './core/operations.js';
 import { Viewer } from './viewer/viewer.js';
@@ -54,11 +56,33 @@ createPiecesPanel({
 });
 createToolsPanel($('tools'), viewer);
 
+// ------------------------------------------------------------ thème
+const themeButtons = [...document.querySelectorAll('#theme-switch button')];
+const themeIcons = { light: 'sun', dark: 'moon', system: 'monitor' };
+themeButtons.forEach((b) => {
+  b.append(icon(themeIcons[b.dataset.mode]));
+  b.addEventListener('click', () => setThemeMode(b.dataset.mode));
+});
+const refreshTheme = () => {
+  themeButtons.forEach((b) => b.classList.toggle('on', b.dataset.mode === getThemeMode()));
+  viewer.setTheme(resolvedTheme());
+};
+document.addEventListener('fm:theme', refreshTheme);
+refreshTheme();
+
+// ------------------------------------------------------------ projet
+const project = createProjectMenu({
+  viewer, nameEl: $('project-name'), newBtn: $('btn-new'), openBtn: $('btn-open'), saveBtn: $('btn-save'),
+  getBounds: visibleBounds,
+});
+
 // ------------------------------------------------------------ import
 async function importFile(file) {
   const ext = file.name.toLowerCase().split('.').pop();
   try {
-    if (['step', 'stp', 'iges', 'igs'].includes(ext)) {
+    if (ext === 'foam') {
+      await project.openFile(file);
+    } else if (['step', 'stp', 'iges', 'igs'].includes(ext)) {
       const quality = $('step-quality').value;
       const items = await busy(`Lecture de ${file.name}…`, async () => readStep(await file.arrayBuffer(), file.name, quality));
       if (!items.length) return toast('Aucun volume trouvé dans ce fichier.', 'warn');

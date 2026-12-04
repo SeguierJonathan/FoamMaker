@@ -5,7 +5,11 @@ import { OrbitControls } from '../../vendor/three/addons/OrbitControls.js';
 import { toCreasedNormals } from '../../vendor/three/addons/BufferGeometryUtils.js';
 
 const ACCENT = new THREE.Color('#ff7a1a');
-const BG = new THREE.Color('#0d0f13');
+// Couleurs de la scène selon le thème de l'interface
+const THEMES = {
+  light: { bg: '#e9ecf1', gridMajor: 0xbfc6d1, gridMinor: 0xd7dce4, edge: 0x2a2f38, edgeOpacity: 0.35, ground: 0x9aa3b0 },
+  dark: { bg: '#0d0f13', gridMajor: 0x2a3040, gridMinor: 0x1a1e27, edge: 0x0b0d10, edgeOpacity: 0.55, ground: 0x1a1d24 },
+};
 const MAX_EDGE_TRIS = 400000;
 
 export class Viewer {
@@ -17,7 +21,8 @@ export class Viewer {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor(BG);
+    this.theme = THEMES[document.documentElement.dataset.theme] || THEMES.light;
+    this.renderer.setClearColor(this.theme.bg);
     this.renderer.autoClear = false;
     container.appendChild(this.renderer.domElement);
 
@@ -32,7 +37,8 @@ export class Viewer {
     this.controls.screenSpacePanning = true;
 
     // Éclairage : lumière ambiante + lumière attachée à la caméra (le modèle reste lisible sous tous les angles)
-    this.scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x1a1d24, 1.1));
+    this.hemi = new THREE.HemisphereLight(0xdfe6f0, this.theme.ground, 1.1);
+    this.scene.add(this.hemi);
     const key = new THREE.DirectionalLight(0xffffff, 1.6);
     key.position.set(0.5, 0.8, 1);
     this.camera.add(key);
@@ -68,10 +74,11 @@ export class Viewer {
     const step = niceStep(size / 20);
     const half = Math.ceil(size / 2 / step) * step;
     const divisions = Math.round((half * 2) / step);
-    const grid = new THREE.GridHelper(half * 2, divisions, 0x2a3040, 0x1a1e27);
+    const grid = new THREE.GridHelper(half * 2, divisions, this.theme.gridMajor, this.theme.gridMinor);
     grid.rotation.x = Math.PI / 2;
     grid.material.depthWrite = false;
     this.grid = grid;
+    this.gridSize = size;
     this.gridStep = step;
     this.helpers.add(grid);
   }
@@ -161,7 +168,7 @@ export class Viewer {
     let edges = null;
     if (p.mesh.indices.length / 3 <= MAX_EDGE_TRIS) {
       const eg = new THREE.EdgesGeometry(g, 30);
-      edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.55 }));
+      edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: this.theme.edge, transparent: true, opacity: this.theme.edgeOpacity }));
       this.world.add(edges);
     }
     g.dispose();
@@ -169,12 +176,13 @@ export class Viewer {
   }
 
   applySelectionStyle(it, selected) {
+    it.selected = selected;
     const m = it.mesh.material;
     m.emissive.copy(selected ? ACCENT : new THREE.Color(0));
     m.emissiveIntensity = selected ? 0.28 : 0;
     if (it.edges) {
-      it.edges.material.color.set(selected ? ACCENT : 0x0b0d10);
-      it.edges.material.opacity = selected ? 0.95 : 0.55;
+      it.edges.material.color.set(selected ? ACCENT : this.theme.edge);
+      it.edges.material.opacity = selected ? 0.95 : this.theme.edgeOpacity;
     }
   }
 
@@ -183,6 +191,17 @@ export class Viewer {
     it.mesh.geometry.dispose();
     it.mesh.material.dispose();
     if (it.edges) { this.world.remove(it.edges); it.edges.geometry.dispose(); it.edges.material.dispose(); }
+  }
+
+  /** Change les couleurs de la scène : 'light' ou 'dark'. */
+  setTheme(name) {
+    this.theme = THEMES[name] || THEMES.light;
+    this.renderer.setClearColor(this.theme.bg);
+    this.hemi.groundColor.set(this.theme.ground);
+    const g = this.grid;
+    this.buildGrid(this.gridSize || 2000);
+    if (g) this.grid.position.copy(g.position);
+    for (const it of this.items.values()) this.applySelectionStyle(it, it.selected);
   }
 
   setWireframe(on) {
@@ -239,6 +258,20 @@ export class Viewer {
     this.grid.position.set(center.x, center.y, bounds.min[2]);
     this.grid.position.x = Math.round(center.x / this.gridStep) * this.gridStep;
     this.grid.position.y = Math.round(center.y / this.gridStep) * this.gridStep;
+  }
+
+  /** État de la caméra, pour l'enregistrer dans le projet. */
+  getCameraState() {
+    return { position: this.camera.position.toArray(), target: this.controls.target.toArray() };
+  }
+
+  setCameraState(s, bounds) {
+    if (!s || !s.position || !s.target) return this.fit(bounds);
+    if (bounds) this.fit(bounds); // grille et plans de clipping adaptés au modèle
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.fromArray(s.position);
+    this.controls.target.fromArray(s.target);
+    this.controls.update();
   }
 
   setView(name, bounds) {

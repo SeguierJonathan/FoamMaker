@@ -6,6 +6,14 @@
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
+    (function () {
+      var m = localStorage.getItem('fm.theme');
+      var dark = m === 'dark' || (m !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.js" } }
   </script>
@@ -15,6 +23,12 @@
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 5v14M18 5v14" /><path class="hot" d="M6 12c3-3 9 3 12 0" /></svg>
       <span>Foam<b>Maker</b></span>
+      <div class="project">
+        <span class="project-name" id="project-name" title="Projet en cours">Sans titre</span>
+        <button class="icon-btn" id="btn-new" title="Nouveau projet"></button>
+        <button class="icon-btn" id="btn-open" title="Ouvrir un projet (Ctrl+O)"></button>
+        <button class="icon-btn" id="btn-save" title="Enregistrer (Ctrl+S) — Maj+clic : enregistrer sous"></button>
+      </div>
     </div>
     <nav class="steps" id="steps">
       <button class="step active" data-step="prep"><span class="num">1</span>Préparation</button>
@@ -25,6 +39,11 @@
     <div class="top-actions">
       <button class="icon-btn" id="btn-undo" title="Annuler (Ctrl+Z)" disabled></button>
       <button class="icon-btn" id="btn-redo" title="Rétablir (Ctrl+Y)" disabled></button>
+      <div class="theme-switch" id="theme-switch">
+        <button data-mode="light" title="Thème clair"></button>
+        <button data-mode="dark" title="Thème sombre"></button>
+        <button data-mode="system" title="Suivre Windows"></button>
+      </div>
     </div>
   </header>
 
@@ -33,10 +52,10 @@
       <section class="card">
         <h2>Importer</h2>
         <label class="dropzone" id="dropzone">
-          <input type="file" id="file-input" accept=".step,.stp,.iges,.igs,.dxf,.dwg" hidden>
+          <input type="file" id="file-input" accept=".foam,.step,.stp,.iges,.igs,.dxf,.dwg" hidden>
           <div class="dz-icon"></div>
           <div class="dz-title">Glisser un fichier ici</div>
-          <div class="dz-sub">STEP · IGES · DXF · DWG</div>
+          <div class="dz-sub">STEP · IGES · DXF · DWG · FOAM</div>
         </label>
         <div class="row gap">
           <label class="field grow">
