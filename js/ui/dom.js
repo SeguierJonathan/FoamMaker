@@ -41,7 +41,46 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
   monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  folderPlus: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  ungroup: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 13h6"/>',
+  tree: '<path d="M5 3v14a2 2 0 0 0 2 2h4"/><path d="M5 9h6"/><rect x="11" y="6" width="9" height="6" rx="1.5"/><rect x="11" y="16" width="9" height="6" rx="1.5"/>',
 };
+
+/**
+ * Demande un texte (ex. nom de groupe). suggestions : propositions cliquables.
+ * Retourne le texte saisi, ou null si annulé.
+ */
+export function promptDialog({ title, label, value = '', confirmLabel = 'OK', suggestions = [] }) {
+  return new Promise((resolve) => {
+    const root = h('div', { class: 'modal-backdrop' });
+    const input = h('input', { type: 'text', value });
+    const done = (v) => { root.remove(); window.removeEventListener('keydown', onKey, true); resolve(v); };
+    const ok = () => { const v = input.value.trim(); if (v) done(v); else input.focus(); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); done(null); }
+      if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); ok(); }
+    };
+    window.addEventListener('keydown', onKey, true);
+    root.addEventListener('mousedown', (e) => { if (e.target === root) done(null); });
+    const chips = suggestions.length
+      ? h('div', { class: 'suggestions' }, ...suggestions.map((s) => h('button', { class: 'chip-btn', onclick: () => { input.value = s; ok(); } }, s)))
+      : null;
+    root.append(h('div', { class: 'modal small' },
+      h('div', { class: 'modal-head' }, h('h2', {}, title)),
+      h('div', { class: 'modal-text' }, h('label', { class: 'field' }, h('span', {}, label), input), chips),
+      h('div', { class: 'modal-foot' },
+        h('button', { class: 'btn ghost', onclick: () => done(null) }, 'Annuler'),
+        h('button', { class: 'btn primary', onclick: ok }, confirmLabel)),
+    ));
+    document.body.append(root);
+    input.focus();
+    input.select();
+  });
+}
+
+/** Noms proposés pour les groupes d'un modèle d'avion. */
+export const GROUP_SUGGESTIONS = ['Aile', 'Aile gauche', 'Aile droite', 'Fuselage', 'Dérive', 'Stabilisateur', 'Gouvernes', 'Nez', 'Verrière', 'Nacelles'];
 
 /**
  * Petite fenêtre de choix. buttons : [{ label, value, kind:'primary'|'ghost'|'danger' }]

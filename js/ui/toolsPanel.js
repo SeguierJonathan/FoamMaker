@@ -3,6 +3,7 @@ import { h, icon, toast, busy, fmt, dimsText, numberInput, segmented } from './d
 import { store } from '../core/store.js';
 import * as ops from '../core/operations.js';
 import { meshToStl, downloadBlob, safeFileName } from '../io/stl.js';
+import { newGroupFromSelection } from './piecesPanel.js';
 
 const AXIS_I = { x: 0, y: 1, z: 2 };
 
@@ -43,6 +44,7 @@ export function createToolsPanel(root, viewer) {
       h('div', { class: 'title', title }, title),
       h('div', { class: 'dims' }, dimsText(b)),
       open.length ? h('div', { class: 'warn' }, `⚠ ${open.length === 1 && sel.length === 1 ? 'Ce volume n\'est' : open.length + ' volume(s) ne sont'} pas fermé(s) : les faces de coupe risquent d'être incomplètes.`) : null,
+      groupField(sel),
     ));
 
     root.append(
@@ -186,6 +188,16 @@ export function createToolsPanel(root, viewer) {
     }));
     items.push(sep);
 
+    if (sel.some((p) => p.groupId === null && p.source)) {
+      const auto = h('button', { class: 'btn block' }, icon('tree'), 'Grouper selon le fichier');
+      auto.title = 'Crée un groupe par sous-ensemble du fichier STEP (ex. AILE, FUSELAGE…), pour les pièces sans groupe';
+      auto.addEventListener('click', () => {
+        const n = store.groupBySource(sel.map((p) => p.id));
+        toast(n ? `${n} groupe(s) créé(s) ou complété(s).` : 'Rien à grouper.', n ? 'ok' : 'warn');
+      });
+      items.push(auto);
+    }
+
     if (sel.length > 1) {
       const merge = h('button', { class: 'btn block' }, icon('merge'), `Fusionner les ${sel.length} pièces`);
       merge.addEventListener('click', () => run('Fusion', async () => {
@@ -237,6 +249,31 @@ export function createToolsPanel(root, viewer) {
   store.addEventListener('selection', () => render());
   render();
   return { render };
+}
+
+/** Sélecteur « Groupe » de la sélection : ranger, retirer, ou créer un nouveau groupe. */
+function groupField(sel) {
+  const ids = sel.map((p) => p.id);
+  const current = new Set(sel.map((p) => p.groupId));
+  const value = current.size === 1 ? String([...current][0]) : 'mixed';
+  const select = h('select', { title: 'Groupe de la sélection' },
+    value === 'mixed' ? h('option', { value: 'mixed', selected: true, disabled: true }, 'Plusieurs groupes') : null,
+    h('option', { value: 'null', selected: value === 'null' }, '— Sans groupe —'),
+    ...store.groups.map((g) => h('option', { value: String(g.id), selected: value === String(g.id) }, g.name)),
+    h('option', { value: 'new' }, '+ Nouveau groupe…'),
+  );
+  select.addEventListener('change', async () => {
+    if (select.value === 'new') {
+      const g = await newGroupFromSelection();
+      if (!g) select.value = value;
+      return;
+    }
+    store.assignGroup(ids, select.value === 'null' ? null : Number(select.value));
+  });
+  const g = value !== 'mixed' && value !== 'null' ? store.group(Number(value)) : null;
+  return h('div', { class: 'group-field' },
+    h('span', { class: 'g-swatch' + (g ? '' : ' empty'), style: g ? { background: g.color } : {} }),
+    select);
 }
 
 function round(v) { return Math.round(v * 100) / 100; }

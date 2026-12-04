@@ -204,7 +204,7 @@ export function openLoftDialog(initial) {
         const swap = [1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
         const world = transformMesh(mesh, swap);
         const base = (slots.A.file || 'Profil').replace(/\.[^.]+$/, '');
-        store.addPieces([makePiece({ name: opts.extrude ? `${base} (extrusion)` : `${base} (A→B)`, mesh: world, group: 'Profils 2D' })], 'Volume depuis profils');
+        store.addPieces([makePiece({ name: opts.extrude ? `${base} (extrusion)` : `${base} (A→B)`, mesh: world, source: 'Profils 2D' })], 'Volume depuis profils');
       });
       close();
       toast('Volume créé. Tu peux maintenant le couper ou le diviser.');

@@ -133,7 +133,8 @@ export class Viewer {
 
   // ------------------------------------------------------------------ pièces
   /** Synchronise la scène avec la liste de pièces du store. */
-  sync(pieces, selection) {
+  /** colorOf(p) : couleur affichée (par défaut celle de la pièce, ou celle de son groupe). */
+  sync(pieces, selection, colorOf = (p) => p.color) {
     const seen = new Set();
     for (const p of pieces) {
       seen.add(p.id);
@@ -143,7 +144,8 @@ export class Viewer {
         it = this.createItem(p);
         this.items.set(p.id, it);
       }
-      if (it.color !== p.color) { it.mesh.material.color.set(p.color); it.color = p.color; }
+      const color = colorOf(p);
+      if (it.color !== color) { it.mesh.material.color.set(color); it.color = color; }
       it.mesh.visible = p.visible;
       if (it.edges) it.edges.visible = p.visible;
       this.applySelectionStyle(it, selection.has(p.id));

@@ -2,7 +2,7 @@
 // Sous Edge / Chrome, « Enregistrer » réécrit directement le même fichier (File System Access API) ;
 // ailleurs, le projet est téléchargé.
 import { h, icon, toast, busy, choiceDialog } from './dom.js';
-import { store, makePiece } from '../core/store.js';
+import { store, makePiece, makeGroup } from '../core/store.js';
 import { encodeProject, decodeProject, PROJECT_EXT } from '../io/project.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
 
@@ -46,7 +46,7 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
 
   async function newProject() {
     if (!(await confirmDiscard())) return;
-    store.load([]);
+    store.load([], []);
     Object.assign(state, { name: 'Sans titre', handle: null, data: {} });
     state.savedRevision = state.revision;
     refresh();
@@ -58,6 +58,7 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
       const blob = await busy('Enregistrement…', () => encodeProject({
         name: state.name,
         pieces: store.pieces,
+        groups: store.groups,
         view: viewer.getCameraState(),
         data: state.data,
       }));
@@ -108,8 +109,12 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
     if (!confirmed && !(await confirmDiscard())) return;
     try {
       const project = await busy(`Ouverture de ${file.name}…`, async () => decodeProject(await file.arrayBuffer()));
-      const pieces = project.pieces.map((p) => makePiece(p));
-      store.load(pieces);
+      // Identifiants de groupe renumérotés pour cette session
+      const groups = [];
+      const ids = new Map();
+      for (const g of project.groups) { const ng = makeGroup(g, groups); groups.push(ng); ids.set(g.id, ng.id); }
+      const pieces = project.pieces.map((p) => makePiece({ ...p, groupId: ids.has(p.groupId) ? ids.get(p.groupId) : null }));
+      store.load(pieces, groups);
       Object.assign(state, { name: file.name.replace(/\.foam$/i, '') || project.name, handle, data: project.data || {} });
       state.savedRevision = state.revision;
       refresh();

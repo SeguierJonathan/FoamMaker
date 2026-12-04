@@ -10,7 +10,7 @@ const MAGIC = 'FMKP';
 const VERSION = 1;
 
 /**
- * project : { name, pieces:[{name,color,group,visible,mesh}], view, data }
+ * project : { name, groups:[{id,name,color}], pieces:[{name,color,source,groupId,visible,mesh}], view, data }
  * `data` est libre : chaque section y range ses réglages (découpe, G-code, machine…).
  */
 export async function encodeProject(project) {
@@ -33,10 +33,12 @@ export async function encodeProject(project) {
     name: project.name,
     view: project.view || null,
     data: project.data || {},
+    groups: (project.groups || []).map((g) => ({ id: g.id, name: g.name, color: g.color })),
     pieces: project.pieces.map((p) => ({
       name: p.name,
       color: p.color,
-      group: p.group || '',
+      source: p.source || '',
+      groupId: p.groupId ?? null,
       visible: p.visible !== false,
       positions: addArray(p.mesh.positions instanceof Float64Array ? p.mesh.positions : Float64Array.from(p.mesh.positions)),
       indices: addArray(p.mesh.indices instanceof Uint32Array ? p.mesh.indices : Uint32Array.from(p.mesh.indices)),
@@ -58,7 +60,10 @@ export async function encodeProject(project) {
   return new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).blob();
 }
 
-/** Lit un fichier projet. Retourne { name, pieces:[{name,color,group,visible,mesh}], view, data }. */
+/**
+ * Lit un fichier projet. Retourne { name, groups, pieces:[{name,color,source,groupId,visible,mesh}], view, data }.
+ * Les identifiants de groupe sont ceux du fichier : l'appelant les renumérote.
+ */
 export async function decodeProject(buffer) {
   let bytes = new Uint8Array(buffer);
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
@@ -85,10 +90,12 @@ export async function decodeProject(buffer) {
     view: json.view || null,
     data: json.data || {},
     savedAt: json.savedAt,
+    groups: (json.groups || []).map((g) => ({ id: g.id, name: g.name, color: g.color })),
     pieces: (json.pieces || []).map((p) => ({
       name: p.name,
       color: p.color,
-      group: p.group || '',
+      source: p.source ?? p.group ?? '', // « group » : ancien nom du champ
+      groupId: p.groupId ?? null,
       visible: p.visible !== false,
       mesh: { positions: f64(p.positions), indices: u32(p.indices) },
     })),

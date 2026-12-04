@@ -78,7 +78,10 @@
             <button class="link-btn" id="btn-select-none">Aucune</button>
           </div>
         </div>
-        <input class="search" id="piece-filter" type="search" placeholder="Filtrer…">
+        <div class="row gap">
+          <input class="search grow" id="piece-filter" type="search" placeholder="Filtrer…">
+          <button class="btn" id="btn-new-group" title="Créer un groupe avec la sélection (Ctrl+G)">Groupe</button>
+        </div>
         <ul class="piece-list" id="piece-list"></ul>
       </section>
     </aside>
@@ -92,6 +95,7 @@
         <span class="sep"></span>
         <button class="chip" id="btn-fit" title="Cadrer (F)">Cadrer</button>
         <button class="chip toggle" id="btn-wire" title="Fil de fer (W)">Fil de fer</button>
+        <button class="chip toggle" id="btn-group-colors" title="Colorer les pièces selon leur groupe (G)">Couleur par groupe</button>
       </div>
       <div class="empty-state" id="empty-state">
         <div class="es-title">Aucune pièce</div>

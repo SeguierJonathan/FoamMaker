@@ -1,23 +1,36 @@
-// État de l'application : liste des pièces, sélection, historique (annuler / rétablir).
-// Les maillages sont traités comme immuables : un instantané = un tableau de références.
+// État de l'application : pièces, groupes, sélection, historique (annuler / rétablir).
+// Les maillages sont traités comme immuables : un instantané = des tableaux de références.
+//
+// Pièce  : { id, name, mesh, color, visible, groupId, source }
+//          `source` = chemin d'origine dans le fichier importé (ex. "AVION / AILE"), à titre indicatif.
+// Groupe : { id, name, color } — regroupement choisi par l'utilisateur (aile, fuselage, dérive…).
 
 const PALETTE = ['#7aa2f7', '#9ece6a', '#e0af68', '#bb9af7', '#7dcfff', '#f7768e', '#73daca', '#ff9e64', '#c0caf5', '#2ac3de'];
+const GROUP_PALETTE = ['#f26b0f', '#2f6fdb', '#3f9c35', '#9b59d0', '#d6364f', '#13a3a3', '#c49a00', '#e0559b'];
 
 let nextId = 1;
+let nextGroupId = 1;
 let colorIdx = 0;
 
 export function nextColor() {
   return PALETTE[colorIdx++ % PALETTE.length];
 }
 
-export function makePiece({ name, mesh, color, group = '', visible = true }) {
-  return { id: nextId++, name, mesh, color: color || nextColor(), group, visible };
+export function makePiece({ name, mesh, color, source = '', groupId = null, visible = true }) {
+  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible };
+}
+
+export function makeGroup({ name, color }, existing = []) {
+  const used = new Set(existing.map((g) => g.color));
+  const free = GROUP_PALETTE.find((c) => !used.has(c));
+  return { id: nextGroupId++, name, color: color || free || GROUP_PALETTE[existing.length % GROUP_PALETTE.length] };
 }
 
 class Store extends EventTarget {
   constructor() {
     super();
     this.pieces = [];
+    this.groups = [];
     this.selection = new Set();
     this.undoStack = [];
     this.redoStack = [];
@@ -26,19 +39,28 @@ class Store extends EventTarget {
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
   /** Remplace tout le contenu (ouverture / nouveau projet) : l'historique repart de zéro. */
-  load(pieces) {
+  load(pieces, groups = []) {
     this.pieces = pieces;
+    this.groups = groups;
     this.selection = new Set();
     this.undoStack = [];
     this.redoStack = [];
     this.emit('change', { label: 'Ouverture', load: true });
   }
 
-  snapshot() { return this.pieces.map((p) => ({ ...p })); }
+  snapshot() {
+    return { pieces: this.pieces.map((p) => ({ ...p })), groups: this.groups.map((g) => ({ ...g })), selection: [...this.selection] };
+  }
+  restore(s) {
+    this.pieces = s.pieces;
+    this.groups = s.groups;
+    this.selection = new Set(s.selection);
+    this.cleanSelection();
+  }
 
   /** Applique une modification avec possibilité d'annulation. */
   commit(label, mutate) {
-    this.undoStack.push({ label, pieces: this.snapshot(), selection: [...this.selection] });
+    this.undoStack.push({ label, ...this.snapshot() });
     if (this.undoStack.length > 50) this.undoStack.shift();
     this.redoStack = [];
     mutate();
@@ -49,10 +71,8 @@ class Store extends EventTarget {
   undo() {
     const s = this.undoStack.pop();
     if (!s) return null;
-    this.redoStack.push({ label: s.label, pieces: this.snapshot(), selection: [...this.selection] });
-    this.pieces = s.pieces;
-    this.selection = new Set(s.selection);
-    this.cleanSelection();
+    this.redoStack.push({ label: s.label, ...this.snapshot() });
+    this.restore(s);
     this.emit('change', { label: s.label, undo: true });
     return s.label;
   }
@@ -60,10 +80,8 @@ class Store extends EventTarget {
   redo() {
     const s = this.redoStack.pop();
     if (!s) return null;
-    this.undoStack.push({ label: s.label, pieces: this.snapshot(), selection: [...this.selection] });
-    this.pieces = s.pieces;
-    this.selection = new Set(s.selection);
-    this.cleanSelection();
+    this.undoStack.push({ label: s.label, ...this.snapshot() });
+    this.restore(s);
     this.emit('change', { label: s.label, redo: true });
     return s.label;
   }
@@ -75,6 +93,8 @@ class Store extends EventTarget {
 
   get(id) { return this.pieces.find((p) => p.id === id); }
   selected() { return this.pieces.filter((p) => this.selection.has(p.id)); }
+  group(id) { return this.groups.find((g) => g.id === id) || null; }
+  piecesOfGroup(id) { return this.pieces.filter((p) => p.groupId === id); }
 
   addPieces(pieces, label = 'Import') {
     this.commit(label, () => {
@@ -110,6 +130,77 @@ class Store extends EventTarget {
     this.commit(visible ? 'Afficher' : 'Masquer', () => {
       this.pieces = this.pieces.map((p) => (ids.includes(p.id) ? { ...p, visible } : p));
     });
+  }
+
+  // ---------------------------------------------------------------- groupes
+  /** Crée un groupe et y range les pièces données. Retourne le groupe. */
+  createGroup(name, pieceIds = []) {
+    const g = makeGroup({ name }, this.groups);
+    this.commit('Nouveau groupe', () => {
+      this.groups = [...this.groups, g];
+      this.pieces = this.pieces.map((p) => (pieceIds.includes(p.id) ? { ...p, groupId: g.id } : p));
+    });
+    return g;
+  }
+
+  /** Range des pièces dans un groupe (groupId = null : les sortir de leur groupe). */
+  assignGroup(pieceIds, groupId) {
+    const g = groupId === null ? null : this.group(groupId);
+    this.commit(g ? `Ranger dans « ${g.name} »` : 'Retirer du groupe', () => {
+      this.pieces = this.pieces.map((p) => (pieceIds.includes(p.id) ? { ...p, groupId: g ? g.id : null } : p));
+    });
+  }
+
+  updateGroup(id, patch, label = 'Modifier le groupe') {
+    this.commit(label, () => { this.groups = this.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)); });
+  }
+
+  /** Supprime le groupe ; ses pièces sont conservées (sans groupe) sauf si withPieces. */
+  deleteGroup(id, withPieces = false) {
+    this.commit(withPieces ? 'Supprimer le groupe et ses pièces' : 'Dissoudre le groupe', () => {
+      this.groups = this.groups.filter((g) => g.id !== id);
+      this.pieces = withPieces
+        ? this.pieces.filter((p) => p.groupId !== id)
+        : this.pieces.map((p) => (p.groupId === id ? { ...p, groupId: null } : p));
+    });
+  }
+
+  /** Déplace un groupe dans la liste (ordre des groupes). */
+  moveGroup(id, toIndex) {
+    this.commit('Réordonner', () => {
+      const list = this.groups.filter((g) => g.id !== id);
+      list.splice(Math.max(0, Math.min(toIndex, list.length)), 0, this.group(id));
+      this.groups = list;
+    });
+  }
+
+  /** Crée des groupes d'après l'arborescence du fichier importé (pour les pièces sans groupe). */
+  groupBySource(pieceIds) {
+    const pieces = this.pieces.filter((p) => pieceIds.includes(p.id) && p.groupId === null);
+    if (!pieces.length) return 0;
+    const paths = pieces.map((p) => (p.source || '').split(' / ').filter(Boolean));
+    // Préfixe commun (ex. le nom de l'assemblage racine) ignoré
+    let common = 0;
+    while (paths.every((s) => s.length > common && s[common] === paths[0][common])) common++;
+    const keyOf = (p, path) => path[common] || p.name;
+    const byKey = new Map();
+    pieces.forEach((p, i) => {
+      const k = keyOf(p, paths[i]);
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(p.id);
+    });
+    this.commit('Grouper selon le fichier', () => {
+      const groups = [...this.groups];
+      const assign = new Map();
+      for (const [name, ids] of byKey) {
+        let g = groups.find((x) => x.name === name);
+        if (!g) { g = makeGroup({ name }, groups); groups.push(g); }
+        for (const id of ids) assign.set(id, g.id);
+      }
+      this.groups = groups;
+      this.pieces = this.pieces.map((p) => (assign.has(p.id) ? { ...p, groupId: assign.get(p.id) } : p));
+    });
+    return byKey.size;
   }
 
   select(ids, mode = 'replace') {

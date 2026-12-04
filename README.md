@@ -33,6 +33,15 @@ Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serv
 
 Les faces de coupe sont refermées automatiquement : chaque pièce reste un volume fermé.
 
+**Groupes** (aile, fuselage, dérive…)
+- Bouton **Groupe** (Ctrl+G) : crée un groupe avec la sélection, avec des noms proposés.
+- Glisser des pièces sur un groupe (ou sur une pièce du groupe) pour les y ranger ; sur « Sans groupe » pour les en sortir.
+- Ou bien le sélecteur de groupe en haut du panneau d'outils.
+- Clic sur un groupe : sélectionne toutes ses pièces ; double-clic : renommer ; glisser un groupe sur un autre : changer l'ordre.
+- **Grouper selon le fichier** : un groupe par sous-ensemble du STEP (ex. AILE, FUSELAGE).
+- **Couleur par groupe** (G) dans la vue 3D.
+- Les pièces issues d'une coupe ou d'une division restent dans leur groupe. Les groupes sont enregistrés dans le projet.
+
 ## Projet
 
 Le bouton **Enregistrer** (Ctrl+S) crée un fichier `.foam` qui contient toutes les pièces (géométrie exacte, noms, couleurs, groupes) et la vue 3D. **Ouvrir** (Ctrl+O), ou glisser le fichier `.foam` dans la fenêtre, pour reprendre le travail. Maj+clic sur Enregistrer (ou Ctrl+Maj+S) : enregistrer sous.
@@ -61,6 +70,8 @@ Les navigateurs bloquent les modules JavaScript ouverts directement depuis le di
 | H | masquer la sélection (Alt+H : tout afficher) |
 | Suppr | supprimer la sélection |
 | Ctrl+A | tout sélectionner |
+| Ctrl+G | nouveau groupe avec la sélection |
+| G | couleur par groupe |
 | Ctrl+S / Ctrl+Maj+S | enregistrer / enregistrer sous |
 | Ctrl+O | ouvrir un projet |
 

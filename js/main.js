@@ -7,7 +7,7 @@ import { Viewer } from './viewer/viewer.js';
 import { readStep } from './io/step.js';
 import { readDrawing } from './io/cad2d.js';
 import { h, icon, toast, busy, fmt, dimsText } from './ui/dom.js';
-import { createPiecesPanel } from './ui/piecesPanel.js';
+import { createPiecesPanel, newGroupFromSelection } from './ui/piecesPanel.js';
 import { createToolsPanel } from './ui/toolsPanel.js';
 import { openLoftDialog } from './ui/loftDialog.js';
 import { countOpenEdges } from './geometry/mesh.js';
@@ -25,8 +25,16 @@ viewer.onPick = (id, e) => {
   store.select([id], multi ? 'toggle' : 'replace');
 };
 
+// Couleurs d'affichage : celles des pièces, ou celles de leur groupe (gris si sans groupe)
+let groupColors = localStorage.getItem('fm.groupColors') === '1';
+const colorOf = (p) => {
+  if (!groupColors) return p.color;
+  const g = store.group(p.groupId);
+  return g ? g.color : '#9aa1ad';
+};
+
 function syncViewer() {
-  viewer.sync(store.pieces, store.selection);
+  viewer.sync(store.pieces, store.selection, colorOf);
   $('empty-state').classList.toggle('hidden', store.pieces.length > 0);
   updateStatus();
 }
@@ -52,7 +60,7 @@ function updateStatus() {
 // ------------------------------------------------------------ panneaux
 createPiecesPanel({
   list: $('piece-list'), count: $('piece-count'), filter: $('piece-filter'),
-  selectAll: $('btn-select-all'), selectNone: $('btn-select-none'),
+  selectAll: $('btn-select-all'), selectNone: $('btn-select-none'), newGroupBtn: $('btn-new-group'),
 });
 createToolsPanel($('tools'), viewer);
 
@@ -86,7 +94,7 @@ async function importFile(file) {
       const quality = $('step-quality').value;
       const items = await busy(`Lecture de ${file.name}…`, async () => readStep(await file.arrayBuffer(), file.name, quality));
       if (!items.length) return toast('Aucun volume trouvé dans ce fichier.', 'warn');
-      const pieces = items.map((it) => makePiece({ name: it.name, mesh: it.mesh, color: it.color, group: it.group }));
+      const pieces = items.map((it) => makePiece({ name: it.name, mesh: it.mesh, color: it.color, source: it.group }));
       store.addPieces(pieces, 'Import ' + file.name);
       viewer.fit(visibleBounds());
       const open = items.filter((it) => countOpenEdges(it.mesh) > 0).length;
@@ -124,6 +132,15 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
 $('btn-fit').addEventListener('click', () => viewer.fit(focusBounds()));
 const wire = $('btn-wire');
 wire.addEventListener('click', () => { wire.classList.toggle('on'); viewer.setWireframe(wire.classList.contains('on')); });
+const gc = $('btn-group-colors');
+gc.classList.toggle('on', groupColors);
+gc.addEventListener('click', () => {
+  groupColors = !groupColors;
+  gc.classList.toggle('on', groupColors);
+  localStorage.setItem('fm.groupColors', groupColors ? '1' : '0');
+  syncViewer();
+  if (groupColors && !store.groups.length) toast('Aucun groupe pour l’instant : sélectionne des pièces puis clique sur « Groupe » (Ctrl+G).', 'warn', 6000);
+});
 
 // ------------------------------------------------------------ annuler / rétablir
 const undoBtn = $('btn-undo'), redoBtn = $('btn-redo');
@@ -151,6 +168,8 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'escape') store.select([]);
   else if (k === 'f') viewer.fit(focusBounds());
   else if (k === 'w') wire.click();
+  else if (k === 'g' && ctrl) { e.preventDefault(); newGroupFromSelection(); }
+  else if (k === 'g') gc.click();
   else if (k === 'h' && store.selection.size) store.setVisible([...store.selection], false);
   else if (k === 'h' && e.altKey) store.setVisible(store.pieces.map((p) => p.id), true);
 });

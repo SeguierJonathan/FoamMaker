@@ -52,7 +52,7 @@ export function cutPieces(pieces, normal, point) {
     if (!r.capped) capped = false;
     const parts = [r.below, r.above].filter(Boolean);
     if (parts.length < 2) { created.push(p); continue; } // le plan ne traverse pas la pièce
-    parts.forEach((m, i) => created.push(makePiece({ name: `${p.name} · ${i + 1}`, mesh: m, color: i === 0 ? p.color : nextColor(), group: p.group })));
+    parts.forEach((m, i) => created.push(makePiece({ name: `${p.name} · ${i + 1}`, mesh: m, color: i === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId })));
   }
   return { created, capped };
 }
@@ -75,7 +75,7 @@ export function slicePieces(pieces, axis, cuts) {
     const r = sliceAlong(p.mesh, AXES[axis], cuts);
     if (!r.capped) capped = false;
     if (r.pieces.length < 2) { created.push(p); continue; }
-    r.pieces.forEach((m, k) => created.push(makePiece({ name: `${p.name} · T${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), group: p.group })));
+    r.pieces.forEach((m, k) => created.push(makePiece({ name: `${p.name} · T${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId })));
   }
   return { created, capped };
 }
@@ -85,14 +85,14 @@ export function separatePieces(pieces) {
   for (const p of pieces) {
     const parts = splitConnected(p.mesh);
     if (parts.length < 2) { created.push(p); continue; }
-    parts.forEach((m, k) => created.push(makePiece({ name: `${p.name} · ${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), group: p.group })));
+    parts.forEach((m, k) => created.push(makePiece({ name: `${p.name} · ${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId })));
   }
   return created;
 }
 
 export function mergePieces(pieces, name) {
   const mesh = weldMesh(mergeMeshes(pieces.map((p) => p.mesh)), 1e-4);
-  return makePiece({ name: name || pieces[0].name, mesh, color: pieces[0].color, group: pieces[0].group });
+  return makePiece({ name: name || pieces[0].name, mesh, color: pieces[0].color, source: pieces[0].source, groupId: pieces[0].groupId });
 }
 
 /** Matrice 4x4 column-major de rotation de `deg` autour de `axis`, centrée sur `c`. */
@@ -137,6 +137,7 @@ export function mirrorCopies(pieces, axis) {
     name: `${p.name} (miroir)`,
     mesh: transformMesh(transformMesh(p.mesh, m), t),
     color: nextColor(),
-    group: p.group,
+    source: p.source,
+    groupId: p.groupId,
   }));
 }
