@@ -1,0 +1,5 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #1e1e1e; color: #eee; }
+header { padding: 1rem 2rem; background: #2b2b2b; border-bottom: 2px solid #e85d04; }
+header h1 { color: #e85d04; }
+main { padding: 2rem; }
