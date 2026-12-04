@@ -3,7 +3,7 @@ import { h, icon, toast, busy, numberInput, segmented, choiceDialog } from './do
 import { Viewer } from '../viewer/viewer.js';
 import { machines } from '../machine/machineStore.js';
 import { MachineModel } from '../machine/machineModel.js';
-import { defaultMachine, normalizeMachine, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS } from '../machine/machine.js';
+import { defaultMachine, normalizeMachine, placeTable, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS } from '../machine/machine.js';
 import { readMeshFile } from '../io/meshImport.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
 
@@ -75,7 +75,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
 
   async function newDraft() {
     if (!(await confirmLeaveDraft())) return;
-    draft = defaultMachine(machines.machines.length ? `Machine ${machines.machines.length + 1}` : 'Ma machine');
+    draft = placeTable(defaultMachine(machines.machines.length ? `Machine ${machines.machines.length + 1}` : 'Ma machine'));
     isNew = true;
     savedJson = '';
     firstFit = true;
@@ -117,6 +117,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
       let o = draft;
       for (const k of keys.slice(0, -1)) o = o[k];
       o[keys[keys.length - 1]] = v;
+      placeTable(draft);
       updateHeader();
       scheduleRebuild();
       if (rerender) renderForm();
@@ -167,11 +168,13 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
         h('div', { class: 'grid2' },
           num('Largeur (le long du fil)', 'table.width', 'mm', 10),
           num('Profondeur (le long de X)', 'table.depth', 'mm', 10),
-          num('Position depuis le chariot gauche', 'table.offsetW', 'mm', 5, 'Distance entre le point d\'attache gauche du fil et le bord gauche de la table'),
-          num('Position depuis l\'origine X', 'table.offsetX', 'mm', 5, 'Distance entre X = 0 et le bord avant de la table'),
           num('Hauteur du dessus', 'table.top', 'mm', 1, 'Hauteur du dessus de la table par rapport au fil en position Y = 0 (négatif = sous le fil)'),
           num('Épaisseur', 'table.thickness', 'mm', 1),
         ),
+        tablePlacement('W', 'Position le long du fil', 'Centrée entre les chariots', 'table.offsetW', 'Depuis le chariot gauche',
+          'Distance entre le point d’attache gauche du fil et le bord gauche de la table'),
+        tablePlacement('X', 'Position le long du rail (X)', 'Centrée sur la course X', 'table.offsetX', 'Depuis l’origine X (début du rail)',
+          'Distance entre X = 0 et le bord avant de la table'),
       ),
       draft.type === '4axes-rot' ? section('Plateau tournant',
         h('div', { class: 'grid2' },
@@ -196,7 +199,29 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
         h('p', { class: 'hint small' }, 'Chaque partie peut être remplacée par ton propre fichier STL ou OBJ, en mm, dessiné en position d\'origine (X = 0, Y = 0). Les parties mobiles suivent les axes en simulation.')),
     );
     updateHeader();
+
+    /** Table centrée (calcul automatique) ou décalée (cote saisie). */
+    function tablePlacement(axis, title, centeredLabel, path, offsetLabel, hint) {
+      const key = 'center' + axis;
+      const centered = draft.table[key];
+      return h('div', { class: 'field table-place' },
+        h('span', {}, title),
+        segmented([['center', 'Centrée'], ['offset', 'Décalée']], centered ? 'center' : 'offset', (v) => set('table.' + key, v === 'center', true)),
+        centered
+          ? h('p', { class: 'hint small', id: 'tbl-info-' + axis }, '')
+          : num(offsetLabel, path, 'mm', 5, hint),
+      );
+    }
   }
+
+  function tableInfo() {
+    const t = draft.table;
+    const w = formEl.querySelector('#tbl-info-W');
+    if (w) w.textContent = `Centrée entre les chariots : bord gauche à ${fmtNum(t.offsetW)} mm du chariot gauche.`;
+    const x = formEl.querySelector('#tbl-info-X');
+    if (x) x.textContent = `Centrée sur la course X : bord avant à X = ${fmtNum(t.offsetX)} mm.`;
+  }
+  const fmtNum = (v) => String(Math.round(v * 10) / 10);
 
   function axisFields(set) {
     const list = [['x', 'Gauche horizontal (X)'], ['y', 'Gauche vertical (Y)'], ['u', 'Droit horizontal (U)'], ['v', 'Droit vertical (V)']];
@@ -264,6 +289,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
     if (!t) return;
     t.textContent = (draft.name || 'Sans nom') + (isNew ? ' (nouvelle)' : dirty() ? ' •' : '');
     formEl.querySelector('#mh-sub').textContent = machineSummary(draft);
+    tableInfo();
     const issues = checkMachine(draft);
     const box = formEl.querySelector('#mh-issues');
     box.innerHTML = '';

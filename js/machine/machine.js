@@ -38,7 +38,8 @@ export function defaultMachine(name = 'Ma machine') {
     controller: 'fluidnc',
     travel: { x: 1000, y: 500 },          // courses utiles des chariots
     span: 1200,                           // distance entre les deux chariots (longueur du fil)
-    table: { width: 1000, depth: 800, offsetX: 50, offsetW: 100, top: -5, thickness: 20 },
+    // centerW / centerX : table centrée entre les chariots / sur la course X (sinon offsetW / offsetX saisis)
+    table: { width: 1000, depth: 800, centerW: true, centerX: true, offsetX: 100, offsetW: 100, top: -5, thickness: 20 },
     axes: { x: 'X', y: 'Y', u: 'Z', v: 'A' }, // lettres des axes dans le G-code
     feed: { cut: 300, rapid: 1200 },      // mm/min
     rotary: { diameter: 400, centerX: 450, centerW: 600, axis: 'B' },
@@ -50,18 +51,30 @@ export function defaultMachine(name = 'Ma machine') {
 /** Complète un profil (anciens profils, import) avec les valeurs par défaut. */
 export function normalizeMachine(m) {
   const d = defaultMachine(m.name || 'Machine');
-  return {
+  // Profils créés avant l'option « centrée » : on garde la position saisie
+  const legacy = m.table && !('centerW' in m.table);
+  const table = { ...d.table, ...(legacy ? { centerW: false, centerX: false } : {}), ...(m.table || {}) };
+  return placeTable({
     ...d,
     ...m,
     travel: { ...d.travel, ...(m.travel || {}) },
-    table: { ...d.table, ...(m.table || {}) },
+    table,
     axes: { ...d.axes, ...(m.axes || {}) },
     feed: { ...d.feed, ...(m.feed || {}) },
     rotary: { ...d.rotary, ...(m.rotary || {}) },
     models: { ...(m.models || {}) },
     id: m.id || d.id,
-  };
+  });
 }
+
+/** Calcule la position de la table quand elle est centrée (modifie et retourne la machine). */
+export function placeTable(m) {
+  const t = m.table;
+  if (t.centerW) t.offsetW = round2((m.span - t.width) / 2);
+  if (t.centerX) t.offsetX = round2((m.travel.x - t.depth) / 2);
+  return m;
+}
+const round2 = (v) => Math.round(v * 100) / 100;
 
 /** Problèmes bloquants ou avertissements sur un profil. */
 export function checkMachine(m) {

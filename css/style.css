@@ -455,3 +455,6 @@ input[type="color"] { width: 100%; height: 32px; border: 1px solid var(--line-2)
 .axes-bar { border-radius: 14px; row-gap: 6px; }
 .axes-title { width: 100%; text-align: center; }
 .axis-slider input { width: 96px; }
+.table-place { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.table-place > span { font-weight: 550; }
+.table-place .hint { margin: 0; }
