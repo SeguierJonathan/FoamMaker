@@ -58,7 +58,7 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - Type : 4 axes XY + UV, 2 axes, 4 axes + plateau tournant. Contrôleur : FluidNC ou GRBL.
 - Courses X / Y, distance entre les chariots (longueur du fil), table (dimensions, position, hauteur), lettres des axes, vitesses.
 - Modèle 3D simple généré automatiquement ; chaque partie (bâti, table, tours, chariots, plateau) peut être remplacée par un STL / OBJ, avec décalage, rotation, échelle et couleur. Curseurs pour tester les axes.
-- Export / import d'une machine (fichier , modèles 3D inclus) pour la sauvegarder ou la partager.
+- Export / import d'une machine (fichier `.fmmachine`, modèles 3D inclus) pour la sauvegarder ou la partager.
 - Sans machine enregistrée, la page Découpe ouvre la création de machine.
 
 ## Projet
