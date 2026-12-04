@@ -75,6 +75,10 @@ Clair, sombre, ou automatique selon Windows (boutons en haut à droite). Le choi
 
 L'application est publiée sur GitHub Pages : **https://seguierjonathan.github.io/FoamMaker/**
 
+## Mise à jour du site
+
+GitHub Pages garde chaque fichier 10 minutes en cache, séparément. Pour que le navigateur recharge toujours un ensemble cohérent, `node tools/stamp.mjs` ajoute une empreinte (`?v=…`) à chaque module dans l'importmap de `index.html`. À lancer avant chaque commit.
+
 ## Lancer en local
 
 Les navigateurs bloquent les modules JavaScript ouverts directement depuis le disque : il faut un petit serveur local.

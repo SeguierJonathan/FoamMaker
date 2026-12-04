@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=6e0fd379">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -15,7 +15,37 @@
     })();
   </script>
   <script type="importmap">
-    { "imports": { "three": "./vendor/three/three.module.js" } }
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "./js/core/db.js": "./js/core/db.js?v=351b9cba",
+        "./js/core/operations.js": "./js/core/operations.js?v=6a18fcdc",
+        "./js/core/store.js": "./js/core/store.js?v=110f6225",
+        "./js/cut/job.js": "./js/cut/job.js?v=c55b1134",
+        "./js/geometry/curves.js": "./js/geometry/curves.js?v=cf18ae2a",
+        "./js/geometry/loft.js": "./js/geometry/loft.js?v=18ebc281",
+        "./js/geometry/mesh.js": "./js/geometry/mesh.js?v=5ec9834f",
+        "./js/geometry/split.js": "./js/geometry/split.js?v=823cd850",
+        "./js/io/cad2d.js": "./js/io/cad2d.js?v=666b5de3",
+        "./js/io/meshImport.js": "./js/io/meshImport.js?v=11248ce0",
+        "./js/io/project.js": "./js/io/project.js?v=ffd56e43",
+        "./js/io/step.js": "./js/io/step.js?v=7d24ac8b",
+        "./js/io/stl.js": "./js/io/stl.js?v=b3ca3dac",
+        "./js/machine/machine.js": "./js/machine/machine.js?v=7445955d",
+        "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=cf9cfa28",
+        "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=c9c8cf3a",
+        "./js/main.js": "./js/main.js?v=f04b66f0",
+        "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=68d8475c",
+        "./js/ui/dom.js": "./js/ui/dom.js?v=496ef9f7",
+        "./js/ui/loftDialog.js": "./js/ui/loftDialog.js?v=ad6bbb70",
+        "./js/ui/machinePage.js": "./js/ui/machinePage.js?v=370005de",
+        "./js/ui/piecesPanel.js": "./js/ui/piecesPanel.js?v=3d523c81",
+        "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=61313c3c",
+        "./js/ui/theme.js": "./js/ui/theme.js?v=d271e390",
+        "./js/ui/toolsPanel.js": "./js/ui/toolsPanel.js?v=c1801fa8",
+        "./js/viewer/viewer.js": "./js/viewer/viewer.js?v=eae76cd5"
+      }
+    }
   </script>
 </head>
 <body>
@@ -165,6 +195,6 @@
   <div class="toasts" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=f04b66f0"></script>
 </body>
 </html>
