@@ -128,4 +128,6 @@ vendor/                 bibliothèques tierces (copiées, aucune installation)
 | [dxf-parser](https://github.com/gdsestimating/dxf-parser) | lecture DXF | MIT |
 | [libredwg-web](https://github.com/mlightcad/libredwg-web) (LibreDWG) | lecture DWG | **GPL-3.0** |
 
-⚠ La lecture DWG utilise LibreDWG, sous licence GPL-3.0 : si FoamMaker est distribué avec ce module, le projet doit lui aussi être distribué sous une licence compatible GPL-3.0.
+## Licence
+
+FoamMaker est distribué sous licence **GNU GPL-3.0** (voir [LICENSE](LICENSE)), compatible avec LibreDWG utilisé pour la lecture DWG. Chaque bibliothèque tierce garde sa propre licence (tableau ci-dessus).
