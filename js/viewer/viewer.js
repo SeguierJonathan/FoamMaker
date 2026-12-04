@@ -61,8 +61,11 @@ export class Viewer {
     this.resize();
 
     const loop = () => {
-      this.controls.update();
-      this.render();
+      // Vue masquée (autre page) : rien à dessiner
+      if (this.container.offsetParent) {
+        this.controls.update();
+        this.render();
+      }
       requestAnimationFrame(loop);
     };
     loop();

@@ -1,0 +1,259 @@
+// Page « Découpe » : choix de la pièce, orientation, bloc de mousse et placement sur la machine.
+import * as THREE from 'three';
+import { h, icon, toast, fmt, numberInput, segmented } from './dom.js';
+import { Viewer } from '../viewer/viewer.js';
+import { store } from '../core/store.js';
+import { machines } from '../machine/machineStore.js';
+import { MachineModel } from '../machine/machineModel.js';
+import { machineSummary } from '../machine/machine.js';
+import { cutSettings, defaultCut, layoutJob, worstLevel } from '../cut/job.js';
+
+const ACCENT = '#f26b0f';
+
+export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMachines }) {
+  const viewer = new Viewer(viewEl);
+  let currentId = null;
+  let model = null;
+  let modelFor = null;   // identifiant + date de la machine affichée
+  const scene = new THREE.Group();
+  viewer.scene.add(scene);
+  let fitted = false;
+
+  const machine = () => machines.current;
+  const piece = () => store.get(currentId);
+
+  // ---------------------------------------------------------------- machine
+  function renderMachine() {
+    machineEl.innerHTML = '';
+    const m = machine();
+    const select = h('select', {},
+      ...machines.machines.map((x) => h('option', { value: x.id, selected: m && x.id === m.id }, x.name)));
+    select.addEventListener('change', () => machines.setCurrent(select.value));
+    machineEl.append(
+      h('h2', {}, 'Machine'),
+      m ? h('div', { class: 'row gap' }, h('div', { class: 'grow' }, select),
+        h('button', { class: 'btn', onclick: onManageMachines, title: 'Créer ou modifier une machine' }, 'Gérer')) : null,
+      m ? h('div', { class: 'p-sub' }, machineSummary(m)) : h('button', { class: 'btn primary block', onclick: onManageMachines }, 'Créer ma machine'),
+    );
+  }
+
+  async function syncModel() {
+    const m = machine();
+    const key = m ? m.id + (m.updatedAt || '') : null;
+    if (key === modelFor) return;
+    modelFor = key;
+    if (model) { viewer.scene.remove(model.root); model.dispose(); model = null; }
+    if (!m) return;
+    model = new MachineModel(m);
+    viewer.scene.add(model.root);
+    await model.ready;
+    fitted = false;
+    renderScene();
+  }
+
+  // ---------------------------------------------------------------- liste des pièces
+  function renderList() {
+    listEl.innerHTML = '';
+    if (!store.pieces.length) {
+      listEl.append(h('li', { class: 'list-empty' }, 'Aucune pièce : prépare d\'abord ton modèle dans la section 1.'));
+      return;
+    }
+    const m = machine();
+    const row = (p, indent) => {
+      let status = '';
+      if (m) {
+        const lvl = worstLevel(layoutJob(p, m).checks);
+        status = h('span', { class: 'status-dot ' + lvl, title: lvl === 'ok' ? 'Prête' : lvl === 'warn' ? 'À vérifier' : 'Ne passe pas' });
+      }
+      const li = h('li', { class: 'piece' + (indent ? ' indent' : '') + (p.id === currentId ? ' sel' : '') },
+        h('span', { class: 'swatch', style: { background: p.color } }),
+        h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, p.name), h('div', { class: 'p-sub' }, p.cut ? 'réglée' : 'réglages par défaut')),
+        status);
+      li.addEventListener('click', () => { currentId = p.id; fitted = false; renderAll(); });
+      return li;
+    };
+    for (const g of store.groups) {
+      const pieces = store.piecesOfGroup(g.id);
+      if (!pieces.length) continue;
+      listEl.append(h('li', { class: 'group-row static' }, h('span', { class: 'g-swatch', style: { background: g.color } }), h('span', { class: 'g-name' }, g.name), h('span', { class: 'g-count' }, pieces.length)));
+      for (const p of pieces) listEl.append(row(p, true));
+    }
+    const loose = store.pieces.filter((p) => p.groupId === null);
+    if (loose.length && store.groups.length) listEl.append(h('li', { class: 'group-row static loose' }, h('span', { class: 'g-swatch empty' }), h('span', { class: 'g-name' }, 'Sans groupe'), h('span', { class: 'g-count' }, loose.length)));
+    for (const p of loose) listEl.append(row(p, store.groups.length > 0));
+  }
+
+  // ---------------------------------------------------------------- réglages
+  function update(mutator, label, key) {
+    const p = piece();
+    const c = structuredClone(cutSettings(p));
+    mutator(c);
+    store.updatePiece(p.id, { cut: c }, label, key ? `cut:${p.id}:${key}` : null);
+  }
+
+  function renderTools() {
+    toolsEl.innerHTML = '';
+    const p = piece();
+    const m = machine();
+    if (!p) { toolsEl.append(h('div', { class: 'card' }, h('h2', {}, 'Réglages'), h('p', { class: 'hint' }, 'Choisis une pièce dans la liste.'))); return; }
+    if (!m) { toolsEl.append(h('div', { class: 'card' }, h('h2', {}, 'Réglages'), h('p', { class: 'hint' }, 'Aucune machine : crée-la dans la page Machine.'))); return; }
+    const job = layoutJob(p, m);
+    const c = job.cut;
+    const B = c.block;
+    const g = store.group(p.groupId);
+
+    const num = (label, value, onInput, { unit = 'mm', step = 1, key, hint } = {}) => {
+      const n = numberInput({ value: round(value), step, unit, onInput: (v) => onInput(v, key) });
+      return h('label', { class: 'field', title: hint || '' }, h('span', {}, label), n.wrap);
+    };
+    const sec = (title, ico, ...body) => h('section', { class: 'tool open-static' }, h('div', { class: 'tool-title' }, icon(ico), title), h('div', { class: 'tool-body' }, ...body));
+
+    // En-tête
+    toolsEl.append(h('div', { class: 'tool-head' },
+      h('div', { class: 'title' }, p.name),
+      h('div', { class: 'dims' }, `Pièce ${fmt(job.piece.size[0])} × ${fmt(job.piece.size[1])} × ${fmt(job.piece.size[2])} mm (X × fil × hauteur)`),
+      g ? h('div', { class: 'p-sub' }, `Groupe : ${g.name}`) : null,
+    ));
+
+    // Orientation
+    toolsEl.append(sec('Orientation', 'rotate',
+      h('div', { class: 'field' }, h('span', {}, 'Axe de la pièce le long du fil'),
+        segmented([['x', 'X'], ['y', 'Y'], ['z', 'Z']], c.wireAxis, (v) => update((cc) => { cc.wireAxis = v; cc.place = { x: null, w: null }; }, 'Orientation'))),
+      h('div', { class: 'field' }, h('span', {}, 'Rotation autour du fil'),
+        segmented([[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']].map(([v, l]) => [String(v), l]), String(c.rotation), (v) => update((cc) => { cc.rotation = +v; }, 'Orientation'))),
+      h('label', { class: 'check' }, (() => {
+        const cb = h('input', { type: 'checkbox', checked: c.flip });
+        cb.addEventListener('change', () => update((cc) => { cc.flip = cb.checked; }, 'Orientation'));
+        return cb;
+      })(), 'Retourner (inverser gauche / droite)'),
+    ));
+
+    // Bloc
+    const blockBody = [segmented([['auto', 'Automatique'], ['manual', 'Manuel']], B.mode, (v) => update((cc) => {
+      cc.block.mode = v;
+      if (v === 'manual' && !cc.block.size) cc.block.size = { x: round(job.block.size[0]), w: round(job.block.size[1]), y: round(job.block.size[2]) };
+    }, 'Mode du bloc'))];
+    if (B.mode === 'manual') {
+      blockBody.push(
+        h('p', { class: 'hint small' }, 'Dimensions du bloc de mousse dont tu disposes.'),
+        h('div', { class: 'grid3' },
+          num('Profondeur (X)', job.block.size[0], (v) => update((cc) => { cc.block.size.x = v; }, 'Bloc', 'bx'), { step: 5 }),
+          num('Longueur (fil)', job.block.size[1], (v) => update((cc) => { cc.block.size.w = v; }, 'Bloc', 'bw'), { step: 5 }),
+          num('Hauteur', job.block.size[2], (v) => update((cc) => { cc.block.size.y = v; }, 'Bloc', 'by'), { step: 5 })),
+        h('p', { class: 'hint small' }, 'Position de la pièce dans le bloc (centrée par défaut) :'),
+        h('div', { class: 'grid3' },
+          num('Décalage X', B.offset.x, (v) => update((cc) => { cc.block.offset.x = v; }, 'Bloc', 'ox')),
+          num('Le long du fil', B.offset.w, (v) => update((cc) => { cc.block.offset.w = v; }, 'Bloc', 'ow')),
+          num('Hauteur', B.offset.y, (v) => update((cc) => { cc.block.offset.y = v; }, 'Bloc', 'oy'))),
+        num('Marge sous la pièce', B.marginBottom, (v) => update((cc) => { cc.block.marginBottom = v; }, 'Bloc', 'mb')),
+      );
+    } else {
+      blockBody.push(
+        h('p', { class: 'hint small' }, 'Le bloc est calculé à partir de la pièce et des marges.'),
+        h('div', { class: 'grid2' },
+          num('Marge avant / arrière (X)', B.margin, (v) => update((cc) => { cc.block.margin = v; }, 'Bloc', 'm')),
+          num('Marge aux extrémités', B.marginEnds, (v) => update((cc) => { cc.block.marginEnds = v; }, 'Bloc', 'me')),
+          num('Marge dessus', B.marginTop, (v) => update((cc) => { cc.block.marginTop = v; }, 'Bloc', 'mt')),
+          num('Marge dessous', B.marginBottom, (v) => update((cc) => { cc.block.marginBottom = v; }, 'Bloc', 'mb'))),
+      );
+    }
+    blockBody.push(h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[0])} × ${fmt(job.block.size[1])} × ${fmt(job.block.size[2])} mm`)));
+    toolsEl.append(sec('Bloc de mousse', 'layers', ...blockBody));
+
+    // Placement
+    const t = m.table;
+    toolsEl.append(sec('Placement sur la table', 'cursor',
+      h('div', { class: 'grid2' },
+        num('Depuis le chariot gauche', job.block.min[1], (v) => update((cc) => { cc.place.w = v; }, 'Placement', 'pw'), { step: 5, hint: 'Distance entre l\'attache gauche du fil et la face gauche du bloc' }),
+        num('Depuis l\'origine X', job.block.min[0], (v) => update((cc) => { cc.place.x = v; }, 'Placement', 'px'), { step: 5, hint: 'Distance entre X = 0 et la face avant du bloc' })),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn', onclick: () => update((cc) => { cc.place = { x: null, w: null }; }, 'Placement') }, 'Centrer'),
+        h('button', { class: 'btn', onclick: () => update((cc) => { cc.place.x = t.offsetX; }, 'Placement') }, 'Bord avant'),
+        h('button', { class: 'btn', onclick: () => update((cc) => { cc.place.w = t.offsetW; }, 'Placement') }, 'Bord gauche')),
+    ));
+
+    // Vérifications
+    toolsEl.append(sec('Vérifications', 'cursor', ...job.checks.map((ck) => h('div', { class: 'check-line ' + ck.level },
+      h('span', { class: 'status-dot ' + ck.level }), ck.text))));
+
+    // Appliquer au groupe
+    if (g && store.piecesOfGroup(g.id).length > 1) {
+      const btn = h('button', { class: 'btn block' }, `Appliquer orientation et bloc à tout « ${g.name} »`);
+      btn.addEventListener('click', () => {
+        const src = cutSettings(p);
+        const ids = store.piecesOfGroup(g.id).map((x) => x.id);
+        store.setCut(ids, (x) => ({ ...cutSettings(x), wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
+        toast(`Réglages appliqués aux ${ids.length} pièces du groupe.`);
+      });
+      toolsEl.append(h('div', { class: 'card' }, btn, h('p', { class: 'hint small' }, 'Le placement reste centré pour les autres pièces.')));
+    }
+    if (p.cut) {
+      toolsEl.append(h('div', { class: 'card' }, h('button', { class: 'btn ghost block', onclick: () => store.updatePiece(p.id, { cut: defaultCut(p) }, 'Réglages par défaut') }, 'Revenir aux réglages par défaut')));
+    }
+  }
+
+  // ---------------------------------------------------------------- scène : bloc + pièce
+  function renderScene() {
+    for (const o of [...scene.children]) { scene.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); }
+    const p = piece();
+    const m = machine();
+    if (!m) return;
+    if (p) {
+      const job = layoutJob(p, m);
+      // Bloc de mousse translucide
+      const b = job.block;
+      const geo = new THREE.BoxGeometry(...b.size);
+      const block = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#cfe3ff', transparent: true, opacity: 0.28, depthWrite: false, roughness: 0.9 }));
+      block.position.set(...b.min.map((v, k) => v + b.size[k] / 2));
+      const lvl = worstLevel(job.checks);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: lvl === 'error' ? '#d6364f' : lvl === 'warn' ? '#c49a00' : '#2f6fdb' }));
+      edges.position.copy(block.position);
+      // Pièce
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(job.mesh.positions), 3));
+      pg.setIndex(new THREE.BufferAttribute(job.mesh.indices, 1));
+      pg.computeVertexNormals();
+      const pm = new THREE.Mesh(pg.toNonIndexed(), new THREE.MeshStandardMaterial({ color: (store.group(p.groupId) || p).color || ACCENT, roughness: 0.6, side: THREE.DoubleSide }));
+      pm.geometry.computeVertexNormals();
+      pg.dispose();
+      block.renderOrder = 5;
+      scene.add(pm, block, edges);
+      if (model) model.setPose({ x: Math.max(0, Math.min(m.travel.x, b.min[0] - 20)), y: Math.max(0, Math.min(m.travel.y, b.max[2] + 20)) });
+    }
+    if (!fitted && model) { viewer.setView('iso', model.bounds()); fitted = true; }
+  }
+
+  function renderAll() {
+    if (!piece() && store.pieces.length) currentId = store.pieces[0].id;
+    renderMachine();
+    renderList();
+    renderTools();
+    renderScene();
+  }
+
+  store.addEventListener('change', () => { if (viewEl.offsetParent) renderAll(); });
+  machines.addEventListener('change', async () => { if (viewEl.offsetParent) { await syncModel(); renderAll(); } });
+
+  async function open() {
+    await machines.ready;
+    await syncModel();
+    renderAll();
+  }
+
+  /** Vues : iso / face / dessus / droite sur la machine entière, « bloc » cadre le bloc de mousse. */
+  function setView(name) {
+    if (!model) return;
+    const p = piece();
+    if (name === 'bloc' && p) {
+      const b = layoutJob(p, machine()).block;
+      const bounds = { min: b.min, max: b.max, size: b.size, center: b.min.map((v, k) => v + b.size[k] / 2) };
+      viewer.setView('iso', bounds);
+      return;
+    }
+    viewer.setView(name, model.bounds());
+  }
+
+  return { open, viewer, setView };
+}
+
+function round(v) { return Math.round((v ?? 0) * 100) / 100; }

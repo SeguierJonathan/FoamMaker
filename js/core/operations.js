@@ -3,6 +3,11 @@ import { makePiece, nextColor } from './store.js';
 import { splitByPlane, sliceAlong } from '../geometry/split.js';
 import { splitConnected, mergeMeshes, weldMesh, transformMesh, boundsOfMany, computeBounds, countOpenEdges } from '../geometry/mesh.js';
 
+/** Les morceaux issus d'une coupe gardent l'orientation et le mode de bloc, mais pas le placement. */
+function inheritCut(p) {
+  return p.cut ? { ...p.cut, place: { x: null, w: null } } : null;
+}
+
 export const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 const AXIS_INDEX = { x: 0, y: 1, z: 2 };
 
@@ -52,7 +57,7 @@ export function cutPieces(pieces, normal, point) {
     if (!r.capped) capped = false;
     const parts = [r.below, r.above].filter(Boolean);
     if (parts.length < 2) { created.push(p); continue; } // le plan ne traverse pas la pièce
-    parts.forEach((m, i) => created.push(makePiece({ name: `${p.name} · ${i + 1}`, mesh: m, color: i === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId })));
+    parts.forEach((m, i) => created.push(makePiece({ name: `${p.name} · ${i + 1}`, mesh: m, color: i === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p) })));
   }
   return { created, capped };
 }
@@ -75,7 +80,7 @@ export function slicePieces(pieces, axis, cuts) {
     const r = sliceAlong(p.mesh, AXES[axis], cuts);
     if (!r.capped) capped = false;
     if (r.pieces.length < 2) { created.push(p); continue; }
-    r.pieces.forEach((m, k) => created.push(makePiece({ name: `${p.name} · T${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId })));
+    r.pieces.forEach((m, k) => created.push(makePiece({ name: `${p.name} · T${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p) })));
   }
   return { created, capped };
 }
@@ -85,14 +90,14 @@ export function separatePieces(pieces) {
   for (const p of pieces) {
     const parts = splitConnected(p.mesh);
     if (parts.length < 2) { created.push(p); continue; }
-    parts.forEach((m, k) => created.push(makePiece({ name: `${p.name} · ${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId })));
+    parts.forEach((m, k) => created.push(makePiece({ name: `${p.name} · ${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p) })));
   }
   return created;
 }
 
 export function mergePieces(pieces, name) {
   const mesh = weldMesh(mergeMeshes(pieces.map((p) => p.mesh)), 1e-4);
-  return makePiece({ name: name || pieces[0].name, mesh, color: pieces[0].color, source: pieces[0].source, groupId: pieces[0].groupId });
+  return makePiece({ name: name || pieces[0].name, mesh, color: pieces[0].color, source: pieces[0].source, groupId: pieces[0].groupId, cut: inheritCut(pieces[0]) });
 }
 
 /** Matrice 4x4 column-major de rotation de `deg` autour de `axis`, centrée sur `c`. */

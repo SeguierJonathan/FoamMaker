@@ -40,6 +40,7 @@ export async function encodeProject(project) {
       source: p.source || '',
       groupId: p.groupId ?? null,
       visible: p.visible !== false,
+      cut: p.cut || null,
       positions: addArray(p.mesh.positions instanceof Float64Array ? p.mesh.positions : Float64Array.from(p.mesh.positions)),
       indices: addArray(p.mesh.indices instanceof Uint32Array ? p.mesh.indices : Uint32Array.from(p.mesh.indices)),
     })),
@@ -97,6 +98,7 @@ export async function decodeProject(buffer) {
       source: p.source ?? p.group ?? '', // « group » : ancien nom du champ
       groupId: p.groupId ?? null,
       visible: p.visible !== false,
+      cut: p.cut || null,
       mesh: { positions: f64(p.positions), indices: u32(p.indices) },
     })),
   };

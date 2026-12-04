@@ -1,7 +1,8 @@
 // État de l'application : pièces, groupes, sélection, historique (annuler / rétablir).
 // Les maillages sont traités comme immuables : un instantané = des tableaux de références.
 //
-// Pièce  : { id, name, mesh, color, visible, groupId, source }
+// Pièce  : { id, name, mesh, color, visible, groupId, source, cut }
+//           = réglages de découpe (orientation, bloc, placement), voir cut/job.js
 //          `source` = chemin d'origine dans le fichier importé (ex. "AVION / AILE"), à titre indicatif.
 // Groupe : { id, name, color } — regroupement choisi par l'utilisateur (aile, fuselage, dérive…).
 
@@ -16,8 +17,8 @@ export function nextColor() {
   return PALETTE[colorIdx++ % PALETTE.length];
 }
 
-export function makePiece({ name, mesh, color, source = '', groupId = null, visible = true }) {
-  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible };
+export function makePiece({ name, mesh, color, source = '', groupId = null, visible = true, cut = null }) {
+  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut };
 }
 
 export function makeGroup({ name, color }, existing = []) {
@@ -59,8 +60,13 @@ class Store extends EventTarget {
   }
 
   /** Applique une modification avec possibilité d'annulation. */
-  commit(label, mutate) {
-    this.undoStack.push({ label, ...this.snapshot() });
+  commit(label, mutate, coalesceKey = null) {
+    // Plusieurs modifications rapides du même réglage (saisie au clavier) = une seule étape d'annulation
+    const last = this.undoStack[this.undoStack.length - 1];
+    const now = Date.now();
+    if (!(coalesceKey && last && last.key === coalesceKey && now - last.time < 1500)) {
+      this.undoStack.push({ label, key: coalesceKey, time: now, ...this.snapshot() });
+    } else last.time = now;
     if (this.undoStack.length > 50) this.undoStack.shift();
     this.redoStack = [];
     mutate();
@@ -120,9 +126,16 @@ class Store extends EventTarget {
   }
 
   /** Modification d'attributs (nom, visibilité, couleur). */
-  updatePiece(id, patch, label = 'Modification') {
+  updatePiece(id, patch, label = 'Modification', coalesceKey = null) {
     this.commit(label, () => {
       this.pieces = this.pieces.map((p) => (p.id === id ? { ...p, ...patch } : p));
+    }, coalesceKey);
+  }
+
+  /** Applique les mêmes réglages de découpe à plusieurs pièces. */
+  setCut(ids, makeCut, label = 'Réglages de découpe') {
+    this.commit(label, () => {
+      this.pieces = this.pieces.map((p) => (ids.includes(p.id) ? { ...p, cut: makeCut(p) } : p));
     });
   }
 

@@ -1,0 +1,179 @@
+// Modèle 3D d'une machine : géométrie simple générée depuis les dimensions,
+// chaque partie pouvant être remplacée par un fichier STL / OBJ importé.
+// Repère de la vue : x = X machine, y = W (le long du fil), z = Y machine (hauteur).
+import * as THREE from 'three';
+import { PARTS } from './machine.js';
+import { machines } from './machineStore.js';
+
+const COLORS = {
+  frame: '#8a929e', table: '#c8b291', leftTower: '#4b5563', rightTower: '#4b5563',
+  leftCarriage: '#2f6fdb', rightCarriage: '#2f6fdb', rotary: '#6b7280', wire: '#ff3b1f',
+};
+
+export class MachineModel {
+  constructor(machine) {
+    this.machine = machine;
+    this.root = new THREE.Group();
+    this.nodes = {};
+    for (const p of PARTS) {
+      const n = new THREE.Group();
+      n.name = p.id;
+      this.nodes[p.id] = n;
+      this.root.add(n);
+    }
+    this.wire = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLORS.wire }));
+    this.wire.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    this.root.add(this.wire);
+    this.pose = { x: 0, y: 0, u: 0, v: 0, r: 0 };
+    this.ready = this.build();
+  }
+
+  /** Construit (ou reconstruit) toutes les parties. */
+  async build() {
+    const m = this.machine;
+    for (const p of PARTS) {
+      const node = this.nodes[p.id];
+      clear(node);
+      node.visible = !p.onlyFor || p.onlyFor === m.type;
+      const ref = m.models[p.id];
+      if (ref && ref.meshId) {
+        const rec = await machines.getMesh(ref.meshId);
+        if (rec) { node.add(importedPart(rec, ref, COLORS[p.id])); continue; }
+      }
+      if (ref && ref.hidden) continue;
+      node.add(defaultPart(p.id, m));
+    }
+    this.setPose(this.pose);
+  }
+
+  /** Position des axes (mm). r : rotation du plateau en degrés. */
+  setPose({ x = 0, y = 0, u = x, v = y, r = 0 } = {}) {
+    const m = this.machine;
+    if (m.type === '2axes') { u = x; v = y; }
+    this.pose = { x, y, u, v, r };
+    this.nodes.leftTower.position.set(x, 0, 0);
+    this.nodes.leftCarriage.position.set(x, 0, y);
+    this.nodes.rightTower.position.set(u, 0, 0);
+    this.nodes.rightCarriage.position.set(u, 0, v);
+    this.nodes.rotary.traverse((ch) => { if (ch.userData.spin) ch.rotation.z = (r * Math.PI) / 180; });
+    const a = this.wire.geometry.attributes.position;
+    a.setXYZ(0, x, 0, y);
+    a.setXYZ(1, u, m.span, v);
+    a.needsUpdate = true;
+    this.wire.geometry.computeBoundingSphere();
+  }
+
+  /** Boîte englobante de la machine (pour cadrer la vue). */
+  bounds() {
+    const m = this.machine;
+    const base = baseZ(m);
+    return {
+      min: [-150, -120, base - 40],
+      max: [m.travel.x + 150, m.span + 120, m.travel.y + 160],
+      get size() { return [this.max[0] - this.min[0], this.max[1] - this.min[1], this.max[2] - this.min[2]]; },
+      get center() { return [0, 1, 2].map((k) => (this.min[k] + this.max[k]) / 2); },
+    };
+  }
+
+  dispose() {
+    this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  }
+}
+
+// ------------------------------------------------------------------ géométrie par défaut
+function baseZ(m) { return m.table.top - m.table.thickness - 80; }
+
+function defaultPart(id, m) {
+  const g = new THREE.Group();
+  const span = m.span, tx = m.travel.x, ty = m.travel.y;
+  const z0 = baseZ(m);
+  const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.15, ...o });
+  const box = (x0, x1, w0, w1, h0, h1, material) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, w1 - w0, h1 - h0), material);
+    b.position.set((x0 + x1) / 2, (w0 + w1) / 2, (h0 + h1) / 2);
+    return b;
+  };
+  const side = 60; // les tours sont à l'extérieur de la zone du fil
+  switch (id) {
+    case 'frame': {
+      const mt = mat(COLORS.frame);
+      // Deux rails le long de X (sous chaque tour) et deux traverses
+      g.add(box(-120, tx + 120, -side - 30, -side + 30, z0, z0 + 40, mt));
+      g.add(box(-120, tx + 120, span + side - 30, span + side + 30, z0, z0 + 40, mt));
+      g.add(box(-120, -80, -side - 30, span + side + 30, z0, z0 + 40, mt));
+      g.add(box(tx + 80, tx + 120, -side - 30, span + side + 30, z0, z0 + 40, mt));
+      break;
+    }
+    case 'table': {
+      const t = m.table;
+      g.add(box(t.offsetX, t.offsetX + t.depth, t.offsetW, t.offsetW + t.width, t.top - t.thickness, t.top, mat(COLORS.table, { roughness: 0.9, metalness: 0 })));
+      // pieds
+      const leg = mat(COLORS.frame);
+      for (const x of [t.offsetX + 20, t.offsetX + t.depth - 20]) for (const w of [t.offsetW + 20, t.offsetW + t.width - 20]) {
+        g.add(box(x - 15, x + 15, w - 15, w + 15, z0 + 40, t.top - t.thickness, leg));
+      }
+      break;
+    }
+    case 'leftTower':
+    case 'rightTower': {
+      const w = id === 'leftTower' ? -side : span + side;
+      const mt = mat(COLORS[id]);
+      g.add(box(-60, 60, w - 35, w + 35, z0 + 40, z0 + 70, mt));           // patin sur le rail
+      g.add(box(-20, 20, w - 20, w + 20, z0 + 70, ty + 140, mt));          // colonne
+      break;
+    }
+    case 'leftCarriage':
+    case 'rightCarriage': {
+      const left = id === 'leftCarriage';
+      const w = left ? -side : span + side;
+      const mt = mat(COLORS[id]);
+      g.add(box(-35, 35, w - 30, w + 30, -25, 25, mt));                    // chariot sur la colonne
+      g.add(box(-8, 8, Math.min(w, left ? 0 : span), Math.max(w, left ? 0 : span), -6, 6, mt)); // bras porte-fil
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), mat(COLORS.wire));
+      tip.position.set(0, left ? 0 : span, 0);
+      g.add(tip);
+      break;
+    }
+    case 'rotary': {
+      const r = m.rotary;
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(r.diameter / 2, r.diameter / 2, 12, 64), mat(COLORS.rotary));
+      plate.rotation.x = Math.PI / 2;
+      const spin = new THREE.Group();
+      spin.userData.spin = true;
+      spin.position.set(r.centerX, r.centerW, m.table.top + 6);
+      spin.add(plate);
+      const mark = box(0, r.diameter / 2 - 10, -4, 4, 6, 8, mat('#f26b0f'));
+      spin.add(mark);
+      g.add(spin);
+      break;
+    }
+    default:
+  }
+  g.traverse((o) => { if (o.isMesh) o.userData.machinePart = id; });
+  return g;
+}
+
+// ------------------------------------------------------------------ partie importée
+function importedPart(rec, ref, fallbackColor) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(rec.positions instanceof Float32Array ? rec.positions : Float32Array.from(rec.positions), 3));
+  geo.setIndex(new THREE.BufferAttribute(rec.indices, 1));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: ref.color || fallbackColor, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
+  const holder = new THREE.Group();
+  const s = ref.scale || 1;
+  const r = ref.rotation || [0, 0, 0];
+  const o = ref.offset || [0, 0, 0];
+  mesh.scale.setScalar(s);
+  mesh.rotation.set((r[0] * Math.PI) / 180, (r[1] * Math.PI) / 180, (r[2] * Math.PI) / 180);
+  holder.position.set(o[0], o[1], o[2]);
+  holder.add(mesh);
+  return holder;
+}
+
+function clear(node) {
+  for (const c of [...node.children]) {
+    node.remove(c);
+    c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  }
+}

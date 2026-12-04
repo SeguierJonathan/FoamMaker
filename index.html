@@ -32,9 +32,9 @@
     </div>
     <nav class="steps" id="steps">
       <button class="step active" data-step="prep"><span class="num">1</span>Préparation</button>
-      <button class="step" data-step="cut" disabled title="Bientôt"><span class="num">2</span>Découpe</button>
+      <button class="step" data-step="cut"><span class="num">2</span>Découpe</button>
       <button class="step" data-step="gcode" disabled title="Bientôt"><span class="num">3</span>G-code</button>
-      <button class="step" data-step="machine" disabled title="Bientôt"><span class="num">⚙</span>Machine</button>
+      <button class="step" data-step="machine"><span class="num">⚙</span>Machine</button>
     </nav>
     <div class="top-actions">
       <button class="icon-btn" id="btn-undo" title="Annuler (Ctrl+Z)" disabled></button>
@@ -105,6 +105,40 @@
     </section>
 
     <aside class="panel right" id="tools"></aside>
+  </main>
+
+  <main class="workspace hidden" id="cut">
+    <aside class="panel left">
+      <section class="card" id="cut-machine"></section>
+      <section class="card grow-card">
+        <h2>Pièces à découper</h2>
+        <ul class="piece-list" id="cut-list"></ul>
+      </section>
+    </aside>
+    <section class="viewport" id="cut-view">
+      <div class="view-toolbar" id="cut-toolbar">
+        <button class="chip" data-cut-view="iso">Iso</button>
+        <button class="chip" data-cut-view="face">Face</button>
+        <button class="chip" data-cut-view="dessus">Dessus</button>
+        <button class="chip" data-cut-view="droite">Côté</button>
+        <span class="sep"></span>
+        <button class="chip" data-cut-view="bloc">Bloc</button>
+      </div>
+    </section>
+    <aside class="panel right" id="cut-tools"></aside>
+  </main>
+
+  <main class="workspace hidden" id="machine">
+    <aside class="panel left">
+      <section class="card grow-card">
+        <h2>Mes machines</h2>
+        <div class="machine-list" id="machine-list"></div>
+      </section>
+    </aside>
+    <section class="viewport" id="machine-view">
+      <div class="axes-bar" id="machine-axes"></div>
+    </section>
+    <aside class="panel right wide" id="machine-form"></aside>
   </main>
 
   <div class="overlay hidden" id="busy">

@@ -8,9 +8,9 @@ Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serv
 | # | Section | État |
 |---|---------|------|
 | 1 | **Préparation** : import, découpe du modèle en pièces | ✅ disponible |
-| 2 | Découpe : placement des pièces dans le bloc, trajectoires | à venir |
+| 2 | **Découpe** : orientation, bloc de mousse, placement sur la machine | ✅ étape 1 (trajectoire et simulation à venir) |
 | 3 | G-code : génération et export | à venir |
-| ⚙ | Machine : dimensions, axes, firmware | à venir |
+| ⚙ | **Machine** : dimensions, table, axes, modèle 3D | ✅ disponible |
 
 ### 1. Préparation
 
@@ -41,6 +41,25 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - **Grouper selon le fichier** : un groupe par sous-ensemble du STEP (ex. AILE, FUSELAGE).
 - **Couleur par groupe** (G) dans la vue 3D.
 - Les pièces issues d'une coupe ou d'une division restent dans leur groupe. Les groupes sont enregistrés dans le projet.
+
+### 2. Découpe
+
+- Choix de la pièce (rangée par groupes), une pièce par bloc.
+- Orientation : quel axe de la pièce passe le long du fil, rotation autour du fil, retournement.
+- Bloc de mousse **automatique** (pièce + marges) ou **manuel** (dimensions du bloc dont tu disposes, position de la pièce dedans).
+- Placement sur la table (centré, contre un bord, ou cotes précises).
+- Vérifications : le bloc tient entre les chariots, sur la table, et la pièce reste dans les courses X / Y.
+- « Appliquer à tout le groupe » pour régler toutes les pièces d'un groupe d'un coup.
+- Les réglages sont enregistrés dans le projet.
+
+### ⚙ Machine
+
+- Plusieurs machines enregistrées dans le navigateur (elles restent d'un démarrage à l'autre), une machine active, bascule en un clic.
+- Type : 4 axes XY + UV, 2 axes, 4 axes + plateau tournant. Contrôleur : FluidNC ou GRBL.
+- Courses X / Y, distance entre les chariots (longueur du fil), table (dimensions, position, hauteur), lettres des axes, vitesses.
+- Modèle 3D simple généré automatiquement ; chaque partie (bâti, table, tours, chariots, plateau) peut être remplacée par un STL / OBJ, avec décalage, rotation, échelle et couleur. Curseurs pour tester les axes.
+- Export / import d'une machine (fichier , modèles 3D inclus) pour la sauvegarder ou la partager.
+- Sans machine enregistrée, la page Découpe ouvre la création de machine.
 
 ## Projet
 

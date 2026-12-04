@@ -10,6 +10,9 @@ import { h, icon, toast, busy, fmt, dimsText } from './ui/dom.js';
 import { createPiecesPanel, newGroupFromSelection } from './ui/piecesPanel.js';
 import { createToolsPanel } from './ui/toolsPanel.js';
 import { openLoftDialog } from './ui/loftDialog.js';
+import { createCutPage } from './ui/cutPage.js';
+import { createMachinePage } from './ui/machinePage.js';
+import { machines } from './machine/machineStore.js';
 import { countOpenEdges } from './geometry/mesh.js';
 
 const $ = (id) => document.getElementById(id);
@@ -73,9 +76,36 @@ themeButtons.forEach((b) => {
 });
 const refreshTheme = () => {
   themeButtons.forEach((b) => b.classList.toggle('on', b.dataset.mode === getThemeMode()));
-  viewer.setTheme(resolvedTheme());
+  for (const v of [viewer, cutPage.viewer, machinePage.viewer]) v.setTheme(resolvedTheme());
 };
 document.addEventListener('fm:theme', refreshTheme);
+
+// ------------------------------------------------------------ sections (Préparation / Découpe / Machine)
+let section = 'prep';
+async function showSection(name) {
+  if (name === section) return;
+  if (section === 'machine' && !(await machinePage.confirmLeave())) return;
+  await machines.ready;
+  if (name === 'cut' && !machines.current) {
+    toast('Aucune machine enregistrée : crée d’abord ta machine.', 'warn', 6000);
+    name = 'machine';
+  }
+  section = name;
+  for (const id of ['prep', 'cut', 'machine']) $(id).classList.toggle('hidden', id !== name);
+  document.querySelectorAll('#steps .step').forEach((b) => b.classList.toggle('active', b.dataset.step === name));
+  if (name === 'cut') cutPage.open();
+  if (name === 'machine') machinePage.open();
+}
+const machinePage = createMachinePage({
+  listEl: $('machine-list'), formEl: $('machine-form'), viewEl: $('machine-view'), axesEl: $('machine-axes'),
+  onUse: () => {},
+});
+const cutPage = createCutPage({
+  machineEl: $('cut-machine'), listEl: $('cut-list'), toolsEl: $('cut-tools'), viewEl: $('cut-view'),
+  onManageMachines: () => showSection('machine'),
+});
+document.querySelectorAll('#steps .step').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) showSection(b.dataset.step); }));
+document.querySelectorAll('[data-cut-view]').forEach((b) => b.addEventListener('click', () => cutPage.setView(b.dataset.cutView)));
 refreshTheme();
 
 // ------------------------------------------------------------ projet
@@ -158,12 +188,15 @@ redoBtn.addEventListener('click', () => store.redo());
 
 // ------------------------------------------------------------ raccourcis clavier
 document.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, select, textarea') || $('modal-root').childElementCount) return;
+  if (e.target.closest('input, select, textarea') || $('modal-root').childElementCount || document.querySelector('.modal-backdrop')) return;
   const ctrl = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
-  if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
-  else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
-  else if (ctrl && k === 'a') { e.preventDefault(); store.select(store.pieces.filter((p) => p.visible).map((p) => p.id)); }
+  if (section === 'machine') return; // la machine se modifie en brouillon, sans historique
+  // Annuler / rétablir : Préparation et Découpe
+  if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); return; }
+  if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); return; }
+  if (section !== 'prep') return;
+  if (ctrl && k === 'a') { e.preventDefault(); store.select(store.pieces.filter((p) => p.visible).map((p) => p.id)); }
   else if (k === 'delete' && store.selection.size) store.removePieces([...store.selection]);
   else if (k === 'escape') store.select([]);
   else if (k === 'f') viewer.fit(focusBounds());
