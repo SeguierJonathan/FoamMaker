@@ -106,6 +106,16 @@ const cutPage = createCutPage({
 });
 document.querySelectorAll('#steps .step').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) showSection(b.dataset.step); }));
 document.querySelectorAll('[data-cut-view]').forEach((b) => b.addEventListener('click', () => cutPage.setView(b.dataset.cutView)));
+document.querySelectorAll('[data-machine-view]').forEach((b) => b.addEventListener('click', () => machinePage.setView(b.dataset.machineView)));
+
+// Perspective / parallèle : un seul réglage pour toutes les vues, mémorisé
+function setProjection(mode) {
+  for (const v of [viewer, cutPage.viewer, machinePage.viewer]) v.setProjection(mode);
+  document.querySelectorAll('[data-projection]').forEach((b) => b.classList.toggle('on', b.dataset.projection === mode));
+  localStorage.setItem('fm.projection', mode);
+}
+document.querySelectorAll('[data-projection]').forEach((b) => b.addEventListener('click', () => setProjection(b.dataset.projection)));
+setProjection(localStorage.getItem('fm.projection') === 'ortho' ? 'ortho' : 'perspective');
 refreshTheme();
 
 // ------------------------------------------------------------ projet
@@ -191,6 +201,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, select, textarea') || $('modal-root').childElementCount || document.querySelector('.modal-backdrop')) return;
   const ctrl = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
+  if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey) { setProjection(viewer.projection === 'ortho' ? 'perspective' : 'ortho'); return; }
   if (section === 'machine') return; // la machine se modifie en brouillon, sans historique
   // Annuler / rétablir : Préparation et Découpe
   if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); return; }

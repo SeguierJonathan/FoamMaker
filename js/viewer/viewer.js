@@ -27,9 +27,12 @@ export class Viewer {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(40, 1, 1, 100000);
-    this.camera.up.set(0, 0, 1);
-    this.camera.position.set(600, -900, 600);
+    // Deux caméras : perspective et parallèle (orthographique), une seule active à la fois
+    this.persp = new THREE.PerspectiveCamera(40, 1, 1, 100000);
+    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 100000);
+    for (const cam of [this.persp, this.ortho]) { cam.up.set(0, 0, 1); cam.position.set(600, -900, 600); }
+    this.orthoHalf = 500;   // demi-hauteur visible en vue parallèle (zoom = 1)
+    this.camera = this.persp;
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -110,8 +113,51 @@ export class Viewer {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.aspect = w / h;
+    this.updateProjection();
+  }
+
+  /** Met à jour le cadrage des deux caméras (proportions de la vue, demi-hauteur en parallèle). */
+  updateProjection() {
+    const a = this.aspect || 1;
+    this.persp.aspect = a;
+    this.persp.updateProjectionMatrix();
+    const o = this.ortho, hh = this.orthoHalf;
+    o.left = -hh * a; o.right = hh * a; o.top = hh; o.bottom = -hh;
+    o.updateProjectionMatrix();
+  }
+
+  get projection() { return this.camera === this.ortho ? 'ortho' : 'perspective'; }
+
+  /** Bascule perspective / parallèle en gardant le même point de vue et la même taille apparente. */
+  setProjection(mode) {
+    const next = mode === 'ortho' ? this.ortho : this.persp;
+    if (next === this.camera) return;
+    const prev = this.camera;
+    const target = this.controls.target;
+    const dist = prev.position.distanceTo(target);
+    const tan = Math.tan(THREE.MathUtils.degToRad(this.persp.fov / 2));
+    if (next === this.ortho) {
+      this.orthoHalf = dist * tan;
+      next.zoom = 1;
+    } else {
+      // Taille apparente en parallèle -> distance équivalente en perspective
+      const half = this.orthoHalf / prev.zoom;
+      const dir = new THREE.Vector3().subVectors(prev.position, target).normalize();
+      prev.position.copy(target.clone().add(dir.multiplyScalar(half / tan)));
+    }
+    next.position.copy(prev.position);
+    next.quaternion.copy(prev.quaternion);
+    next.up.copy(prev.up);
+    next.near = prev.near; next.far = prev.far;
+    // La lumière principale suit la caméra active
+    for (const ch of [...prev.children]) next.add(ch);
+    this.scene.remove(prev);
+    this.scene.add(next);
+    this.camera = next;
+    this.controls.object = next;
+    this.updateProjection();
+    this.controls.update();
   }
 
   render() {
@@ -251,12 +297,13 @@ export class Viewer {
     const radius = Math.max(1, 0.5 * Math.hypot(...bounds.size));
     const dir = viewDir ? new THREE.Vector3(...viewDir).normalize()
       : new THREE.Vector3().subVectors(this.camera.position, this.controls.target).normalize();
-    const dist = radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.1;
+    const dist = radius / Math.sin(THREE.MathUtils.degToRad(this.persp.fov / 2)) * 1.1;
     this.controls.target.copy(center);
     this.camera.position.copy(center.clone().add(dir.multiplyScalar(dist)));
-    this.camera.near = Math.max(0.1, dist / 1000);
-    this.camera.far = dist * 100;
-    this.camera.updateProjectionMatrix();
+    for (const cam of [this.persp, this.ortho]) { cam.near = Math.max(0.1, dist / 1000); cam.far = dist * 100; }
+    this.orthoHalf = radius * 1.1;
+    this.ortho.zoom = 1;
+    this.updateProjection();
     // Grille dimensionnée sur le modèle
     const extent = Math.max(bounds.size[0], bounds.size[1], 100) * 2.5;
     this.buildGrid(extent);

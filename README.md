@@ -90,6 +90,7 @@ Les navigateurs bloquent les modules JavaScript ouverts directement depuis le di
 | Double-clic sur une pièce | renommer |
 | F | cadrer la sélection |
 | W | fil de fer |
+| P | vue perspective ou parallèle (toutes les pages) |
 | H | masquer la sélection (Alt+H : tout afficher) |
 | Suppr | supprimer la sélection |
 | Ctrl+A | tout sélectionner |

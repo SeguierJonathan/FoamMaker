@@ -354,5 +354,12 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
     else newDraft();
   }
 
-  return { open, confirmLeave: confirmLeaveDraft, viewer };
+  /** Vues standard sur la machine (iso, face, dessus, droite) ou cadrage simple. */
+  function setView(name) {
+    if (!model) return;
+    if (name === 'fit') viewer.fit(model.bounds());
+    else viewer.setView(name, model.bounds());
+  }
+
+  return { open, confirmLeave: confirmLeaveDraft, viewer, setView };
 }

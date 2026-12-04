@@ -96,6 +96,9 @@
         <button class="chip" id="btn-fit" title="Cadrer (F)">Cadrer</button>
         <button class="chip toggle" id="btn-wire" title="Fil de fer (W)">Fil de fer</button>
         <button class="chip toggle" id="btn-group-colors" title="Colorer les pièces selon leur groupe (G)">Couleur par groupe</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
       </div>
       <div class="empty-state" id="empty-state">
         <div class="es-title">Aucune pièce</div>
@@ -120,9 +123,12 @@
         <button class="chip" data-cut-view="iso">Iso</button>
         <button class="chip" data-cut-view="face">Face</button>
         <button class="chip" data-cut-view="dessus">Dessus</button>
-        <button class="chip" data-cut-view="droite">Côté</button>
+        <button class="chip" data-cut-view="droite">Droite</button>
         <span class="sep"></span>
         <button class="chip" data-cut-view="bloc">Bloc</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
       </div>
     </section>
     <aside class="panel right" id="cut-tools"></aside>
@@ -136,6 +142,17 @@
       </section>
     </aside>
     <section class="viewport" id="machine-view">
+      <div class="view-toolbar">
+        <button class="chip" data-machine-view="iso">Iso</button>
+        <button class="chip" data-machine-view="face">Face</button>
+        <button class="chip" data-machine-view="dessus">Dessus</button>
+        <button class="chip" data-machine-view="droite">Droite</button>
+        <span class="sep"></span>
+        <button class="chip" data-machine-view="fit" title="Cadrer toute la machine">Cadrer</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
       <div class="axes-bar" id="machine-axes"></div>
     </section>
     <aside class="panel right wide" id="machine-form"></aside>
