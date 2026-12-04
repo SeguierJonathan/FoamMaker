@@ -1,0 +1,291 @@
+// Vue 3D (three.js) : affichage des pièces, sélection à la souris, aperçu des plans de coupe.
+// Convention : Z vers le haut, unités en mm.
+import * as THREE from 'three';
+import { OrbitControls } from '../../vendor/three/addons/OrbitControls.js';
+import { toCreasedNormals } from '../../vendor/three/addons/BufferGeometryUtils.js';
+
+const ACCENT = new THREE.Color('#ff7a1a');
+const BG = new THREE.Color('#0d0f13');
+const MAX_EDGE_TRIS = 400000;
+
+export class Viewer {
+  constructor(container) {
+    this.container = container;
+    this.items = new Map(); // id -> { mesh, edges, meshRef, color }
+    this.onPick = null;
+    this.wireframe = false;
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setClearColor(BG);
+    this.renderer.autoClear = false;
+    container.appendChild(this.renderer.domElement);
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(40, 1, 1, 100000);
+    this.camera.up.set(0, 0, 1);
+    this.camera.position.set(600, -900, 600);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.12;
+    this.controls.screenSpacePanning = true;
+
+    // Éclairage : lumière ambiante + lumière attachée à la caméra (le modèle reste lisible sous tous les angles)
+    this.scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x1a1d24, 1.1));
+    const key = new THREE.DirectionalLight(0xffffff, 1.6);
+    key.position.set(0.5, 0.8, 1);
+    this.camera.add(key);
+    this.scene.add(this.camera);
+
+    this.world = new THREE.Group();
+    this.scene.add(this.world);
+    this.helpers = new THREE.Group();
+    this.scene.add(this.helpers);
+    this.planes = new THREE.Group();
+    this.scene.add(this.planes);
+    this.buildGrid(2000);
+    this.buildAxesGizmo();
+
+    this.raycaster = new THREE.Raycaster();
+    this.bindPointer();
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+
+    const loop = () => {
+      this.controls.update();
+      this.render();
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  // ------------------------------------------------------------------ scène
+  buildGrid(size) {
+    if (this.grid) { this.helpers.remove(this.grid); this.grid.geometry.dispose(); }
+    const step = niceStep(size / 20);
+    const half = Math.ceil(size / 2 / step) * step;
+    const divisions = Math.round((half * 2) / step);
+    const grid = new THREE.GridHelper(half * 2, divisions, 0x2a3040, 0x1a1e27);
+    grid.rotation.x = Math.PI / 2;
+    grid.material.depthWrite = false;
+    this.grid = grid;
+    this.gridStep = step;
+    this.helpers.add(grid);
+  }
+
+  buildAxesGizmo() {
+    this.gizmoScene = new THREE.Scene();
+    this.gizmoCamera = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
+    this.gizmoCamera.up.set(0, 0, 1);
+    const axes = [
+      ['X', new THREE.Vector3(1, 0, 0), '#f7768e'],
+      ['Y', new THREE.Vector3(0, 1, 0), '#9ece6a'],
+      ['Z', new THREE.Vector3(0, 0, 1), '#7aa2f7'],
+    ];
+    for (const [label, dir, color] of axes) {
+      const mat = new THREE.LineBasicMaterial({ color });
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), dir.clone().multiplyScalar(1)]);
+      this.gizmoScene.add(new THREE.Line(geo, mat));
+      const sprite = makeLabel(label, color);
+      sprite.position.copy(dir.clone().multiplyScalar(1.3));
+      sprite.scale.set(0.45, 0.45, 1);
+      this.gizmoScene.add(sprite);
+    }
+  }
+
+  resize() {
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render() {
+    const r = this.renderer;
+    const w = this.container.clientWidth, h = this.container.clientHeight;
+    r.setViewport(0, 0, w, h);
+    r.setScissorTest(false);
+    r.clear();
+    r.render(this.scene, this.camera);
+    // Gizmo des axes en bas à gauche
+    const s = 96;
+    r.clearDepth();
+    r.setScissorTest(true);
+    r.setScissor(12, 12, s, s);
+    r.setViewport(12, 12, s, s);
+    const dir = new THREE.Vector3().subVectors(this.camera.position, this.controls.target).normalize();
+    this.gizmoCamera.position.copy(dir.multiplyScalar(5));
+    this.gizmoCamera.quaternion.copy(this.camera.quaternion);
+    r.render(this.gizmoScene, this.gizmoCamera);
+    r.setScissorTest(false);
+  }
+
+  // ------------------------------------------------------------------ pièces
+  /** Synchronise la scène avec la liste de pièces du store. */
+  sync(pieces, selection) {
+    const seen = new Set();
+    for (const p of pieces) {
+      seen.add(p.id);
+      let it = this.items.get(p.id);
+      if (it && it.meshRef !== p.mesh) { this.disposeItem(it); it = null; this.items.delete(p.id); }
+      if (!it) {
+        it = this.createItem(p);
+        this.items.set(p.id, it);
+      }
+      if (it.color !== p.color) { it.mesh.material.color.set(p.color); it.color = p.color; }
+      it.mesh.visible = p.visible;
+      if (it.edges) it.edges.visible = p.visible;
+      this.applySelectionStyle(it, selection.has(p.id));
+    }
+    for (const [id, it] of this.items) if (!seen.has(id)) { this.disposeItem(it); this.items.delete(id); }
+  }
+
+  createItem(p) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p.mesh.positions), 3));
+    g.setIndex(new THREE.BufferAttribute(p.mesh.indices, 1));
+    const display = toCreasedNormals(g, (35 * Math.PI) / 180);
+    display.computeBoundingSphere();
+    const mat = new THREE.MeshStandardMaterial({
+      color: p.color, roughness: 0.65, metalness: 0.05, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, wireframe: this.wireframe,
+    });
+    const mesh = new THREE.Mesh(display, mat);
+    mesh.userData.pieceId = p.id;
+    this.world.add(mesh);
+
+    let edges = null;
+    if (p.mesh.indices.length / 3 <= MAX_EDGE_TRIS) {
+      const eg = new THREE.EdgesGeometry(g, 30);
+      edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.55 }));
+      this.world.add(edges);
+    }
+    g.dispose();
+    return { mesh, edges, meshRef: p.mesh, color: p.color };
+  }
+
+  applySelectionStyle(it, selected) {
+    const m = it.mesh.material;
+    m.emissive.copy(selected ? ACCENT : new THREE.Color(0));
+    m.emissiveIntensity = selected ? 0.28 : 0;
+    if (it.edges) {
+      it.edges.material.color.set(selected ? ACCENT : 0x0b0d10);
+      it.edges.material.opacity = selected ? 0.95 : 0.55;
+    }
+  }
+
+  disposeItem(it) {
+    this.world.remove(it.mesh);
+    it.mesh.geometry.dispose();
+    it.mesh.material.dispose();
+    if (it.edges) { this.world.remove(it.edges); it.edges.geometry.dispose(); it.edges.material.dispose(); }
+  }
+
+  setWireframe(on) {
+    this.wireframe = on;
+    for (const it of this.items.values()) it.mesh.material.wireframe = on;
+  }
+
+  // ------------------------------------------------------------------ plans de coupe
+  /** planes : [{ normal:[x,y,z], point:[x,y,z], size }] */
+  showPlanes(planes) {
+    this.clearPlanes();
+    for (const pl of planes) {
+      const n = new THREE.Vector3(...pl.normal).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      const geo = new THREE.PlaneGeometry(pl.size, pl.size);
+      const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: ACCENT, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false,
+      }));
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: ACCENT }));
+      for (const o of [fill, edge]) {
+        o.quaternion.copy(q);
+        o.position.set(...pl.point);
+        o.renderOrder = 10;
+        this.planes.add(o);
+      }
+    }
+  }
+
+  clearPlanes() {
+    for (const o of [...this.planes.children]) {
+      this.planes.remove(o);
+      o.geometry.dispose();
+      o.material.dispose();
+    }
+  }
+
+  // ------------------------------------------------------------------ caméra
+  /** bounds : { min, max } en mm. */
+  fit(bounds, viewDir) {
+    if (!bounds) return;
+    const center = new THREE.Vector3(...bounds.center);
+    const radius = Math.max(1, 0.5 * Math.hypot(...bounds.size));
+    const dir = viewDir ? new THREE.Vector3(...viewDir).normalize()
+      : new THREE.Vector3().subVectors(this.camera.position, this.controls.target).normalize();
+    const dist = radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.1;
+    this.controls.target.copy(center);
+    this.camera.position.copy(center.clone().add(dir.multiplyScalar(dist)));
+    this.camera.near = Math.max(0.1, dist / 1000);
+    this.camera.far = dist * 100;
+    this.camera.updateProjectionMatrix();
+    // Grille dimensionnée sur le modèle
+    const extent = Math.max(bounds.size[0], bounds.size[1], 100) * 2.5;
+    this.buildGrid(extent);
+    this.grid.position.set(center.x, center.y, bounds.min[2]);
+    this.grid.position.x = Math.round(center.x / this.gridStep) * this.gridStep;
+    this.grid.position.y = Math.round(center.y / this.gridStep) * this.gridStep;
+  }
+
+  setView(name, bounds) {
+    const dirs = {
+      iso: [1, -1.4, 0.9], face: [0, -1, 0], dessus: [0, 0, 1], droite: [1, 0, 0], arriere: [0, 1, 0], gauche: [-1, 0, 0],
+    };
+    if (name === 'dessus') this.camera.up.set(0, 1, 0); else this.camera.up.set(0, 0, 1);
+    this.fit(bounds, dirs[name] || dirs.iso);
+    // Retour à Z vers le haut pour les rotations suivantes
+    if (name === 'dessus') { this.controls.update(); this.camera.up.set(0, 0, 1); }
+  }
+
+  // ------------------------------------------------------------------ sélection
+  bindPointer() {
+    const el = this.renderer.domElement;
+    let down = null;
+    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, button: e.button }; });
+    el.addEventListener('pointerup', (e) => {
+      if (!down || down.button !== 0) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      down = null;
+      if (moved > 4 || !this.onPick) return;
+      const rect = el.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const targets = [...this.items.values()].filter((it) => it.mesh.visible).map((it) => it.mesh);
+      const hit = this.raycaster.intersectObjects(targets, false)[0];
+      this.onPick(hit ? hit.object.userData.pieceId : null, e);
+    });
+  }
+}
+
+function niceStep(x) {
+  const p = Math.pow(10, Math.floor(Math.log10(x)));
+  const m = x / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+
+function makeLabel(text, color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.font = '600 40px Inter, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 32, 34);
+  const tex = new THREE.CanvasTexture(c);
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+}

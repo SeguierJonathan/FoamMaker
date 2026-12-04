@@ -1,2 +1,135 @@
-// FoamMaker — point d'entrée
-console.log('FoamMaker prêt');
+// FoamMaker — point d'entrée de la section 1 « Préparation ».
+import { store, makePiece } from './core/store.js';
+import { selectionBounds } from './core/operations.js';
+import { Viewer } from './viewer/viewer.js';
+import { readStep } from './io/step.js';
+import { readDrawing } from './io/cad2d.js';
+import { h, icon, toast, busy, fmt, dimsText } from './ui/dom.js';
+import { createPiecesPanel } from './ui/piecesPanel.js';
+import { createToolsPanel } from './ui/toolsPanel.js';
+import { openLoftDialog } from './ui/loftDialog.js';
+import { countOpenEdges } from './geometry/mesh.js';
+
+const $ = (id) => document.getElementById(id);
+
+// ------------------------------------------------------------ vue 3D
+const viewer = new Viewer($('viewport'));
+const visibleBounds = () => selectionBounds(store.pieces.filter((p) => p.visible));
+const focusBounds = () => (store.selection.size ? selectionBounds(store.selected()) : visibleBounds());
+
+viewer.onPick = (id, e) => {
+  const multi = e.ctrlKey || e.metaKey || e.shiftKey;
+  if (id === null) { if (!multi) store.select([]); return; }
+  store.select([id], multi ? 'toggle' : 'replace');
+};
+
+function syncViewer() {
+  viewer.sync(store.pieces, store.selection);
+  $('empty-state').classList.toggle('hidden', store.pieces.length > 0);
+  updateStatus();
+}
+store.addEventListener('change', syncViewer);
+store.addEventListener('selection', syncViewer);
+document.addEventListener('fm:fit', () => viewer.fit(visibleBounds()));
+
+function updateStatus() {
+  const sel = store.selected();
+  const bar = $('statusbar');
+  bar.innerHTML = '';
+  if (!store.pieces.length) return;
+  const target = sel.length ? sel : store.pieces.filter((p) => p.visible);
+  const tris = target.reduce((s, p) => s + p.mesh.indices.length / 3, 0);
+  const b = selectionBounds(target);
+  bar.append(
+    h('span', {}, sel.length ? `${sel.length} sélectionnée(s)` : `${target.length} pièce(s)`),
+    h('span', {}, h('b', {}, dimsText(b))),
+    h('span', {}, `${fmt(tris, 0)} triangles`),
+  );
+}
+
+// ------------------------------------------------------------ panneaux
+createPiecesPanel({
+  list: $('piece-list'), count: $('piece-count'), filter: $('piece-filter'),
+  selectAll: $('btn-select-all'), selectNone: $('btn-select-none'),
+});
+createToolsPanel($('tools'), viewer);
+
+// ------------------------------------------------------------ import
+async function importFile(file) {
+  const ext = file.name.toLowerCase().split('.').pop();
+  try {
+    if (['step', 'stp', 'iges', 'igs'].includes(ext)) {
+      const quality = $('step-quality').value;
+      const items = await busy(`Lecture de ${file.name}…`, async () => readStep(await file.arrayBuffer(), file.name, quality));
+      if (!items.length) return toast('Aucun volume trouvé dans ce fichier.', 'warn');
+      const pieces = items.map((it) => makePiece({ name: it.name, mesh: it.mesh, color: it.color, group: it.group }));
+      store.addPieces(pieces, 'Import ' + file.name);
+      viewer.fit(visibleBounds());
+      const open = items.filter((it) => countOpenEdges(it.mesh) > 0).length;
+      toast(`${file.name} : ${pieces.length} pièce(s) importée(s).`);
+      if (open) toast(`${open} volume(s) ne sont pas fermés (surfaces). Les coupes risquent d'avoir des faces manquantes.`, 'warn', 7000);
+    } else if (ext === 'dxf' || ext === 'dwg') {
+      const drawing = await busy(`Lecture de ${file.name}…`, async () => readDrawing(await file.arrayBuffer(), file.name));
+      if (!drawing.loops.length) {
+        const extra = drawing.openChains.length ? ` (${drawing.openChains.length} tracé(s) ouvert(s) trouvés : vérifie que les profils sont bien fermés)` : '';
+        return toast(`Aucun contour fermé dans ${file.name}${extra}.`, 'error', 7000);
+      }
+      openLoftDialog({ fileName: file.name, drawing });
+    } else {
+      toast('Format non pris en charge : .' + ext, 'error');
+    }
+  } catch (e) {
+    console.error(e);
+    toast(`Import de ${file.name} impossible : ${e.message}`, 'error', 8000);
+  }
+}
+
+const input = $('file-input');
+input.addEventListener('change', () => { for (const f of input.files) importFile(f); input.value = ''; });
+const dz = $('dropzone');
+$('dropzone').querySelector('.dz-icon').append(icon('upload'));
+['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add('drag'); }));
+['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) dz.classList.remove('drag'); }));
+document.addEventListener('drop', (e) => { for (const f of e.dataTransfer.files) importFile(f); });
+
+$('btn-loft').prepend(icon('wing'));
+$('btn-loft').addEventListener('click', () => openLoftDialog());
+
+// ------------------------------------------------------------ barre de vue
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => viewer.setView(b.dataset.view, focusBounds())));
+$('btn-fit').addEventListener('click', () => viewer.fit(focusBounds()));
+const wire = $('btn-wire');
+wire.addEventListener('click', () => { wire.classList.toggle('on'); viewer.setWireframe(wire.classList.contains('on')); });
+
+// ------------------------------------------------------------ annuler / rétablir
+const undoBtn = $('btn-undo'), redoBtn = $('btn-redo');
+undoBtn.append(icon('undo'));
+redoBtn.append(icon('redo'));
+const refreshHistory = () => {
+  undoBtn.disabled = !store.undoStack.length;
+  redoBtn.disabled = !store.redoStack.length;
+  undoBtn.title = store.undoStack.length ? `Annuler : ${store.undoStack[store.undoStack.length - 1].label} (Ctrl+Z)` : 'Annuler (Ctrl+Z)';
+  redoBtn.title = store.redoStack.length ? `Rétablir : ${store.redoStack[store.redoStack.length - 1].label} (Ctrl+Y)` : 'Rétablir (Ctrl+Y)';
+};
+store.addEventListener('change', refreshHistory);
+undoBtn.addEventListener('click', () => store.undo());
+redoBtn.addEventListener('click', () => store.redo());
+
+// ------------------------------------------------------------ raccourcis clavier
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, select, textarea') || $('modal-root').childElementCount) return;
+  const ctrl = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
+  else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
+  else if (ctrl && k === 'a') { e.preventDefault(); store.select(store.pieces.filter((p) => p.visible).map((p) => p.id)); }
+  else if (k === 'delete' && store.selection.size) store.removePieces([...store.selection]);
+  else if (k === 'escape') store.select([]);
+  else if (k === 'f') viewer.fit(focusBounds());
+  else if (k === 'w') wire.click();
+  else if (k === 'h' && store.selection.size) store.setVisible([...store.selection], false);
+  else if (k === 'h' && e.altKey) store.setVisible(store.pieces.map((p) => p.id), true);
+});
+
+syncViewer();
+refreshHistory();

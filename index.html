@@ -4,14 +4,93 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js" } }
+  </script>
 </head>
 <body>
-  <header>
-    <h1>FoamMaker</h1>
-    <p>Générateur de G-code pour CNC de découpe au fil chaud</p>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 5v14M18 5v14" /><path class="hot" d="M6 12c3-3 9 3 12 0" /></svg>
+      <span>Foam<b>Maker</b></span>
+    </div>
+    <nav class="steps" id="steps">
+      <button class="step active" data-step="prep"><span class="num">1</span>Préparation</button>
+      <button class="step" data-step="cut" disabled title="Bientôt"><span class="num">2</span>Découpe</button>
+      <button class="step" data-step="gcode" disabled title="Bientôt"><span class="num">3</span>G-code</button>
+      <button class="step" data-step="machine" disabled title="Bientôt"><span class="num">⚙</span>Machine</button>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-undo" title="Annuler (Ctrl+Z)" disabled></button>
+      <button class="icon-btn" id="btn-redo" title="Rétablir (Ctrl+Y)" disabled></button>
+    </div>
   </header>
-  <main id="app"></main>
+
+  <main class="workspace" id="prep">
+    <aside class="panel left">
+      <section class="card">
+        <h2>Importer</h2>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept=".step,.stp,.iges,.igs,.dxf,.dwg" hidden>
+          <div class="dz-icon"></div>
+          <div class="dz-title">Glisser un fichier ici</div>
+          <div class="dz-sub">STEP · IGES · DXF · DWG</div>
+        </label>
+        <div class="row gap">
+          <label class="field grow">
+            <span>Précision 3D</span>
+            <select id="step-quality">
+              <option value="rapide">Rapide</option>
+              <option value="normal" selected>Normale</option>
+              <option value="fin">Fine</option>
+            </select>
+          </label>
+          <button class="btn ghost" id="btn-loft" title="Créer un volume depuis un ou deux profils DXF/DWG">Profils → 3D</button>
+        </div>
+      </section>
+
+      <section class="card grow-card">
+        <div class="card-head">
+          <h2>Pièces <span class="count" id="piece-count">0</span></h2>
+          <div class="head-actions">
+            <button class="link-btn" id="btn-select-all">Tout</button>
+            <button class="link-btn" id="btn-select-none">Aucune</button>
+          </div>
+        </div>
+        <input class="search" id="piece-filter" type="search" placeholder="Filtrer…">
+        <ul class="piece-list" id="piece-list"></ul>
+      </section>
+    </aside>
+
+    <section class="viewport" id="viewport">
+      <div class="view-toolbar">
+        <button class="chip" data-view="iso">Iso</button>
+        <button class="chip" data-view="face">Face</button>
+        <button class="chip" data-view="dessus">Dessus</button>
+        <button class="chip" data-view="droite">Droite</button>
+        <span class="sep"></span>
+        <button class="chip" id="btn-fit" title="Cadrer (F)">Cadrer</button>
+        <button class="chip toggle" id="btn-wire" title="Fil de fer (W)">Fil de fer</button>
+      </div>
+      <div class="empty-state" id="empty-state">
+        <div class="es-title">Aucune pièce</div>
+        <div class="es-sub">Importe un fichier STEP pour découper un modèle en pièces,<br>ou un DXF / DWG pour créer un volume à partir de profils.</div>
+      </div>
+      <div class="statusbar" id="statusbar"></div>
+    </section>
+
+    <aside class="panel right" id="tools"></aside>
+  </main>
+
+  <div class="overlay hidden" id="busy">
+    <div class="spinner"></div>
+    <div id="busy-text">Chargement…</div>
+  </div>
+  <div class="toasts" id="toasts"></div>
+  <div id="modal-root"></div>
+
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

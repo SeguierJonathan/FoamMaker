@@ -1,18 +1,85 @@
 # FoamMaker
 
-Générateur de fichiers G-code pour machine CNC de découpe au fil chaud (4 axes XY/UZ).
+Générateur de G-code pour machine CNC de découpe au fil chaud.
+Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serveur distant).
 
-## Stack
-- HTML / CSS / JavaScript (vanilla, modules ES)
-- Aucune dépendance, s'ouvre dans le navigateur
+## Sections
+
+| # | Section | État |
+|---|---------|------|
+| 1 | **Préparation** : import, découpe du modèle en pièces | ✅ disponible |
+| 2 | Découpe : placement des pièces dans le bloc, trajectoires | à venir |
+| 3 | G-code : génération et export | à venir |
+| ⚙ | Machine : dimensions, axes, firmware | à venir |
+
+### 1. Préparation
+
+**Import**
+- **STEP / IGES** : lu par OpenCascade (WebAssembly). Chaque corps de l'assemblage devient une pièce, rangée selon l'arborescence du fichier.
+- **DXF / DWG** : les contours fermés du dessin sont détectés (lignes, arcs, cercles, polylignes avec arrondis, splines, ellipses, blocs). Les tracés presque fermés (bord de fuite ouvert) sont refermés automatiquement.
+
+**Profils → 3D** (DXF / DWG)
+- Choix d'un profil A (emplanture) et d'un profil B (saumon), dans le même fichier ou deux fichiers différents.
+- Longueur, flèche, dièdre, vrillage, échelle du saumon, ou extrusion simple.
+- Les deux profils sont mis en correspondance bord d'attaque / bord de fuite, et les angles vifs sont conservés.
+
+**Outils sur la sélection**
+- Couper par un plan (axe X / Y / Z, position, inclinaison), avec aperçu du plan en direct.
+- Diviser en tronçons : par nombre, ou selon la longueur max (largeur utile de la machine).
+- Séparer les parties disjointes, fusionner des pièces.
+- Rotation par 90°, pose sur la grille, copie en miroir (aile gauche → droite).
+- Export STL pour contrôle.
+- Annuler / rétablir (Ctrl+Z / Ctrl+Y).
+
+Les faces de coupe sont refermées automatiquement : chaque pièce reste un volume fermé.
 
 ## Lancer
-Ouvrir `index.html` avec un serveur local (ex. extension Live Server de VS Code, ou `npx serve`).
+
+Les navigateurs bloquent les modules JavaScript ouverts directement depuis le disque : il faut un petit serveur local.
+
+- **VS Code** : extension *Live Server*, clic droit sur `index.html` → *Open with Live Server*
+- ou en ligne de commande : `npx serve .` puis ouvrir l'adresse affichée
+
+## Raccourcis
+
+| Touche | Action |
+|--------|--------|
+| Clic / Ctrl+clic / Maj+clic | sélectionner / ajouter / plage (dans la liste) |
+| Double-clic sur une pièce | renommer |
+| F | cadrer la sélection |
+| W | fil de fer |
+| H | masquer la sélection (Alt+H : tout afficher) |
+| Suppr | supprimer la sélection |
+| Ctrl+A | tout sélectionner |
 
 ## Structure
+
 ```
 index.html
 css/style.css
-js/main.js
-assets/
+js/
+  main.js               point d'entrée, import, raccourcis
+  core/store.js         pièces, sélection, historique
+  core/operations.js    coupe, division, fusion, orientation
+  geometry/mesh.js      maillages : soudure, bornes, composantes, transformations
+  geometry/split.js     coupe par un plan avec bouchage des faces
+  geometry/curves.js    entités 2D → contours fermés (arcs, bulges, NURBS…)
+  geometry/loft.js      volume réglé entre deux profils
+  io/step.js            lecture STEP / IGES (Web Worker)
+  io/cad2d.js           lecture DXF / DWG
+  io/stl.js             export STL
+  viewer/viewer.js      vue 3D three.js
+  ui/                   panneaux et fenêtre « Profils → 3D »
+vendor/                 bibliothèques tierces (copiées, aucune installation)
 ```
+
+## Bibliothèques tierces
+
+| Bibliothèque | Usage | Licence |
+|---|---|---|
+| [three.js](https://threejs.org) | rendu 3D | MIT |
+| [occt-import-js](https://github.com/kovacsv/occt-import-js) (OpenCascade) | lecture STEP / IGES | LGPL-2.1 |
+| [dxf-parser](https://github.com/gdsestimating/dxf-parser) | lecture DXF | MIT |
+| [libredwg-web](https://github.com/mlightcad/libredwg-web) (LibreDWG) | lecture DWG | **GPL-3.0** |
+
+⚠ La lecture DWG utilise LibreDWG, sous licence GPL-3.0 : si FoamMaker est distribué avec ce module, le projet doit lui aussi être distribué sous une licence compatible GPL-3.0.
