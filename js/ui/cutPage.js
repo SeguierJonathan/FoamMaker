@@ -72,7 +72,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         h('span', { class: 'swatch', style: { background: p.color } }),
         h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, p.name), h('div', { class: 'p-sub' }, p.cut ? 'réglée' : 'réglages par défaut')),
         status);
-      li.addEventListener('click', () => { current.id = p.id; fitted = false; renderAll(); });
+      li.addEventListener('click', () => { current.id = p.id; renderAll(); }); // la vue ne bouge pas
       return li;
     };
     for (const g of store.groups) {
@@ -348,7 +348,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     if (name === 'bloc' && p) {
       const b = layoutJob(p, machine()).block;
       const bounds = { min: b.min, max: b.max, size: b.size, center: b.min.map((v, k) => v + b.size[k] / 2) };
-      viewer.setView('iso', bounds);
+      viewer.setView('iso', bounds, model.bounds()); // grille à la taille de la machine
       return;
     }
     viewer.setView(name, model.bounds());

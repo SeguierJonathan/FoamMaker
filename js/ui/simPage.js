@@ -61,7 +61,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
         h('span', { class: 'swatch', style: { background: p.color } }),
         h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, p.name)),
         h('span', { class: 'status-dot ' + lvl, title: lvl === 'ok' ? 'Prête' : lvl === 'warn' ? 'À vérifier' : 'Ne passe pas' }));
-      li.addEventListener('click', () => { current.id = p.id; fitted = false; renderAll(); });
+      li.addEventListener('click', () => { current.id = p.id; renderAll(); }); // la vue ne bouge pas
       return li;
     };
     for (const g of store.groups) {
@@ -195,7 +195,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       scene.add(kerf, part, carriage('L', 0), carriage('R', path.span));
       sim.objs = { kerf, done, part, partLines, pieceMat, pieceMesh, F, at, w0, w1 };
     }
-    if (!fitted && model) { setView('bloc'); fitted = true; }
+    if (!fitted && model) { setView('iso'); fitted = true; } // machine entière ; « Bloc » pour s'approcher
     applySim();
   }
 
@@ -412,7 +412,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     const p = piece();
     if (name === 'bloc' && p) {
       const b = layoutJob(p, machine()).block;
-      viewer.setView('iso', { min: b.min, max: b.max, size: b.size, center: b.min.map((v, k) => v + b.size[k] / 2) });
+      viewer.setView('iso', { min: b.min, max: b.max, size: b.size, center: b.min.map((v, k) => v + b.size[k] / 2) }, model.bounds()); // grille à la taille de la machine
       return;
     }
     viewer.setView(name, model.bounds());

@@ -29,7 +29,7 @@ export class Viewer {
     this.scene = new THREE.Scene();
     // Deux caméras : perspective et parallèle (orthographique), une seule active à la fois
     this.persp = new THREE.PerspectiveCamera(40, 1, 1, 100000);
-    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 100000);
+    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -100000, 100000);
     for (const cam of [this.persp, this.ortho]) { cam.up.set(0, 0, 1); cam.position.set(600, -900, 600); }
     this.orthoHalf = 500;   // demi-hauteur visible en vue parallèle (zoom = 1)
     this.camera = this.persp;
@@ -149,7 +149,6 @@ export class Viewer {
     next.position.copy(prev.position);
     next.quaternion.copy(prev.quaternion);
     next.up.copy(prev.up);
-    next.near = prev.near; next.far = prev.far;
     // La lumière principale suit la caméra active
     for (const ch of [...prev.children]) next.add(ch);
     this.scene.remove(prev);
@@ -291,7 +290,8 @@ export class Viewer {
 
   // ------------------------------------------------------------------ caméra
   /** bounds : { min, max } en mm. */
-  fit(bounds, viewDir) {
+  /** gridBounds : boîte pour dimensionner la grille (par défaut celle cadrée). */
+  fit(bounds, viewDir, gridBounds = bounds) {
     if (!bounds) return;
     const center = new THREE.Vector3(...bounds.center);
     const radius = Math.max(1, 0.5 * Math.hypot(...bounds.size));
@@ -300,16 +300,21 @@ export class Viewer {
     const dist = radius / Math.sin(THREE.MathUtils.degToRad(this.persp.fov / 2)) * 1.1;
     this.controls.target.copy(center);
     this.camera.position.copy(center.clone().add(dir.multiplyScalar(dist)));
-    for (const cam of [this.persp, this.ortho]) { cam.near = Math.max(0.1, dist / 1000); cam.far = dist * 100; }
+    this.persp.near = Math.max(0.1, dist / 1000);
+    this.persp.far = dist * 100;
+    // Vue parallèle : dézoomer ne recule pas la caméra ; un plan proche négatif évite de couper
+    // ce qui se trouve entre la caméra et la cible (châssis, table…)
+    this.ortho.near = -dist * 100;
+    this.ortho.far = dist * 100;
     this.orthoHalf = radius * 1.1;
     this.ortho.zoom = 1;
     this.updateProjection();
     // Grille dimensionnée sur le modèle
-    const extent = Math.max(bounds.size[0], bounds.size[1], 100) * 2.5;
+    const gb = gridBounds;
+    const gc = gb.center || gb.min.map((v, k) => (v + gb.max[k]) / 2);
+    const extent = Math.max(gb.size[0], gb.size[1], 100) * 2.5;
     this.buildGrid(extent);
-    this.grid.position.set(center.x, center.y, bounds.min[2]);
-    this.grid.position.x = Math.round(center.x / this.gridStep) * this.gridStep;
-    this.grid.position.y = Math.round(center.y / this.gridStep) * this.gridStep;
+    this.grid.position.set(Math.round(gc[0] / this.gridStep) * this.gridStep, Math.round(gc[1] / this.gridStep) * this.gridStep, gb.min[2]);
   }
 
   /** État de la caméra, pour l'enregistrer dans le projet. */
@@ -326,12 +331,12 @@ export class Viewer {
     this.controls.update();
   }
 
-  setView(name, bounds) {
+  setView(name, bounds, gridBounds = bounds) {
     const dirs = {
       iso: [1, -1.4, 0.9], face: [0, -1, 0], dessus: [0, 0, 1], droite: [1, 0, 0], arriere: [0, 1, 0], gauche: [-1, 0, 0],
     };
     if (name === 'dessus') this.camera.up.set(0, 1, 0); else this.camera.up.set(0, 0, 1);
-    this.fit(bounds, dirs[name] || dirs.iso);
+    this.fit(bounds, dirs[name] || dirs.iso, gridBounds);
     // Retour à Z vers le haut pour les rotations suivantes
     if (name === 'dessus') { this.controls.update(); this.camera.up.set(0, 0, 1); }
   }
