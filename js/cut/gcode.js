@@ -46,12 +46,15 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   add('G94 (vitesse en mm/min)', 'setup');
 
   const F = path.frames;
+  // Une ou plusieurs coupes : [image de chauffe, dernière image chaude] (outils : plusieurs coupes)
+  const cuts = path.cuts || [[path.cutStart, path.cutEnd]];
+  const cutOf = (i) => cuts.find(([s, e]) => i > s && i <= e);
   let lastFeed = null;
   let p = F[0]; // dernière position écrite
   for (let i = 1; i < F.length; i++) {
     const f = F[i];
     const t0 = p.t, t1 = f.t;
-    if (i === path.cutStart) {
+    if (cuts.some(([s]) => s === i)) {
       // Chauffe puis attente de préchauffage (image sans déplacement, avec pause)
       add(`${heat.on} (chauffe du fil ${mat.heat} %)`, 'heat', { tStart: t0, tEnd: t0 });
       const pause = t1 - t0;
@@ -59,11 +62,12 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
       t = t1; p = f;
       continue;
     }
-    const cut = i > path.cutStart && i <= path.cutEnd;
+    const seg = cutOf(i);
+    const cut = !!seg;
     const d = dist(p, f);
     if (d < 1e-9 && t1 - t0 < 1e-9) continue;
     // Micro-déplacements regroupés (fichier plus court, vitesse plus régulière)
-    if (cut && d < minStep && i < path.cutEnd) continue;
+    if (cut && d < minStep && i < seg[1]) continue;
     if (cut) {
       // Vitesse recalculée segment par segment : la durée correspond à la vitesse de coupe
       // appliquée sur la pièce, même quand les chariots parcourent plus de distance.
@@ -75,7 +79,7 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
       add(`G0 ${coords(f)}`, 'rapid', { tStart: t0, tEnd: t1, frame: i });
     }
     t = t1; p = f;
-    if (i === path.cutEnd) add(`${heat.off} (arrêt de la chauffe)`, 'heat', { tStart: t1, tEnd: t1 });
+    if (seg && i === seg[1]) add(`${heat.off} (arrêt de la chauffe)`, 'heat', { tStart: t1, tEnd: t1 });
   }
   add('M2 (fin du programme)', 'end');
 

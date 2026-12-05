@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=740a818e">
+  <link rel="stylesheet" href="css/style.css?v=ec76bcf0">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -22,7 +22,7 @@
         "./js/core/operations.js": "./js/core/operations.js?v=6a18fcdc",
         "./js/core/store.js": "./js/core/store.js?v=110f6225",
         "./js/cut/current.js": "./js/cut/current.js?v=7f650325",
-        "./js/cut/gcode.js": "./js/cut/gcode.js?v=d9280e3f",
+        "./js/cut/gcode.js": "./js/cut/gcode.js?v=08984eba",
         "./js/cut/job.js": "./js/cut/job.js?v=193696ea",
         "./js/cut/materials.js": "./js/cut/materials.js?v=4799cff9",
         "./js/cut/path.js": "./js/cut/path.js?v=36afd3a1",
@@ -40,7 +40,8 @@
         "./js/machine/machine.js": "./js/machine/machine.js?v=96263167",
         "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=cf9cfa28",
         "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=c9c8cf3a",
-        "./js/main.js": "./js/main.js?v=23e27085",
+        "./js/main.js": "./js/main.js?v=50d3087e",
+        "./js/tools/toolPaths.js": "./js/tools/toolPaths.js?v=6ec37f5c",
         "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=634b0389",
         "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=7ee2d23f",
         "./js/ui/dom.js": "./js/ui/dom.js?v=ff57587f",
@@ -51,6 +52,7 @@
         "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=90a8e2be",
         "./js/ui/simPage.js": "./js/ui/simPage.js?v=6df73749",
         "./js/ui/theme.js": "./js/ui/theme.js?v=d271e390",
+        "./js/ui/toolsPage.js": "./js/ui/toolsPage.js?v=8e844fb1",
         "./js/ui/toolsPanel.js": "./js/ui/toolsPanel.js?v=c1801fa8",
         "./js/viewer/viewer.js": "./js/viewer/viewer.js?v=8026a959"
       }
@@ -74,6 +76,7 @@
       <button class="step" data-step="cut"><span class="num">2</span>Découpe</button>
       <button class="step" data-step="sim"><span class="num">3</span>Simulation &amp; G-code</button>
       <button class="step" data-step="control"><span class="num">4</span>Commande</button>
+      <button class="step" data-step="outils"><span class="num">⚒</span>Outils</button>
       <button class="step" data-step="machine"><span class="num">⚙</span>Machine</button>
     </nav>
     <div class="top-actions">
@@ -216,6 +219,23 @@
     <aside class="panel right" id="ctl-right"></aside>
   </main>
 
+  <main class="workspace hidden" id="outils">
+    <aside class="panel left" id="tools-left"></aside>
+    <section class="viewport" id="tools-view">
+      <div class="view-toolbar">
+        <button class="chip" data-tools-view="iso">Iso</button>
+        <button class="chip" data-tools-view="face">Face</button>
+        <button class="chip" data-tools-view="dessus">Dessus</button>
+        <button class="chip" data-tools-view="droite">Droite</button>
+        <button class="chip" data-tools-view="bloc">Bloc</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+    </section>
+    <aside class="panel right gc-side" id="tools-right"></aside>
+  </main>
+
   <main class="workspace hidden" id="machine">
     <aside class="panel left">
       <section class="card grow-card">
@@ -247,6 +267,6 @@
   <div class="toasts" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script type="module" src="js/main.js?v=23e27085"></script>
+  <script type="module" src="js/main.js?v=50d3087e"></script>
 </body>
 </html>

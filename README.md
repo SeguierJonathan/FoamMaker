@@ -23,6 +23,7 @@ Les projets, machines et matériaux de l’app sont séparés de ceux de la vers
 | 2 | **Découpe** : matériau, orientation, bloc de mousse, placement, trajectoire du fil | ✅ disponible |
 | 3 | **Simulation & G-code** : lecture sur la machine, G-code synchronisé, pas à pas, export | ✅ disponible |
 | 4 | **Commande** : piloter la machine FluidNC en WiFi, envoyer et lancer les fichiers | ✅ disponible |
+| ⚒ | **Outils** : dresser un bloc, essai de vitesse, calcul de la chauffe, correction de la saignée | ✅ disponible |
 | ⚙ | **Machine** : dimensions, table, axes, modèle 3D | ✅ disponible |
 
 ### 1. Préparation
@@ -100,6 +101,16 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 - Pause, reprise et ARRÊT (réinitialisation du contrôleur et coupure de la chauffe), console pour taper des commandes.
 - Technique : tout passe par la WebSocket de FluidNC (v4 : `ws://ip/`, v3 : `ws://ip:81/`) ; l’envoi de fichier par POST sur `/upload` ou `/files`, vérifié ensuite par la liste des fichiers.
 - Depuis la version en ligne (https), le navigateur doit autoriser l’accès au réseau local : Chrome / Edge récents (demande d’autorisation). L’application pour PC n’a pas cette limite.
+
+### ⚒ Outils
+
+- **Dresser un bloc** : bloc brut posé centré sur la table.
+  - *Aux cotes* : profondeur et hauteur finies, bloc fini à l’avant / au centre / à l’arrière ; dessus coupé à l’horizontale, avant et arrière à la verticale, saignée reportée côté chute.
+  - *Coupes libres* : horizontales, verticales (du haut vers le bas, retour par la saignée), en biais (hauteur à l’avant + angle), dans l’ordre voulu.
+- **Essai de vitesse** : une encoche en U par vitesse dans la face avant (même chauffe). On mesure le trou et/ou la chute de chaque encoche : saignée = (trou − chute) / 2, on coche les coupes propres, la plus rapide est proposée et peut être appliquée au matériau (vitesse, saignée, chauffe).
+- **Calcul de la chauffe** : matière et diamètre du fil, longueur chauffée, courant visé (valeur conseillée selon le diamètre), tension de l’alimentation → résistance, tension, puissance, et réglage de chauffe en % pour une sortie PWM (puissance = chauffe × U²/R).
+- **Corriger la saignée** : cote prévue et cote mesurée d’une pièce (ou d’un trou) → nouvelle saignée.
+- Les programmes des outils se lisent en 3D (fil et G-code synchronisés), se téléchargent, ou s’envoient et se lancent sur la machine connectée.
 
 ### ⚙ Machine
 

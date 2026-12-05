@@ -595,3 +595,25 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .ll.out { color: var(--accent); }
 .ll.error { color: var(--danger); }
 .ll.info { color: var(--muted); font-style: italic; }
+
+/* ------------------------------------------------------------ page Outils */
+.workspace#outils { grid-template-columns: 320px 1fr 380px; }
+#tools-left { display: flex; flex-direction: column; }
+.tool-list { display: flex; flex-direction: column; gap: 6px; }
+.tool-choice { text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: var(--radius-sm); padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+.tool-choice span { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.tool-choice:hover { border-color: var(--line-2); }
+.tool-choice.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.ops-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.op-row { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.op-row.static { flex-direction: row; gap: 8px; font-size: 12.5px; padding: 6px 8px; }
+.op-head { display: flex; align-items: center; gap: 6px; }
+.op-head b { flex: 1; }
+.row.wrap { flex-wrap: wrap; gap: 6px; }
+.tool-code { max-height: none; }
+.measure-table { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.mt-head, .mt-row { display: grid; grid-template-columns: 56px 1fr 1fr 56px 22px; gap: 6px; align-items: center; font-size: 12px; }
+.mt-head { color: var(--muted); font-size: 11px; }
+.mt-row input[type=number] { width: 100%; }
+.advice { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); margin: 6px 0; font-size: 13px; }
