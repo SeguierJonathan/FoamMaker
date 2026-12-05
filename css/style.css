@@ -458,3 +458,6 @@ input[type="color"] { width: 100%; height: 32px; border: 1px solid var(--line-2)
 .table-place { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .table-place > span { font-weight: 550; }
 .table-place .hint { margin: 0; }
+.place-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+.place-pad .pad-btn { justify-content: center; }
+.place-pad .pad-btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }

@@ -92,6 +92,26 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
   }
 
   function renderTools() {
+    // Le panneau est reconstruit à chaque modification : on garde le champ en cours de saisie
+    // (focus et texte exact, ex. « 12. » ou « - ») pour pouvoir taper plusieurs chiffres.
+    const active = document.activeElement;
+    let keep = null;
+    if (active && active.tagName === 'INPUT' && toolsEl.contains(active)) {
+      keep = { idx: [...toolsEl.querySelectorAll('input')].indexOf(active), type: active.type, value: active.value };
+    }
+    buildTools();
+    if (keep) {
+      const el = toolsEl.querySelectorAll('input')[keep.idx];
+      if (el && el.type === keep.type) {
+        el.focus();
+        // Réécrire la valeur après le focus place le curseur à la fin (les champs numériques
+        // n'acceptent pas setSelectionRange)
+        if (el.type !== 'checkbox') { el.value = ''; el.value = keep.value; }
+      }
+    }
+  }
+
+  function buildTools() {
     toolsEl.innerHTML = '';
     const p = piece();
     const m = machine();
@@ -166,11 +186,29 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       h('div', { class: 'grid2' },
         num('Depuis le chariot gauche', job.block.min[1], (v) => update((cc) => { cc.place.w = v; }, 'Placement', 'pw'), { step: 5, hint: 'Distance entre l\'attache gauche du fil et la face gauche du bloc' }),
         num('Depuis l\'origine X', job.block.min[0], (v) => update((cc) => { cc.place.x = v; }, 'Placement', 'px'), { step: 5, hint: 'Distance entre X = 0 et la face avant du bloc' })),
-      h('div', { class: 'btn-row' },
-        h('button', { class: 'btn', onclick: () => update((cc) => { cc.place = { x: null, w: null }; }, 'Placement') }, 'Centrer'),
-        h('button', { class: 'btn', onclick: () => update((cc) => { cc.place.x = t.offsetX; }, 'Placement') }, 'Bord avant'),
-        h('button', { class: 'btn', onclick: () => update((cc) => { cc.place.w = t.offsetW; }, 'Placement') }, 'Bord gauche')),
+      placePad(t, job, c.place),
     ));
+
+    /** Croix de placement : arrière / gauche / centre / droite / avant (bloc contre le bord de la table). */
+    function placePad(t, job, place) {
+      const size = job.block.size;
+      const pos = {
+        avant: t.offsetX, arriere: t.offsetX + t.depth - size[0],
+        gauche: t.offsetW, droite: t.offsetW + t.width - size[1],
+      };
+      const near = (a, b) => a !== null && Math.abs(a - b) < 0.01;
+      const btn = (label, title, isOn, apply) => h('button', {
+        class: 'btn pad-btn' + (isOn ? ' on' : ''), title,
+        onclick: () => update((cc) => apply(cc.place), 'Placement'),
+      }, label);
+      return h('div', { class: 'place-pad' },
+        h('span'), btn('Arrière', 'Bloc contre le bord arrière de la table', near(place.x, pos.arriere), (p) => { p.x = round(pos.arriere); }), h('span'),
+        btn('Gauche', 'Bloc contre le bord gauche de la table (côté chariot gauche)', near(place.w, pos.gauche), (p) => { p.w = round(pos.gauche); }),
+        btn('Centre', 'Bloc centré sur la table', place.x === null && place.w === null, (p) => { p.x = null; p.w = null; }),
+        btn('Droite', 'Bloc contre le bord droit de la table (côté chariot droit)', near(place.w, pos.droite), (p) => { p.w = round(pos.droite); }),
+        h('span'), btn('Avant', 'Bloc contre le bord avant de la table (côté X = 0)', near(place.x, pos.avant), (p) => { p.x = round(pos.avant); }), h('span'),
+      );
+    }
 
     // Vérifications
     toolsEl.append(sec('Vérifications', 'cursor', ...job.checks.map((ck) => h('div', { class: 'check-line ' + ck.level },

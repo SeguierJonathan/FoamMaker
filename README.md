@@ -47,7 +47,7 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - Choix de la pièce (rangée par groupes), une pièce par bloc.
 - Orientation : quel axe de la pièce passe le long du fil, rotation autour du fil, retournement.
 - Bloc de mousse **automatique** (pièce + marges) ou **manuel** (dimensions du bloc dont tu disposes, position de la pièce dedans).
-- Placement sur la table (centré, contre un bord, ou cotes précises).
+- Placement sur la table : croix Arrière / Gauche / Centre / Droite / Avant (bloc contre un bord, combinables pour un coin), ou cotes précises.
 - Vérifications : le bloc tient entre les chariots, sur la table, et la pièce reste dans les courses X / Y.
 - « Appliquer à tout le groupe » pour régler toutes les pièces d'un groupe d'un coup.
 - Les réglages sont enregistrés dans le projet.
