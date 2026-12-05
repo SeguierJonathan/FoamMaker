@@ -8,8 +8,9 @@ Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serv
 | # | Section | État |
 |---|---------|------|
 | 1 | **Préparation** : import, découpe du modèle en pièces | ✅ disponible |
-| 2 | **Découpe** : orientation, bloc de mousse, placement sur la machine | ✅ étape 1 (trajectoire et simulation à venir) |
-| 3 | G-code : génération et export | à venir |
+| 2 | **Découpe** : matériau, orientation, bloc de mousse, placement, trajectoire du fil | ✅ disponible |
+| 3 | **Simulation** : lecture de la découpe sur la machine | ✅ disponible |
+| 4 | G-code : génération et export | à venir |
 | ⚙ | **Machine** : dimensions, table, axes, modèle 3D | ✅ disponible |
 
 ### 1. Préparation
@@ -55,8 +56,15 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
   - *profils aux extrémités* pour les pièces réglées (ailes, empennages) : chaque bout du fil suit le profil de son côté, avec des profils différents possibles en 4 axes ;
   - *silhouette* pour le reste (fuselages…) : le fil suit le contour de la pièce vue dans l’axe du fil.
   Saignée compensée (décalage de la moitié), prolongement jusqu’aux chariots, entrée par l’avant ou l’arrière (le dessus est toujours coupé en premier ; par l’arrière, le fil passe au-dessus du bloc), distance de départ, longueur et durée de coupe, vérification des courses.
-- **Simulation** : lecture / pause (Espace), curseur, vitesse ×1 à ×100 ; les chariots et le fil bougent sur le modèle de la machine, le tracé déjà coupé apparaît en rouge.
 - Les réglages sont enregistrés dans le projet.
+
+### 3. Simulation
+
+- Lecture / pause (Espace), retour au début, aller à la fin, curseur, vitesse ×1 à ×100.
+- La saignée apparaît dans le bloc au fur et à mesure (surface rouge sombre d’une face à l’autre), le contour coupé en rouge sur les faces du bloc ; la pièce, en fantôme pendant la coupe, apparaît en couleur une fois libérée.
+- Vues en bout côté gauche et côté droit : bloc, profil de la pièce, trajet à couper (pointillés), trajet coupé (rouge), position du fil.
+- Position des axes en direct (avec les lettres de la machine) et étape en cours : déplacement, chauffe, coupe, retour.
+- Affichage de la machine et de la pièce au choix, mêmes vues que les autres pages.
 
 ### ⚙ Machine
 

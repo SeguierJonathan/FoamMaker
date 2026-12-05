@@ -91,6 +91,7 @@ function build(job, machine, mat, ps) {
 
   // ---------------------------------------------------------------- saignée
   const kerf = mat.kerf || 0;
+  const profiles = { A, B }; // profils de la pièce (sans saignée), pour les vues en bout
   A = offsetLoop(A, kerf / 2);
   B = mode === 'silhouette' ? A : offsetLoop(B, kerf / 2);
 
@@ -185,7 +186,7 @@ function build(job, machine, mat, ps) {
   if (lim.minY < -0.01) checks.push({ level: 'error', text: `Un chariot doit descendre à Y = ${r(lim.minY)} mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table.` });
   if (lim.maxY > machine.travel.y + 0.01) checks.push({ level: 'error', text: `Un chariot doit monter à Y = ${r(lim.maxY)} mm, au-delà de la course (${machine.travel.y} mm).` });
 
-  return { mode, autoMode, reason, frames, cutStart, cutEnd, length, duration: t, feed, kerf, checks, faces: { wA, wB }, material: mat };
+  return { mode, autoMode, reason, frames, cutStart, cutEnd, length, duration: t, feed, kerf, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span };
 }
 
 function fail(text, mode, autoMode, reason) {
