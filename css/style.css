@@ -501,7 +501,7 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .segmented button { white-space: nowrap; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
 
 /* ------------------------------------------------------------ page Simulation */
-.workspace#sim { grid-template-columns: 280px 1fr 340px; }
+.workspace#sim { grid-template-columns: 280px 1fr 400px; }
 #sim-info { display: flex; flex-direction: column; }
 .sim-facts { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 12.5px; margin-bottom: 4px; }
 .sim-facts .fact { display: contents; }
@@ -523,8 +523,6 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .lg.done { height: 0; border-top: 2px solid #ff3b1f; border-radius: 0; }
 
 /* ------------------------------------------------------------ page G-code */
-.workspace#gcode { grid-template-columns: 280px 1fr 400px; }
-#gc-info { display: flex; flex-direction: column; }
 .gc-side { display: flex; flex-direction: column; min-height: 0; }
 .gc-card { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .gc-head { display: flex; align-items: baseline; justify-content: space-between; }
@@ -542,3 +540,9 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .gl.cur .ln { opacity: 1; color: var(--accent); }
 .gc-actions { display: flex; gap: 8px; margin: 6px 0; }
 .gc-actions .btn { flex: 1; justify-content: center; }
+.side-tabs { margin: 0 16px 10px; }
+.side-tabs button { flex: 1; }
+.side-pane { display: flex; flex-direction: column; min-height: 0; }
+.code-pane { flex: 1; }
+.side-pane.hidden { display: none; }
+.face-legend.card { margin-top: 0; flex-direction: row; flex-wrap: wrap; }

@@ -1,6 +1,6 @@
-// Pages « Simulation » et « G-code » : lecture de la découpe sur le modèle de la machine.
-// Simulation : la saignée apparaît dans le bloc, deux vues en bout montrent le travail en 2D.
-// G-code (variant 'gcode') : même lecture, avec le programme qui défile à droite et le pas à pas.
+// Page « Simulation & G-code » : lecture de la découpe sur le modèle de la machine.
+// La saignée apparaît dans le bloc ; à droite, le G-code défile (pas à pas possible)
+// ou, au choix, deux vues en bout montrent le travail en 2D.
 import * as THREE from 'three';
 import { h, icon, fmt, toast } from './dom.js';
 import { generateGcode, lineAt } from '../cut/gcode.js';
@@ -17,8 +17,7 @@ import { cssVar } from './theme.js';
 const CUT = '#ff3b1f';     // fil chaud / tracé coupé
 const KERF = '#8f2a17';    // surface de la saignée dans la mousse
 
-export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant = 'sim' }) {
-  const isCode = variant === 'gcode';
+export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   const viewer = new Viewer(viewEl);
   const scene = new THREE.Group();
   viewer.scene.add(scene);
@@ -29,7 +28,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
   const sim = { path: null, job: null, t: 0, playing: false, speed: 10, last: 0, pieceId: null, objs: null, gcode: null, line: null };
   const bar = buildBar();
   viewEl.append(bar.el);
-  const faces = isCode ? buildCode() : buildFaces();
+  const faces = buildSide();
 
   const machine = () => machines.current;
   const piece = () => store.get(current.id);
@@ -85,43 +84,36 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
     if (!p || !path || !job) return;
     const mat = path.material;
     const checks = [...job.checks.filter((c) => c.level !== 'ok' || !path.checks.length), ...path.checks];
-    if (isCode) {
+    {
       const g = sim.gcode, m = machine();
       const errors = checks.filter((c) => c.level === 'error');
       infoEl.append(
+        h('section', { class: 'card' },
+          h('h2', {}, 'Découpe'),
+          h('div', { class: 'sim-facts' },
+            fact('Matériau', mat.name),
+            fact('Mode', path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
+            fact('Coupe', `${fmt(path.length)} mm`),
+            fact('Vitesse', `${path.feed} mm/min`),
+            fact('Saignée', `${path.kerf} mm`),
+            fact('Chauffe', `${mat.heat} %${mat.preheat ? ` · ${mat.preheat} s avant départ` : ''}`),
+            fact('Durée', formatDuration(path.duration))),
+          h('button', { class: 'btn ghost block', onclick: onEdit }, 'Modifier les réglages')),
         h('section', { class: 'card' },
           h('h2', {}, 'Fichier G-code'),
           h('div', { class: 'sim-facts' },
             fact('Contrôleur', m.controller === 'grbl' ? 'GRBL' : 'FluidNC'),
             fact('Axes', m.type === '2axes' ? `${m.axes.x} ${m.axes.y}` : `${m.axes.x} ${m.axes.y} ${m.axes.u} ${m.axes.v}`),
             fact('Lignes', String(g.stats.lines)),
-            fact('Taille', g.stats.bytes > 10240 ? `${fmt(g.stats.bytes / 1024)} ko` : `${g.stats.bytes} octets`),
-            fact('Durée', formatDuration(path.duration))),
+            fact('Taille', g.stats.bytes > 10240 ? `${fmt(g.stats.bytes / 1024)} ko` : `${g.stats.bytes} octets`)),
           errors.length ? h('div', { class: 'check-line error' }, h('span', { class: 'status-dot error' }), 'Le programme ne passe pas sur la machine : corrige les erreurs avant de couper.') : null,
           h('div', { class: 'row gc-actions' },
             h('button', { class: 'btn primary', onclick: download }, icon('download'), 'Télécharger'),
-            h('button', { class: 'btn', onclick: copy }, icon('copy'), 'Copier')),
-          h('button', { class: 'btn ghost block', onclick: onEdit }, 'Modifier les réglages')),
+            h('button', { class: 'btn', onclick: copy }, icon('copy'), 'Copier'))),
         h('section', { class: 'card' }, h('h2', {}, 'Vérifications'),
           ...checks.map((c) => h('div', { class: 'check-line ' + c.level }, h('span', { class: 'status-dot ' + c.level }), c.text))),
       );
-      return;
     }
-    infoEl.append(
-      h('section', { class: 'card' },
-        h('h2', {}, 'Découpe'),
-        h('div', { class: 'sim-facts' },
-          fact('Matériau', mat.name),
-          fact('Mode', path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
-          fact('Coupe', `${fmt(path.length)} mm`),
-          fact('Vitesse', `${path.feed} mm/min`),
-          fact('Saignée', `${path.kerf} mm`),
-          fact('Chauffe', `${mat.heat} %${mat.preheat ? ` · ${mat.preheat} s avant départ` : ''}`),
-          fact('Durée', formatDuration(path.duration))),
-        h('button', { class: 'btn block', onclick: onEdit }, 'Modifier les réglages')),
-      h('section', { class: 'card' }, h('h2', {}, 'Vérifications'),
-        ...checks.map((c) => h('div', { class: 'check-line ' + c.level }, h('span', { class: 'status-dot ' + c.level }), c.text))),
-    );
   }
   const fileName = () => (piece().name || 'piece').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') + '.nc';
   function download() {
@@ -157,10 +149,8 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
     sim.job = job;
     sim.path = path.frames.length ? path : null;
     sim.line = null;
-    if (isCode) {
-      sim.gcode = sim.path ? generateGcode(path, m, { name: p.name }) : null;
-      faces.setCode(sim.gcode);
-    }
+    sim.gcode = sim.path ? generateGcode(path, m, { name: p.name }) : null;
+    faces.setCode(sim.gcode);
     const mat = materials.resolve(job.cut.materialId);
     const b = job.block;
 
@@ -250,10 +240,11 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
     const speed = h('select', { title: 'Vitesse de lecture' }, ...[1, 5, 10, 25, 50, 100].map((v) => h('option', { value: v, selected: v === 10 }, `× ${v}`)));
     const restart = h('button', { class: 'icon-btn', title: 'Revenir au début' }, icon('undo'));
     const end = h('button', { class: 'icon-btn', title: 'Aller à la fin' }, icon('redo'));
-    const prevL = isCode ? h('button', { class: 'icon-btn', title: 'Ligne précédente (↑)' }, icon('chevronLeft')) : null;
-    const nextL = isCode ? h('button', { class: 'icon-btn', title: 'Ligne suivante (↓)' }, icon('chevron')) : null;
+    const prevL = h('button', { class: 'icon-btn', title: 'Ligne de G-code précédente (↑)' }, icon('chevronLeft'));
+    const nextL = h('button', { class: 'icon-btn', title: 'Ligne de G-code suivante (↓)' }, icon('chevron'));
     const el = h('div', { class: 'sim-bar hidden' }, restart, prevL, play, nextL, end, slider, time, speed);
-    if (isCode) { prevL.addEventListener('click', () => stepLine(-1)); nextL.addEventListener('click', () => stepLine(1)); }
+    prevL.addEventListener('click', () => stepLine(-1));
+    nextL.addEventListener('click', () => stepLine(1));
     play.addEventListener('click', () => togglePlay());
     restart.addEventListener('click', () => { sim.t = 0; sim.line = null; sim.playing = false; applySim(); });
     end.addEventListener('click', () => { if (sim.path) { sim.t = sim.path.duration; sim.line = null; sim.playing = false; applySim(); } });
@@ -347,7 +338,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
   }
 
   // ---------------------------------------------------------------- vues en bout (2D)
-  function buildFaces() {
+  function buildFaces(pane) {
     const mk = (title, sub) => {
       const canvas = h('canvas', { class: 'face-canvas' });
       const card = h('section', { class: 'card face-card' }, h('h2', {}, title), h('div', { class: 'p-sub' }, sub), canvas);
@@ -355,12 +346,10 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
     };
     const A = mk('Côté gauche', 'face de la pièce côté chariot X / Y');
     const B = mk('Côté droit', 'face de la pièce côté chariot U / V');
-    const readout = h('div', { class: 'sim-readout' });
-    const legend = h('div', { class: 'face-legend' },
+    const legend = h('div', { class: 'face-legend card' },
       h('span', {}, h('i', { class: 'lg block' }), 'bloc'), h('span', {}, h('i', { class: 'lg piece' }), 'pièce'),
       h('span', {}, h('i', { class: 'lg todo' }), 'à couper'), h('span', {}, h('i', { class: 'lg done' }), 'coupé'));
-    const status = h('section', { class: 'card' }, h('h2', {}, 'Position du fil'), readout, legend);
-    sideEl.append(status, A.card, B.card);
+    pane.append(legend, A.card, B.card);
     const ro = new ResizeObserver(() => { if (sim.path) applySim(); });
     ro.observe(A.canvas); ro.observe(B.canvas);
     let lastPose = null, lastK = 0;
@@ -446,13 +435,45 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
     function draw(pose, k = 0) {
       lastPose = pose; lastK = k;
       for (const c of [A, B]) c.card.classList.toggle('hidden', !pose);
-      if (!pose) { readout.textContent = 'Choisis une pièce.'; return; }
+      if (!pose) return;
       drawFace(A.canvas, 'a', pose, k);
       drawFace(B.canvas, 'b', pose, k);
-      renderReadout(readout, pose);
     }
     document.addEventListener('fm:theme', () => { if (lastPose) draw(lastPose, lastK); });
     return { draw };
+  }
+
+  /** Panneau de droite : position du fil, puis G-code ou vues en bout (onglets). */
+  function buildSide() {
+    const readout = h('div', { class: 'sim-readout' });
+    const codePane = h('div', { class: 'side-pane code-pane' });
+    const facesPane = h('div', { class: 'side-pane hidden' });
+    let tab = localStorage.getItem('fm.simTab') || 'code';
+    const tabs = h('div', { class: 'segmented side-tabs' });
+    const setTab = (t) => {
+      tab = t;
+      localStorage.setItem('fm.simTab', t);
+      codePane.classList.toggle('hidden', t !== 'code');
+      facesPane.classList.toggle('hidden', t !== 'faces');
+      tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === t));
+      if (sim.path) applySim();
+    };
+    for (const [v, label] of [['code', 'G-code'], ['faces', 'Vues en bout']]) {
+      tabs.append(h('button', { 'data-v': v, onclick: () => setTab(v) }, label));
+    }
+    sideEl.append(h('section', { class: 'card' }, h('h2', {}, 'Position du fil'), readout), tabs, codePane, facesPane);
+    const code = buildCode(codePane);
+    const facesV = buildFaces(facesPane);
+    setTab(tab);
+    return {
+      setCode: code.setCode,
+      draw(pose, k) {
+        if (!pose) readout.textContent = 'Choisis une pièce.';
+        else renderReadout(readout, pose);
+        code.draw(pose, k);
+        facesV.draw(pose, k);
+      },
+    };
   }
 
   /** Étape en cours et position des axes (lettres de la machine). */
@@ -474,12 +495,10 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
   }
 
   // ---------------------------------------------------------------- G-code qui défile
-  function buildCode() {
-    const readout = h('div', { class: 'sim-readout' });
+  function buildCode(pane) {
     const counter = h('span', { class: 'gc-counter' });
     const scroller = h('div', { class: 'gc-lines' });
-    sideEl.append(
-      h('section', { class: 'card' }, h('h2', {}, 'Position du fil'), readout),
+    pane.append(
       h('section', { class: 'card gc-card' }, h('div', { class: 'gc-head' }, h('h2', {}, 'G-code'), counter), scroller,
         h('div', { class: 'p-sub' }, 'Clique une ligne pour y aller · ↑ ↓ pas à pas · Espace lecture')),
     );
@@ -504,8 +523,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
       scroller.append(frag);
     }
     function draw(pose) {
-      if (!pose || !code) { readout.textContent = 'Choisis une pièce.'; counter.textContent = ''; return; }
-      renderReadout(readout, pose);
+      if (!pose || !code) { counter.textContent = ''; return; }
       const i = currentLine();
       counter.textContent = `ligne ${i + 1} / ${code.lines.length}`;
       if (i === cur) return;
@@ -539,7 +557,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant 
 
   // Espace : lecture / pause ; G-code : flèches pour le pas à pas
   document.addEventListener('keydown', (e) => {
-    if (isCode && viewEl.offsetParent && /^Arrow(Up|Down|Left|Right)$/.test(e.code) && !e.target.closest('input, select, textarea') && !document.querySelector('.modal-backdrop')) {
+    if (viewEl.offsetParent && /^Arrow(Up|Down|Left|Right)$/.test(e.code) && !e.target.closest('input, select, textarea') && !document.querySelector('.modal-backdrop')) {
       e.preventDefault();
       stepLine(e.code === 'ArrowUp' || e.code === 'ArrowLeft' ? -1 : 1);
       return;

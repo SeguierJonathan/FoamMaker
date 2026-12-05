@@ -9,8 +9,7 @@ Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serv
 |---|---------|------|
 | 1 | **Préparation** : import, découpe du modèle en pièces | ✅ disponible |
 | 2 | **Découpe** : matériau, orientation, bloc de mousse, placement, trajectoire du fil | ✅ disponible |
-| 3 | **Simulation** : lecture de la découpe sur la machine | ✅ disponible |
-| 4 | **G-code** : génération, lecture synchronisée, pas à pas, export | ✅ disponible |
+| 3 | **Simulation & G-code** : lecture sur la machine, G-code synchronisé, pas à pas, export | ✅ disponible |
 | ⚙ | **Machine** : dimensions, table, axes, modèle 3D | ✅ disponible |
 
 ### 1. Préparation
@@ -58,15 +57,19 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
   Saignée compensée (décalage de la moitié), prolongement jusqu’aux chariots, entrée par l’avant ou l’arrière (le dessus est toujours coupé en premier ; par l’arrière, le fil passe au-dessus du bloc), distance de départ, longueur et durée de coupe, vérification des courses.
 - Les réglages sont enregistrés dans le projet.
 
-### 3. Simulation
+### 3. Simulation & G-code
+
+Une seule page : la simulation au centre, à droite la position du fil puis, au choix (onglets), le G-code qui défile ou les vues en bout.
+
+#### Simulation
 
 - Lecture / pause (Espace), retour au début, aller à la fin, curseur, vitesse ×1 à ×100.
 - La saignée apparaît dans le bloc au fur et à mesure (surface rouge sombre d’une face à l’autre), le contour coupé en rouge sur les faces du bloc ; la pièce, en fantôme pendant la coupe, apparaît en couleur une fois libérée.
-- Vues en bout côté gauche et côté droit : bloc, profil de la pièce, trajet à couper (pointillés), trajet coupé (rouge), position du fil.
+- Onglet « Vues en bout » : côté gauche et côté droit : bloc, profil de la pièce, trajet à couper (pointillés), trajet coupé (rouge), position du fil.
 - Position des axes en direct (avec les lettres de la machine) et étape en cours : déplacement, chauffe, coupe, retour.
 - Affichage de la machine et de la pièce au choix, mêmes vues que les autres pages.
 
-### 4. G-code
+#### G-code
 
 - Programme pour FluidNC ou GRBL avec les lettres d’axes de la machine (X Y + U V, ou 2 axes) : G21/G90/G94, déplacements à vide en G0, chauffe (M3/M4/M7/M8/M62/M67 selon la machine), préchauffage G4, coupe en G1, arrêt de la chauffe, M2.
 - La vitesse F est recalculée à chaque segment : les chariots parcourent souvent plus de distance que la pièce (extrapolation), la durée reste celle de la vitesse de coupe du matériau sur la pièce. Les micro-déplacements (< 0,05 mm) sont regroupés.
