@@ -8,6 +8,7 @@ import { MachineModel } from '../machine/machineModel.js';
 import { machineSummary } from '../machine/machine.js';
 import { materials, materialSummary } from '../cut/materials.js';
 import { openMaterialsDialog } from './materialsDialog.js';
+import { computePath, pathSettings, poseAt, formatDuration } from '../cut/path.js';
 import { cutSettings, defaultCut, layoutJob, worstLevel } from '../cut/job.js';
 
 const ACCENT = '#f26b0f';
@@ -20,6 +21,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
   const scene = new THREE.Group();
   viewer.scene.add(scene);
   let fitted = false;
+
+  // Simulation : temps courant (s), lecture, vitesse de lecture
+  const sim = { path: null, t: 0, playing: false, speed: 10, last: 0, done: [], pieceId: null };
+  const simBar = buildSimBar();
+  viewEl.append(simBar.el);
 
   const machine = () => machines.current;
   const piece = () => store.get(currentId);
@@ -224,8 +230,30 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       );
     }
 
+    // Trajectoire du fil
+    const path = computePath(job, m, p.mesh);
+    const ps = pathSettings(c);
+    const setPath = (patch, label = 'Trajectoire', key) => update((cc) => { cc.path = { ...pathSettings(cc), ...patch }; }, label, key);
+    const modeName = { profiles: 'profils aux extrémités', silhouette: 'silhouette' };
+    toolsEl.append(sec('Trajectoire du fil', 'slice',
+      segmented([['auto', 'Automatique'], ['profiles', 'Profils aux bouts'], ['silhouette', 'Silhouette']], ps.mode, (v) => setPath({ mode: v })),
+      h('p', { class: 'hint small' }, ps.mode === 'auto'
+        ? `Automatique : ${modeName[path.autoMode]} (${path.reason}).`
+        : path.mode === 'profiles'
+          ? 'Chaque bout du fil suit le profil de son côté de la pièce (ailes, empennages).'
+          : 'Le fil suit le contour de la pièce vue dans l’axe du fil, identique sur toute la longueur (fuselages…).'),
+      h('div', { class: 'field' }, h('span', {}, 'Entrée dans le bloc'),
+        segmented([['front', 'Par l’avant'], ['back', 'Par l’arrière']], ps.entry, (v) => setPath({ entry: v }))),
+      num('Distance de départ hors du bloc', ps.lead, (v) => setPath({ lead: Math.max(0, v) }, 'Trajectoire', 'lead'), { hint: 'Le fil chauffe à cette distance du bloc avant d’entrer' }),
+      path.frames.length ? h('div', { class: 'path-stats' },
+        h('div', {}, 'Coupe ', h('b', {}, `${fmt(path.length)} mm`), ' à ', h('b', {}, `${path.feed} mm/min`)),
+        h('div', {}, 'Durée totale ≈ ', h('b', {}, formatDuration(path.duration))),
+        h('div', {}, path.kerf ? `Saignée de ${path.kerf} mm compensée (décalage de ${fmt(path.kerf / 2)} mm).` : 'Pas de compensation de saignée.')) : null,
+    ));
+
     // Vérifications
-    toolsEl.append(sec('Vérifications', 'cursor', ...job.checks.map((ck) => h('div', { class: 'check-line ' + ck.level },
+    const allChecks = [...job.checks.filter((ck) => ck.level !== 'ok' || !path.checks.length), ...path.checks];
+    toolsEl.append(sec('Vérifications', 'cursor', ...allChecks.map((ck) => h('div', { class: 'check-line ' + ck.level },
       h('span', { class: 'status-dot ' + ck.level }), ck.text))));
 
     // Appliquer au groupe
@@ -270,10 +298,94 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       pg.dispose();
       block.renderOrder = 5;
       scene.add(pm, block, edges);
-      if (model) model.setPose({ x: Math.max(0, Math.min(m.travel.x, b.min[0] - 20)), y: Math.max(0, Math.min(m.travel.y, b.max[2] + 20)) });
-    }
+      // Trajectoire : profils suivis sur les deux faces de la pièce + mouvements des chariots
+      const path = computePath(job, m, p.mesh);
+      if (p.id !== sim.pieceId) { sim.pieceId = p.id; sim.t = 0; sim.playing = false; }
+      sim.path = path.frames.length ? path : null;
+      sim.done = [];
+      if (sim.path) {
+        sim.t = Math.min(sim.t, path.duration);
+        const cutFrames = path.frames.slice(path.cutStart, path.cutEnd + 1);
+        const line = (pts, color, opacity = 1) => {
+          const g = new THREE.BufferGeometry().setFromPoints(pts);
+          const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity, depthTest: opacity === 1 }));
+          scene.add(l);
+          return l;
+        };
+        for (const [k, w] of [['a', path.faces.wA - 1], ['b', path.faces.wB + 1]]) { // 1 mm hors de la pièce : tracé visible
+          const pts = cutFrames.map((f) => new THREE.Vector3(f[k].x, w, f[k].y));
+          line(pts, '#2f6fdb', 0.55);
+          const done = line(pts, '#ff3b1f');
+          done.renderOrder = 6;
+          sim.done.push(done);
+        }
+        // Mouvements des points d'attache du fil (côté chariots)
+        line(path.frames.map((f) => new THREE.Vector3(f.L.x, 0, f.L.y)), '#8a929e', 0.6);
+        line(path.frames.map((f) => new THREE.Vector3(f.R.x, m.span, f.R.y)), '#8a929e', 0.6);
+      }
+      applySim();
+    } else { sim.path = null; applySim(); }
     if (!fitted && model) { viewer.setView('iso', model.bounds()); fitted = true; }
   }
+
+  // ---------------------------------------------------------------- simulation
+  function buildSimBar() {
+    const play = h('button', { class: 'icon-btn sim-play', title: 'Lecture / pause (Espace)' });
+    const slider = h('input', { type: 'range', min: 0, max: 1000, step: 1, value: 0 });
+    const time = h('span', { class: 'sim-time' });
+    const speed = h('select', { title: 'Vitesse de lecture' }, ...[1, 5, 10, 25, 50, 100].map((v) => h('option', { value: v, selected: v === 10 }, `× ${v}`)));
+    const restart = h('button', { class: 'icon-btn', title: 'Revenir au début' }, icon('undo'));
+    const el = h('div', { class: 'sim-bar hidden' }, restart, play, slider, time, speed);
+    play.addEventListener('click', () => togglePlay());
+    restart.addEventListener('click', () => { sim.t = 0; sim.playing = false; applySim(); });
+    slider.addEventListener('input', () => { if (!sim.path) return; sim.t = (slider.value / 1000) * sim.path.duration; applySim(); });
+    speed.addEventListener('change', () => { sim.speed = +speed.value; });
+    return { el, play, slider, time };
+  }
+
+  function togglePlay() {
+    if (!sim.path) return;
+    if (!sim.playing && sim.t >= sim.path.duration) sim.t = 0;
+    sim.playing = !sim.playing;
+    sim.last = performance.now();
+    if (sim.playing) requestAnimationFrame(tick);
+    applySim();
+  }
+
+  function tick(now) {
+    if (!sim.playing || !sim.path) return;
+    sim.t = Math.min(sim.path.duration, sim.t + ((now - sim.last) / 1000) * sim.speed);
+    sim.last = now;
+    if (sim.t >= sim.path.duration) sim.playing = false;
+    applySim();
+    if (sim.playing) requestAnimationFrame(tick);
+  }
+
+  /** Place la machine et le tracé « déjà coupé » à l'instant sim.t. */
+  function applySim() {
+    const bar = simBar;
+    bar.el.classList.toggle('hidden', !sim.path);
+    if (!sim.path) return;
+    const path = sim.path;
+    const pose = poseAt(path, sim.t);
+    if (model) {
+      model.setPose({ x: pose.L.x, y: pose.L.y, u: pose.R.x, v: pose.R.y });
+      model.wire.material.color.set(pose.cut ? '#ff3b1f' : '#9aa0a6');
+    }
+    const n = Math.max(0, Math.min(path.cutEnd - path.cutStart + 1, pose.index - path.cutStart + 1));
+    for (const l of sim.done) l.geometry.setDrawRange(0, n);
+    bar.play.innerHTML = '';
+    bar.play.append(icon(sim.playing ? 'pause' : 'play'));
+    bar.slider.value = path.duration ? Math.round((sim.t / path.duration) * 1000) : 0;
+    bar.time.textContent = `${formatDuration(sim.t)} / ${formatDuration(path.duration)}`;
+  }
+
+  // Espace : lecture / pause (page Découpe, hors saisie)
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || !viewEl.offsetParent || e.target.closest('input, select, textarea, button') || document.querySelector('.modal-backdrop')) return;
+    e.preventDefault();
+    togglePlay();
+  });
 
   function renderAll() {
     if (!piece() && store.pieces.length) currentId = store.pieces[0].id;

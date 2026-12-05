@@ -9,10 +9,16 @@ import { signedVolume, flipWinding } from './mesh.js';
 function analyse(pts) {
   const p = pts.map((q) => ({ x: q.x, y: q.y }));
   if (signedArea(p) < 0) p.reverse();
-  let le = 0, te = 0;
-  for (let i = 1; i < p.length; i++) {
-    if (p[i].x < p[le].x) le = i;
-    if (p[i].x > p[te].x) te = i;
+  // Bords d'attaque / de fuite : x mini / maxi. En cas d'égalité (côté vertical d'un rectangle…),
+  // on prend le point le plus bas : le choix ne dépend pas de l'ordre des points, donc deux
+  // profils de même forme sont découpés au même endroit.
+  let minX = Infinity, maxX = -Infinity;
+  for (const q of p) { minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x); }
+  const eps = 1e-6 * Math.max(1, maxX - minX);
+  let le = -1, te = -1;
+  for (let i = 0; i < p.length; i++) {
+    if (p[i].x <= minX + eps && (le < 0 || p[i].y < p[le].y)) le = i;
+    if (p[i].x >= maxX - eps && (te < 0 || p[i].y < p[te].y)) te = i;
   }
   return { upper: walk(p, te, le), lower: walk(p, le, te), LE: { ...p[le] }, TE: { ...p[te] } };
 }

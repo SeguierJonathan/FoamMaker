@@ -51,6 +51,11 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - Placement sur la table : croix Avant / Gauche / Centre / Droite / Arrière (bloc contre un bord, combinables pour un coin), ou cotes précises.
 - Vérifications : le bloc tient entre les chariots, sur la table, et la pièce reste dans les courses X / Y.
 - « Appliquer à tout le groupe » pour régler toutes les pièces d'un groupe d'un coup.
+- **Trajectoire du fil**, deux modes choisis automatiquement (modifiable) :
+  - *profils aux extrémités* pour les pièces réglées (ailes, empennages) : chaque bout du fil suit le profil de son côté, avec des profils différents possibles en 4 axes ;
+  - *silhouette* pour le reste (fuselages…) : le fil suit le contour de la pièce vue dans l’axe du fil.
+  Saignée compensée (décalage de la moitié), prolongement jusqu’aux chariots, entrée par l’avant ou l’arrière, distance de départ, longueur et durée de coupe, vérification des courses.
+- **Simulation** : lecture / pause (Espace), curseur, vitesse ×1 à ×100 ; les chariots et le fil bougent sur le modèle de la machine, le tracé déjà coupé apparaît en rouge.
 - Les réglages sont enregistrés dans le projet.
 
 ### ⚙ Machine

@@ -31,6 +31,8 @@ const ICONS = {
   rotate: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/>',
   trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  pause: '<path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/>',
   flame: '<path d="M12 22c4 0 7-2.7 7-6.8 0-3.4-2.2-5.6-3.6-7.2-.3 2-1.3 3.2-2.4 3.7C13.5 8 12 4.5 9 2c.3 3.4-1.4 5.4-3 7.4C4.9 10.8 5 12.6 5 15.2 5 19.3 8 22 12 22z"/>',
   layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
