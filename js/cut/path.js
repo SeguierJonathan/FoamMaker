@@ -153,10 +153,12 @@ function build(job, machine, mat, ps) {
     checks.push({ level: 'error', text: 'Entrée par l’arrière : le fil ne peut pas passer au-dessus du bloc (course Y trop courte). Choisis l’entrée par l’avant.' });
   }
   frames.push({ a: home, b: home, L: home, R: home, cut: false, t: 0 });
+  // Le fil monte d'abord à la verticale de l'origine (il ne frotte pas sur la table), puis approche
+  const rise = { a: { x: 0, y: sA.y }, b: { x: 0, y: sB.y } };
   if (over) {
     push({ x: 0, y: safeY }, { x: 0, y: safeY }, false);       // monte devant le bloc
     push({ x: outX, y: safeY }, { x: outX, y: safeY }, false); // passe au-dessus
-  }
+  } else push(rise.a, rise.b, false);          // monte à la hauteur d'entrée
   push(sA, sB, false);                         // déplacement à vide jusqu'au départ
   push(sA, sB, false, mat.preheat || 0);       // chauffe du fil avant d'entrer
   const cutStart = frames.length - 1;
@@ -166,8 +168,8 @@ function build(job, machine, mat, ps) {
   if (over) {
     push({ x: outX, y: safeY }, { x: outX, y: safeY }, false); // remonte derrière le bloc
     push({ x: 0, y: safeY }, { x: 0, y: safeY }, false);       // repasse au-dessus
-  }
-  push(home, home, false);                     // retour à l'origine
+  } else push(rise.a, rise.b, false);          // recule à la même hauteur
+  push(home, home, false);                     // retour à l'origine (descente verticale)
 
   // ---------------------------------------------------------------- longueur et vérifications
   let length = 0;
