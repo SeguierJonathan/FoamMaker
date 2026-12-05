@@ -10,7 +10,7 @@ Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serv
 | 1 | **Préparation** : import, découpe du modèle en pièces | ✅ disponible |
 | 2 | **Découpe** : matériau, orientation, bloc de mousse, placement, trajectoire du fil | ✅ disponible |
 | 3 | **Simulation** : lecture de la découpe sur la machine | ✅ disponible |
-| 4 | G-code : génération et export | à venir |
+| 4 | **G-code** : génération, lecture synchronisée, pas à pas, export | ✅ disponible |
 | ⚙ | **Machine** : dimensions, table, axes, modèle 3D | ✅ disponible |
 
 ### 1. Préparation
@@ -65,6 +65,14 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - Vues en bout côté gauche et côté droit : bloc, profil de la pièce, trajet à couper (pointillés), trajet coupé (rouge), position du fil.
 - Position des axes en direct (avec les lettres de la machine) et étape en cours : déplacement, chauffe, coupe, retour.
 - Affichage de la machine et de la pièce au choix, mêmes vues que les autres pages.
+
+### 4. G-code
+
+- Programme pour FluidNC ou GRBL avec les lettres d’axes de la machine (X Y + U V, ou 2 axes) : G21/G90/G94, déplacements à vide en G0, chauffe (M3/M4/M7/M8/M62/M67 selon la machine), préchauffage G4, coupe en G1, arrêt de la chauffe, M2.
+- La vitesse F est recalculée à chaque segment : les chariots parcourent souvent plus de distance que la pièce (extrapolation), la durée reste celle de la vitesse de coupe du matériau sur la pièce. Les micro-déplacements (< 0,05 mm) sont regroupés.
+- Le code défile à droite pendant la lecture, la ligne en cours est surlignée ; pas à pas avec ‹ › ou les flèches, clic sur une ligne pour y aller.
+- Télécharger (.nc) ou copier. Commentaires en ASCII (sans accents) pour les contrôleurs.
+- Le fil doit être à X0 Y0 (prise d’origine) au lancement.
 
 ### ⚙ Machine
 

@@ -77,7 +77,7 @@ themeButtons.forEach((b) => {
 });
 const refreshTheme = () => {
   themeButtons.forEach((b) => b.classList.toggle('on', b.dataset.mode === getThemeMode()));
-  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer]) v.setTheme(resolvedTheme());
+  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer, gcodePage.viewer]) v.setTheme(resolvedTheme());
 };
 document.addEventListener('fm:theme', refreshTheme);
 
@@ -87,17 +87,19 @@ async function showSection(name) {
   if (name === section) return;
   if (section === 'machine' && !(await machinePage.confirmLeave())) return;
   await machines.ready;
-  if ((name === 'cut' || name === 'sim') && !machines.current) {
+  if ((name === 'cut' || name === 'sim' || name === 'gcode') && !machines.current) {
     toast('Aucune machine enregistrée : crée d’abord ta machine.', 'warn', 6000);
     name = 'machine';
   }
   if (section === 'sim') simPage.pause(); // on quitte la simulation : lecture en pause
+  if (section === 'gcode') gcodePage.pause();
   section = name;
-  for (const id of ['prep', 'cut', 'sim', 'machine']) $(id).classList.toggle('hidden', id !== name);
+  for (const id of ['prep', 'cut', 'sim', 'gcode', 'machine']) $(id).classList.toggle('hidden', id !== name);
   document.querySelectorAll('#steps .step').forEach((b) => b.classList.toggle('active', b.dataset.step === name));
   if (name === 'cut') cutPage.open();
   if (name === 'machine') machinePage.open();
   if (name === 'sim') simPage.open();
+  if (name === 'gcode') gcodePage.open();
 }
 const machinePage = createMachinePage({
   listEl: $('machine-list'), formEl: $('machine-form'), viewEl: $('machine-view'), axesEl: $('machine-axes'),
@@ -112,6 +114,16 @@ const simPage = createSimPage({
   listEl: $('sim-list'), infoEl: $('sim-info'), viewEl: $('sim-view'), sideEl: $('sim-side'),
   onEdit: () => showSection('cut'),
 });
+const gcodePage = createSimPage({
+  variant: 'gcode',
+  listEl: $('gc-list'), infoEl: $('gc-info'), viewEl: $('gc-view'), sideEl: $('gc-side'),
+  onEdit: () => showSection('cut'),
+});
+document.querySelectorAll('[data-gc-view]').forEach((b) => b.addEventListener('click', () => gcodePage.setView(b.dataset.gcView)));
+document.querySelectorAll('[data-gc-show]').forEach((b) => b.addEventListener('click', () => {
+  b.classList.toggle('on');
+  gcodePage.setShow(b.dataset.gcShow, b.classList.contains('on'));
+}));
 document.querySelectorAll('[data-sim-view]').forEach((b) => b.addEventListener('click', () => simPage.setView(b.dataset.simView)));
 document.querySelectorAll('[data-sim-show]').forEach((b) => b.addEventListener('click', () => {
   b.classList.toggle('on');
@@ -123,7 +135,7 @@ document.querySelectorAll('[data-machine-view]').forEach((b) => b.addEventListen
 
 // Perspective / parallèle : un seul réglage pour toutes les vues, mémorisé
 function setProjection(mode) {
-  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer]) v.setProjection(mode);
+  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer, gcodePage.viewer]) v.setProjection(mode);
   document.querySelectorAll('[data-projection]').forEach((b) => b.classList.toggle('on', b.dataset.projection === mode));
   localStorage.setItem('fm.projection', mode);
 }

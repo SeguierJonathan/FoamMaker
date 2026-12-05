@@ -1,7 +1,9 @@
-// Page « Simulation » : lecture de la découpe sur le modèle de la machine.
-// La saignée apparaît dans le bloc au fur et à mesure ; deux vues en bout montrent le travail en 2D.
+// Pages « Simulation » et « G-code » : lecture de la découpe sur le modèle de la machine.
+// Simulation : la saignée apparaît dans le bloc, deux vues en bout montrent le travail en 2D.
+// G-code (variant 'gcode') : même lecture, avec le programme qui défile à droite et le pas à pas.
 import * as THREE from 'three';
-import { h, icon, fmt } from './dom.js';
+import { h, icon, fmt, toast } from './dom.js';
+import { generateGcode, lineAt } from '../cut/gcode.js';
 import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
@@ -15,17 +17,19 @@ import { cssVar } from './theme.js';
 const CUT = '#ff3b1f';     // fil chaud / tracé coupé
 const KERF = '#8f2a17';    // surface de la saignée dans la mousse
 
-export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
+export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit, variant = 'sim' }) {
+  const isCode = variant === 'gcode';
   const viewer = new Viewer(viewEl);
   const scene = new THREE.Group();
   viewer.scene.add(scene);
   let model = null, modelFor = null, fitted = false;
   const show = { machine: true, piece: true };
 
-  const sim = { path: null, job: null, t: 0, playing: false, speed: 10, last: 0, pieceId: null, objs: null };
+  // line : ligne de G-code choisie en pas à pas (null = déduite du temps)
+  const sim = { path: null, job: null, t: 0, playing: false, speed: 10, last: 0, pieceId: null, objs: null, gcode: null, line: null };
   const bar = buildBar();
   viewEl.append(bar.el);
-  const faces = buildFaces();
+  const faces = isCode ? buildCode() : buildFaces();
 
   const machine = () => machines.current;
   const piece = () => store.get(current.id);
@@ -81,6 +85,28 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     if (!p || !path || !job) return;
     const mat = path.material;
     const checks = [...job.checks.filter((c) => c.level !== 'ok' || !path.checks.length), ...path.checks];
+    if (isCode) {
+      const g = sim.gcode, m = machine();
+      const errors = checks.filter((c) => c.level === 'error');
+      infoEl.append(
+        h('section', { class: 'card' },
+          h('h2', {}, 'Fichier G-code'),
+          h('div', { class: 'sim-facts' },
+            fact('Contrôleur', m.controller === 'grbl' ? 'GRBL' : 'FluidNC'),
+            fact('Axes', m.type === '2axes' ? `${m.axes.x} ${m.axes.y}` : `${m.axes.x} ${m.axes.y} ${m.axes.u} ${m.axes.v}`),
+            fact('Lignes', String(g.stats.lines)),
+            fact('Taille', g.stats.bytes > 10240 ? `${fmt(g.stats.bytes / 1024)} ko` : `${g.stats.bytes} octets`),
+            fact('Durée', formatDuration(path.duration))),
+          errors.length ? h('div', { class: 'check-line error' }, h('span', { class: 'status-dot error' }), 'Le programme ne passe pas sur la machine : corrige les erreurs avant de couper.') : null,
+          h('div', { class: 'row gc-actions' },
+            h('button', { class: 'btn primary', onclick: download }, icon('download'), 'Télécharger'),
+            h('button', { class: 'btn', onclick: copy }, icon('copy'), 'Copier')),
+          h('button', { class: 'btn ghost block', onclick: onEdit }, 'Modifier les réglages')),
+        h('section', { class: 'card' }, h('h2', {}, 'Vérifications'),
+          ...checks.map((c) => h('div', { class: 'check-line ' + c.level }, h('span', { class: 'status-dot ' + c.level }), c.text))),
+      );
+      return;
+    }
     infoEl.append(
       h('section', { class: 'card' },
         h('h2', {}, 'Découpe'),
@@ -96,6 +122,18 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       h('section', { class: 'card' }, h('h2', {}, 'Vérifications'),
         ...checks.map((c) => h('div', { class: 'check-line ' + c.level }, h('span', { class: 'status-dot ' + c.level }), c.text))),
     );
+  }
+  const fileName = () => (piece().name || 'piece').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') + '.nc';
+  function download() {
+    if (!sim.gcode) return;
+    const a = h('a', { href: URL.createObjectURL(new Blob([sim.gcode.text], { type: 'text/plain' })), download: fileName() });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  async function copy() {
+    if (!sim.gcode) return;
+    try { await navigator.clipboard.writeText(sim.gcode.text); toast('G-code copié.'); }
+    catch { toast('Copie impossible : utilise Télécharger.', 'warn'); }
   }
   const fact = (k, v) => h('div', { class: 'fact' }, h('span', {}, k), h('b', {}, v));
 
@@ -118,6 +156,11 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     if (p.id !== sim.pieceId) { sim.pieceId = p.id; sim.t = 0; sim.playing = false; }
     sim.job = job;
     sim.path = path.frames.length ? path : null;
+    sim.line = null;
+    if (isCode) {
+      sim.gcode = sim.path ? generateGcode(path, m, { name: p.name }) : null;
+      faces.setCode(sim.gcode);
+    }
     const mat = materials.resolve(job.cut.materialId);
     const b = job.block;
 
@@ -207,17 +250,35 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     const speed = h('select', { title: 'Vitesse de lecture' }, ...[1, 5, 10, 25, 50, 100].map((v) => h('option', { value: v, selected: v === 10 }, `× ${v}`)));
     const restart = h('button', { class: 'icon-btn', title: 'Revenir au début' }, icon('undo'));
     const end = h('button', { class: 'icon-btn', title: 'Aller à la fin' }, icon('redo'));
-    const el = h('div', { class: 'sim-bar hidden' }, restart, play, end, slider, time, speed);
+    const prevL = isCode ? h('button', { class: 'icon-btn', title: 'Ligne précédente (↑)' }, icon('chevronLeft')) : null;
+    const nextL = isCode ? h('button', { class: 'icon-btn', title: 'Ligne suivante (↓)' }, icon('chevron')) : null;
+    const el = h('div', { class: 'sim-bar hidden' }, restart, prevL, play, nextL, end, slider, time, speed);
+    if (isCode) { prevL.addEventListener('click', () => stepLine(-1)); nextL.addEventListener('click', () => stepLine(1)); }
     play.addEventListener('click', () => togglePlay());
-    restart.addEventListener('click', () => { sim.t = 0; sim.playing = false; applySim(); });
-    end.addEventListener('click', () => { if (sim.path) { sim.t = sim.path.duration; sim.playing = false; applySim(); } });
-    slider.addEventListener('input', () => { if (!sim.path) return; sim.t = (slider.value / 1000) * sim.path.duration; applySim(); });
-    speed.addEventListener('change', () => { sim.speed = +speed.value; });
+    restart.addEventListener('click', () => { sim.t = 0; sim.line = null; sim.playing = false; applySim(); });
+    end.addEventListener('click', () => { if (sim.path) { sim.t = sim.path.duration; sim.line = null; sim.playing = false; applySim(); } });
+    slider.addEventListener('input', () => { if (!sim.path) return; sim.t = (slider.value / 1000) * sim.path.duration; sim.line = null; applySim(); });
+    speed.addEventListener('change', () => { sim.speed = +speed.value; speed.blur(); });
     return { el, play, slider, time };
   }
 
+  /** Pas à pas : va à la fin de la ligne de G-code suivante / précédente. */
+  function stepLine(d) {
+    if (!sim.gcode) return;
+    const L = sim.gcode.lines;
+    goLine(Math.max(0, Math.min(L.length - 1, currentLine() + d)));
+  }
+  function goLine(i) {
+    sim.playing = false;
+    sim.line = i;
+    sim.t = sim.gcode.lines[i].tEnd;
+    applySim();
+  }
+  const currentLine = () => (sim.line ?? lineAt(sim.gcode.lines, sim.t));
+
   function togglePlay() {
     if (!sim.path) return;
+    sim.line = null;
     if (!sim.playing && sim.t >= sim.path.duration) sim.t = 0;
     sim.playing = !sim.playing;
     sim.last = performance.now();
@@ -228,6 +289,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   function tick(now) {
     if (!sim.playing || !sim.path) return;
     sim.t = Math.min(sim.path.duration, sim.t + ((now - sim.last) / 1000) * sim.speed);
+    sim.line = null;
     sim.last = now;
     if (sim.t >= sim.path.duration) sim.playing = false;
     applySim();
@@ -387,6 +449,14 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       if (!pose) { readout.textContent = 'Choisis une pièce.'; return; }
       drawFace(A.canvas, 'a', pose, k);
       drawFace(B.canvas, 'b', pose, k);
+      renderReadout(readout, pose);
+    }
+    document.addEventListener('fm:theme', () => { if (lastPose) draw(lastPose, lastK); });
+    return { draw };
+  }
+
+  /** Étape en cours et position des axes (lettres de la machine). */
+  function renderReadout(readout, pose) {
       const m = machine();
       const L = m.axes, f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
       const path = sim.path;
@@ -401,9 +471,53 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
           m.type !== '2axes' ? h('span', {}, h('b', {}, L.u), f1(pose.R.x)) : null,
           m.type !== '2axes' ? h('span', {}, h('b', {}, L.v), f1(pose.R.y)) : null),
       );
+  }
+
+  // ---------------------------------------------------------------- G-code qui défile
+  function buildCode() {
+    const readout = h('div', { class: 'sim-readout' });
+    const counter = h('span', { class: 'gc-counter' });
+    const scroller = h('div', { class: 'gc-lines' });
+    sideEl.append(
+      h('section', { class: 'card' }, h('h2', {}, 'Position du fil'), readout),
+      h('section', { class: 'card gc-card' }, h('div', { class: 'gc-head' }, h('h2', {}, 'G-code'), counter), scroller,
+        h('div', { class: 'p-sub' }, 'Clique une ligne pour y aller · ↑ ↓ pas à pas · Espace lecture')),
+    );
+    let rows = [], cur = -1, code = null;
+    scroller.addEventListener('click', (e) => {
+      const row = e.target.closest('.gl');
+      if (row && code) goLine(+row.dataset.i);
+    });
+    function setCode(g) {
+      code = g; cur = -1;
+      scroller.innerHTML = '';
+      if (!g) { rows = []; return; }
+      const frag = document.createDocumentFragment();
+      rows = g.lines.map((l, i) => {
+        const m = l.text.match(/^([^(]*)(\(.*\))?$/) || [l.text, l.text, ''];
+        const row = h('div', { class: 'gl k-' + l.kind, 'data-i': i },
+          h('span', { class: 'ln' }, String(i + 1)),
+          h('span', { class: 'tx' }, m[1], m[2] ? h('span', { class: 'cm' }, m[2]) : null));
+        frag.append(row);
+        return row;
+      });
+      scroller.append(frag);
     }
-    document.addEventListener('fm:theme', () => { if (lastPose) draw(lastPose, lastK); });
-    return { draw };
+    function draw(pose) {
+      if (!pose || !code) { readout.textContent = 'Choisis une pièce.'; counter.textContent = ''; return; }
+      renderReadout(readout, pose);
+      const i = currentLine();
+      counter.textContent = `ligne ${i + 1} / ${code.lines.length}`;
+      if (i === cur) return;
+      if (rows[cur]) rows[cur].classList.remove('cur');
+      cur = i;
+      const row = rows[i];
+      row.classList.add('cur');
+      // Garde la ligne en cours visible, vers le tiers haut
+      const top = row.offsetTop, hgt = scroller.clientHeight;
+      if (top < scroller.scrollTop + 24 || top > scroller.scrollTop + hgt - 48) scroller.scrollTop = top - hgt / 3;
+    }
+    return { draw, setCode };
   }
 
   // ---------------------------------------------------------------- vues 3D
@@ -423,10 +537,16 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     if (key === 'piece' && sim.objs) sim.objs.pieceMesh.visible = on;
   }
 
-  // Espace : lecture / pause
+  // Espace : lecture / pause ; G-code : flèches pour le pas à pas
   document.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || !viewEl.offsetParent || e.target.closest('input, select, textarea, button') || document.querySelector('.modal-backdrop')) return;
-    e.preventDefault();
+    if (isCode && viewEl.offsetParent && /^Arrow(Up|Down|Left|Right)$/.test(e.code) && !e.target.closest('input, select, textarea') && !document.querySelector('.modal-backdrop')) {
+      e.preventDefault();
+      stepLine(e.code === 'ArrowUp' || e.code === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
+    if (e.code !== 'Space' || !viewEl.offsetParent || e.target.closest('input, select, textarea') || document.querySelector('.modal-backdrop')) return;
+    e.preventDefault(); // pas de clic sur le bouton qui a le focus
+    if (e.target.closest('button')) e.target.blur();
     togglePlay();
   });
 
