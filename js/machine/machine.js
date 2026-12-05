@@ -30,6 +30,42 @@ export const PARTS = [
   { id: 'rotary', label: 'Plateau tournant', moves: ['r'], onlyFor: '4axes-rot' },
 ];
 
+/** Pilotage de la chauffe du fil. `pwm` : la chauffe (%) est réglable depuis le G-code. */
+export const HEAT_MODES = [
+  { id: 'm3', label: 'Sortie broche PWM (M3 S… / M5)', pwm: true, controllers: ['fluidnc', 'grbl'] },
+  { id: 'm4', label: 'Sortie laser PWM (M4 S… / M5)', pwm: true, controllers: ['fluidnc', 'grbl'] },
+  { id: 'm8', label: 'Sortie arrosage, tout ou rien (M8 / M9)', pwm: false, controllers: ['fluidnc', 'grbl'] },
+  { id: 'm7', label: 'Sortie brouillard, tout ou rien (M7 / M9)', pwm: false, controllers: ['fluidnc', 'grbl'] },
+  { id: 'm62', label: 'Sortie numérique, tout ou rien (M62 / M63)', pwm: false, output: true, controllers: ['fluidnc'] },
+  { id: 'm67', label: 'Sortie analogique (M67 E… Q…)', pwm: true, output: true, controllers: ['fluidnc'] },
+];
+
+/** Lignes G-code pour allumer / éteindre la chauffe à `percent` %. */
+export function heatGcode(m, percent) {
+  const h = m.heat;
+  const s = Math.round((h.smax * percent) / 100);
+  switch (h.mode) {
+    case 'm4': return { on: `M4 S${s}`, off: 'M5' };
+    case 'm8': return { on: 'M8', off: 'M9' };
+    case 'm7': return { on: 'M7', off: 'M9' };
+    case 'm62': return { on: `M62 P${h.output}`, off: `M63 P${h.output}` };
+    case 'm67': return { on: `M67 E${h.output} Q${Math.round(percent)}`, off: `M67 E${h.output} Q0` };
+    default: return { on: `M3 S${s}`, off: 'M5' };
+  }
+}
+
+/** Axes motorisés selon le type de machine. */
+export function motorAxes(m) {
+  return m.type === '2axes' ? ['x', 'y'] : m.type === '4axes-rot' ? ['x', 'y', 'u', 'v', 'r'] : ['x', 'y', 'u', 'v'];
+}
+
+/** Pas par mm (ou par degré pour le plateau tournant). */
+export function stepsPerUnit(m, axis) {
+  const mo = m.motors[axis];
+  const perRev = mo.steps * mo.micro;
+  return axis === 'r' ? (perRev * mo.ratio) / 360 : perRev / mo.pitch;
+}
+
 export function defaultMachine(name = 'Ma machine') {
   return {
     id: uid(),
@@ -42,6 +78,13 @@ export function defaultMachine(name = 'Ma machine') {
     table: { width: 1000, depth: 800, centerW: true, centerX: true, offsetX: 100, offsetW: 100, top: -5, thickness: 20 },
     axes: { x: 'X', y: 'Y', u: 'Z', v: 'A' }, // lettres des axes dans le G-code
     feed: { cut: 300, rapid: 1200 },      // mm/min
+    // Moteurs : pas par tour, micropas, mm par tour moteur (vis / courroie) ; plateau : tours moteur par tour de plateau
+    motors: {
+      x: { steps: 200, micro: 16, pitch: 8 }, y: { steps: 200, micro: 16, pitch: 8 },
+      u: { steps: 200, micro: 16, pitch: 8 }, v: { steps: 200, micro: 16, pitch: 8 },
+      r: { steps: 200, micro: 16, ratio: 1 },
+    },
+    heat: { mode: 'm3', smax: 1000, output: 0 }, // smax : valeur S pour 100 % (GRBL $30, FluidNC speed_map)
     rotary: { diameter: 400, centerX: 450, centerW: 600, axis: 'B' },
     models: {},                           // partId -> { meshId, fileName, offset:[x,y,z], rotation:[rx,ry,rz], scale, color }
     createdAt: new Date().toISOString(),
@@ -61,6 +104,8 @@ export function normalizeMachine(m) {
     table,
     axes: { ...d.axes, ...(m.axes || {}) },
     feed: { ...d.feed, ...(m.feed || {}) },
+    motors: Object.fromEntries(Object.entries(d.motors).map(([k, v]) => [k, { ...v, ...((m.motors || {})[k] || {}) }])),
+    heat: { ...d.heat, ...(m.heat || {}) },
     rotary: { ...d.rotary, ...(m.rotary || {}) },
     models: { ...(m.models || {}) },
     id: m.id || d.id,
@@ -87,6 +132,16 @@ export function checkMachine(m) {
   if (m.table.offsetW < 0 || m.table.offsetW + m.table.width > m.span) {
     issues.push({ level: 'warn', text: 'La table dépasse entre les tours : vérifie sa largeur et sa position le long du fil.' });
   }
+  for (const a of motorAxes(m)) {
+    const mo = m.motors[a];
+    if (!pos(mo.steps) || !pos(mo.micro) || !(a === 'r' ? pos(mo.ratio) : pos(mo.pitch))) {
+      issues.push({ level: 'error', text: `Moteur ${a.toUpperCase()} : pas par tour, micropas et ${a === 'r' ? 'rapport' : 'mm par tour'} doivent être positifs.` });
+      break;
+    }
+  }
+  const hm = HEAT_MODES.find((x) => x.id === m.heat.mode);
+  if (hm && !hm.controllers.includes(m.controller)) issues.push({ level: 'error', text: `Chauffe : « ${hm.label} » n'existe pas avec ce contrôleur.` });
+  if (hm && hm.pwm && hm.id !== 'm67' && !pos(m.heat.smax)) issues.push({ level: 'error', text: 'Chauffe : la valeur S maxi doit être positive.' });
   const letters = Object.values(m.axes).map((s) => (s || '').trim().toUpperCase());
   if (letters.some((s) => !/^[A-Z]$/.test(s))) issues.push({ level: 'error', text: 'Chaque axe doit avoir une lettre (A à Z).' });
   else if (new Set(letters).size !== letters.length) issues.push({ level: 'error', text: 'Deux axes ont la même lettre.' });

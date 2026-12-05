@@ -3,7 +3,7 @@ import { h, icon, toast, busy, numberInput, segmented, choiceDialog } from './do
 import { Viewer } from '../viewer/viewer.js';
 import { machines } from '../machine/machineStore.js';
 import { MachineModel } from '../machine/machineModel.js';
-import { defaultMachine, normalizeMachine, placeTable, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS } from '../machine/machine.js';
+import { defaultMachine, normalizeMachine, placeTable, HEAT_MODES, heatGcode, motorAxes, stepsPerUnit, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS } from '../machine/machine.js';
 import { readMeshFile } from '../io/meshImport.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
 
@@ -132,7 +132,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
     const name = h('input', { type: 'text', value: draft.name });
     name.addEventListener('input', () => set('name', name.value));
     const controller = h('select', {}, ...CONTROLLERS.map((c) => h('option', { value: c.id, selected: c.id === draft.controller }, c.label)));
-    controller.addEventListener('change', () => set('controller', controller.value));
+    controller.addEventListener('change', () => set('controller', controller.value, true));
     const typeHint = h('p', { class: 'hint small' }, MACHINE_TYPES.find((t) => t.id === draft.type).hint);
 
     const head = h('div', { class: 'tool-head machine-head' },
@@ -147,7 +147,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
       ),
     );
 
-    formEl.append(
+    formEl.append(...[
       head,
       section('Général',
         h('label', { class: 'field' }, h('span', {}, 'Nom'), name),
@@ -189,15 +189,15 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
           ? 'FluidNC : ce sont les noms d\'axes de ton fichier config.yaml (souvent X Y Z A).'
           : 'GRBL 4 axes / grblHAL : en général X Y Z A.'),
       ),
-      section('Vitesses par défaut',
-        h('div', { class: 'grid2' },
-          num('Découpe', 'feed.cut', 'mm/min', 10),
-          num('Déplacement', 'feed.rapid', 'mm/min', 50),
-        ),
+      section('Moteurs', motorsGrid(), h('div', { class: 'hint small', id: 'motors-info' })),
+      section('Chauffe du fil', ...heatFields(set)),
+      section('Déplacements',
+        num('Vitesse de déplacement hors mousse', 'feed.rapid', 'mm/min', 50),
+        h('p', { class: 'hint small' }, 'La vitesse de coupe dépend de la mousse : elle se règle dans les matériaux (page Découpe).'),
       ),
       section('Modèle 3D', ...PARTS.filter((p) => !p.onlyFor || p.onlyFor === draft.type).map(partRow),
         h('p', { class: 'hint small' }, 'Chaque partie peut être remplacée par ton propre fichier STL ou OBJ, en mm, dessiné en position d\'origine (X = 0, Y = 0). Les parties mobiles suivent les axes en simulation.')),
-    );
+    ].filter(Boolean)); // une section masquée (null) ne doit pas s'afficher
     updateHeader();
 
     /** Table centrée (calcul automatique) ou décalée (cote saisie). */
@@ -222,6 +222,74 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
     if (x) x.textContent = `Centrée sur la course X : bord avant à X = ${fmtNum(t.offsetX)} mm.`;
   }
   const fmtNum = (v) => String(Math.round(v * 10) / 10);
+
+  /** Tableau des moteurs : pas / tour, micropas, mm par tour -> pas / mm. */
+  function motorsGrid() {
+    const names = { x: 'gauche, horizontal', y: 'gauche, vertical', u: 'droit, horizontal', v: 'droit, vertical', r: 'plateau' };
+    const grid = h('div', { class: 'motor-grid' },
+      h('span', {}), h('span', { class: 'mg-head' }, 'Pas / tour'), h('span', { class: 'mg-head' }, 'Micropas'),
+      h('span', { class: 'mg-head' }, 'mm / tour'), h('span', { class: 'mg-head' }, 'Résultat'));
+    for (const a of motorAxes(draft)) {
+      const mo = draft.motors[a];
+      const cell = (key, step) => numberInput({ value: mo[key], step, unit: '', onInput: (v) => { mo[key] = v; updateHeader(); } }).wrap;
+      grid.append(
+        h('span', { class: 'mg-axis' }, h('b', {}, (draft.axes[a] || (a === 'r' ? draft.rotary.axis : a)).toUpperCase()), ' ', names[a]),
+        cell('steps', 1), cell('micro', 1), a === 'r' ? cell('ratio', 0.5) : cell('pitch', 0.5),
+        h('span', { class: 'mg-result', id: 'mg-' + a }));
+    }
+    return h('div', {}, grid, h('p', { class: 'hint small' },
+      'mm / tour : avance pour un tour de moteur (pas de la vis, ex. 8 pour une T8, ou 40 pour une poulie GT2 de 20 dents). Pour le plateau : tours moteur par tour de plateau.'));
+  }
+
+  function motorsInfo() {
+    for (const a of motorAxes(draft)) {
+      const el = formEl.querySelector('#mg-' + a);
+      if (el) el.textContent = `${fmtNum(stepsPerUnit(draft, a))} pas/${a === 'r' ? '°' : 'mm'}`;
+    }
+    const info = formEl.querySelector('#motors-info');
+    if (!info) return;
+    const linear = motorAxes(draft).filter((a) => a !== 'r');
+    if (draft.controller === 'grbl') {
+      const order = 'XYZABC';
+      info.textContent = 'GRBL : ' + motorAxes(draft).map((a) => {
+        const L = (a === 'r' ? draft.rotary.axis : draft.axes[a]).toUpperCase();
+        const i = order.indexOf(L);
+        return i >= 0 ? `$${100 + i}=${fmtNum(stepsPerUnit(draft, a))}` : null;
+      }).filter(Boolean).join('  ');
+    } else {
+      info.textContent = 'FluidNC (config.yaml, steps_per_mm) : ' + linear.map((a) => `${draft.axes[a].toUpperCase()} ${fmtNum(stepsPerUnit(draft, a))}`).join(' · ');
+    }
+  }
+
+  /** Sortie qui pilote la chauffe du fil. */
+  function heatFields(set) {
+    const modes = HEAT_MODES.filter((m) => m.controllers.includes(draft.controller));
+    if (!modes.some((m) => m.id === draft.heat.mode)) draft.heat.mode = modes[0].id;
+    const mode = HEAT_MODES.find((m) => m.id === draft.heat.mode);
+    const sel = h('select', {}, ...modes.map((m) => h('option', { value: m.id, selected: m.id === mode.id }, m.label)));
+    sel.addEventListener('change', () => set('heat.mode', sel.value, true));
+    const fields = [h('label', { class: 'field' }, h('span', {}, 'Sortie de chauffe'), sel)];
+    const row = [];
+    if (mode.pwm && mode.id !== 'm67') {
+      const n = numberInput({ value: draft.heat.smax, step: 1, unit: 'S', onInput: (v) => set('heat.smax', v) });
+      row.push(h('label', { class: 'field', title: draft.controller === 'grbl' ? 'Réglage $30 de GRBL' : 'Valeur maxi du speed_map de la broche dans config.yaml' }, h('span', {}, 'Valeur S pour 100 %'), n.wrap));
+    }
+    if (mode.output) {
+      const n = numberInput({ value: draft.heat.output, step: 1, unit: '', onInput: (v) => set('heat.output', Math.max(0, Math.round(v))) });
+      row.push(h('label', { class: 'field' }, h('span', {}, mode.id === 'm67' ? 'Numéro de sortie analogique (E)' : 'Numéro de sortie (P)'), n.wrap));
+    }
+    if (row.length) fields.push(h('div', { class: 'grid2' }, ...row));
+    fields.push(h('p', { class: 'hint small', id: 'heat-info' }));
+    if (!mode.pwm) fields.push(h('p', { class: 'hint small' }, 'Sortie tout ou rien : la chauffe du matériau ne peut pas être réglée par le G-code, règle-la sur l’alimentation du fil.'));
+    return fields;
+  }
+
+  function heatInfo() {
+    const el = formEl.querySelector('#heat-info');
+    if (!el) return;
+    const g = heatGcode(draft, 50);
+    el.textContent = `Exemple pour une chauffe de 50 % : « ${g.on} » au départ, « ${g.off} » à la fin.`;
+  }
 
   function axisFields(set) {
     const list = [['x', 'Gauche horizontal (X)'], ['y', 'Gauche vertical (Y)'], ['u', 'Droit horizontal (U)'], ['v', 'Droit vertical (V)']];
@@ -290,6 +358,8 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
     t.textContent = (draft.name || 'Sans nom') + (isNew ? ' (nouvelle)' : dirty() ? ' •' : '');
     formEl.querySelector('#mh-sub').textContent = machineSummary(draft);
     tableInfo();
+    motorsInfo();
+    heatInfo();
     const issues = checkMachine(draft);
     const box = formEl.querySelector('#mh-issues');
     box.innerHTML = '';

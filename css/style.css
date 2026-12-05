@@ -477,3 +477,10 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .tool-body .row select { width: 100%; min-width: 0; }
 .mat-summary { display: block; line-height: 1.5; }
 .mat-summary .swatch { display: inline-block; margin-right: 6px; vertical-align: -1px; }
+.motor-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1.1fr; gap: 6px 8px; align-items: center; }
+.motor-grid .unit-input input { padding-right: 6px; }
+.mg-head { font-size: 11px; color: var(--muted); }
+.mg-axis { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
+.mg-axis b { color: var(--text); font-family: var(--mono); }
+.mg-result { font-family: var(--mono); font-size: 11.5px; color: var(--text); white-space: nowrap; }
+#motors-info, #heat-info { font-family: var(--mono); font-size: 11.5px; }
