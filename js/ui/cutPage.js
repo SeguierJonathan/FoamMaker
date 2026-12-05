@@ -236,7 +236,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     const setPath = (patch, label = 'Trajectoire', key) => update((cc) => { cc.path = { ...pathSettings(cc), ...patch }; }, label, key);
     const modeName = { profiles: 'profils aux extrémités', silhouette: 'silhouette' };
     toolsEl.append(sec('Trajectoire du fil', 'slice',
-      segmented([['auto', 'Automatique'], ['profiles', 'Profils aux bouts'], ['silhouette', 'Silhouette']], ps.mode, (v) => setPath({ mode: v })),
+      segmented([['auto', 'Auto'], ['profiles', 'Profils'], ['silhouette', 'Silhouette']], ps.mode, (v) => setPath({ mode: v })),
       h('p', { class: 'hint small' }, ps.mode === 'auto'
         ? `Automatique : ${modeName[path.autoMode]} (${path.reason}).`
         : path.mode === 'profiles'

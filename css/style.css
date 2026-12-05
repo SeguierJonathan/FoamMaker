@@ -498,3 +498,4 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .sim-time { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 .path-stats { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12.5px; }
 .path-stats b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+.segmented button { white-space: nowrap; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }

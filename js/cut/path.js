@@ -98,8 +98,18 @@ function build(job, machine, mat, ps) {
   const score = (i) => (ps.entry === 'back' ? -1 : 1) * (A[i].x + B[i].x);
   let entry = 0;
   for (let i = 1; i < A.length; i++) if (score(i) < score(entry) - 1e-9) entry = i;
+  // Sens de parcours : toujours par le dessus d'abord. Si le dessous était coupé en premier,
+  // la pièce s'affaisserait sur le fil et le haut serait coupé de travers.
+  const n = A.length;
+  const look = Math.max(2, Math.round(n * 0.05));
+  const height = (step) => {
+    let s = 0;
+    for (let k = 1; k <= look; k++) { const i = (entry + step * k + n * k) % n; s += A[i].y + B[i].y; }
+    return s;
+  };
+  const step = height(1) >= height(-1) ? 1 : -1;
   const order = [];
-  for (let k = 0; k <= A.length; k++) order.push((entry + k) % A.length);
+  for (let k = 0; k <= n; k++) order.push((entry + step * k + n * (k + 1)) % n);
 
   // Départ hors du bloc, à la hauteur du point d'entrée
   const blk = job.block;
@@ -135,13 +145,27 @@ function build(job, machine, mat, ps) {
     frames.push({ a, b, L: c.L, R: c.R, cut, t });
   };
   const home = { x: 0, y: 0 };
+  // Entrée par l'arrière : le fil passe au-dessus du bloc pour aller derrière (et revenir)
+  const safeY = Math.min(machine.travel.y, blk.max[2] + 10);
+  const over = ps.entry === 'back';
+  if (over && blk.max[2] + 2 > machine.travel.y) {
+    checks.push({ level: 'error', text: 'Entrée par l’arrière : le fil ne peut pas passer au-dessus du bloc (course Y trop courte). Choisis l’entrée par l’avant.' });
+  }
   frames.push({ a: home, b: home, L: home, R: home, cut: false, t: 0 });
+  if (over) {
+    push({ x: 0, y: safeY }, { x: 0, y: safeY }, false);       // monte devant le bloc
+    push({ x: outX, y: safeY }, { x: outX, y: safeY }, false); // passe au-dessus
+  }
   push(sA, sB, false);                         // déplacement à vide jusqu'au départ
   push(sA, sB, false, mat.preheat || 0);       // chauffe du fil avant d'entrer
   const cutStart = frames.length - 1;
-  for (const i of order) push(A[i], B[i], true); // entrée, tour complet, retour au point d'entrée
+  for (const i of order) push(A[i], B[i], true); // entrée, tour complet (par le dessus), retour au point d'entrée
   push(sA, sB, true);                          // sortie par la saignée
   const cutEnd = frames.length - 1;
+  if (over) {
+    push({ x: outX, y: safeY }, { x: outX, y: safeY }, false); // remonte derrière le bloc
+    push({ x: 0, y: safeY }, { x: 0, y: safeY }, false);       // repasse au-dessus
+  }
   push(home, home, false);                     // retour à l'origine
 
   // ---------------------------------------------------------------- longueur et vérifications
