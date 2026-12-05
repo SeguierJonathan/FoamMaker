@@ -112,6 +112,11 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 - **Corriger la saignée** : cote prévue et cote mesurée d’une pièce (ou d’un trou) → nouvelle saignée.
 - Les programmes des outils se lisent en 3D (fil et G-code synchronisés), se téléchargent, ou s’envoient et se lancent sur la machine connectée.
 
+### Paramètres (bouton en haut à droite)
+
+- Grille au sol affichée ou non.
+- Graduations sur le plateau : quadrillage tous les centimètres, règles graduées au millimètre le long des bords avant et gauche avec les centimètres écrits ; origine au choix (cotes machine, comme le placement du bloc, ou coin avant gauche de la table).
+
 ### ⚙ Machine
 
 - Plusieurs machines enregistrées dans le navigateur (elles restent d'un démarrage à l'autre), une machine active, bascule en un clic.

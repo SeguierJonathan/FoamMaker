@@ -617,3 +617,10 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .mt-head { color: var(--muted); font-size: 11px; }
 .mt-row input[type=number] { width: 100%; }
 .advice { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); margin: 6px 0; font-size: 13px; }
+
+/* ------------------------------------------------------------ paramètres */
+.settings-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.settings-body h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.set-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.set-row input { margin-top: 3px; }
+.set-sub { margin-left: 26px; display: flex; flex-direction: column; gap: 6px; }

@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { PARTS } from './machine.js';
 import { machines } from './machineStore.js';
+import { settings } from '../core/settings.js';
+import { buildTableRuler } from './tableRuler.js';
 
 const COLORS = {
   frame: '#8a929e', table: '#c8b291', leftTower: '#4b5563', rightTower: '#4b5563',
@@ -25,6 +27,9 @@ export class MachineModel {
     this.wire.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
     this.root.add(this.wire);
     this.pose = { x: 0, y: 0, u: 0, v: 0, r: 0 };
+    this.ruler = null;
+    this._onSettings = (e) => { if (['tableRuler', 'rulerOrigin'].includes(e.detail.key)) this.updateRuler(); };
+    settings.addEventListener('change', this._onSettings);
     this.ready = this.build();
   }
 
@@ -43,7 +48,17 @@ export class MachineModel {
       if (ref && ref.hidden) continue;
       node.add(defaultPart(p.id, m));
     }
+    this.updateRuler();
     this.setPose(this.pose);
+  }
+
+  /** Graduations du plateau (selon les paramètres). */
+  updateRuler() {
+    if (this.ruler) { this.root.remove(this.ruler); disposeTree(this.ruler); this.ruler = null; }
+    const ref = this.machine.models.table;
+    if (!settings.get('tableRuler') || (ref && ref.hidden && !ref.meshId)) return;
+    this.ruler = buildTableRuler(this.machine, settings.get('rulerOrigin'));
+    this.root.add(this.ruler);
   }
 
   /** Position des axes (mm). r : rotation du plateau en degrés. */
@@ -76,7 +91,8 @@ export class MachineModel {
   }
 
   dispose() {
-    this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    settings.removeEventListener('change', this._onSettings);
+    disposeTree(this.root);
   }
 }
 
@@ -176,4 +192,11 @@ function clear(node) {
     node.remove(c);
     c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
   }
+}
+
+function disposeTree(root) {
+  root.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+  });
 }

@@ -1,6 +1,7 @@
 // Vue 3D (three.js) : affichage des pièces, sélection à la souris, aperçu des plans de coupe.
 // Convention : Z vers le haut, unités en mm.
 import * as THREE from 'three';
+import { settings } from '../core/settings.js';
 import { OrbitControls } from '../../vendor/three/addons/OrbitControls.js';
 import { toCreasedNormals } from '../../vendor/three/addons/BufferGeometryUtils.js';
 
@@ -55,6 +56,7 @@ export class Viewer {
     this.scene.add(this.planes);
     this.buildGrid(2000);
     this.buildAxesGizmo();
+    settings.addEventListener('change', (e) => { if (e.detail.key === 'floorGrid' && this.grid) this.grid.visible = !!e.detail.value; });
 
     this.raycaster = new THREE.Raycaster();
     this.bindPointer();
@@ -83,6 +85,7 @@ export class Viewer {
     const grid = new THREE.GridHelper(half * 2, divisions, this.theme.gridMajor, this.theme.gridMinor);
     grid.rotation.x = Math.PI / 2;
     grid.material.depthWrite = false;
+    grid.visible = settings.get('floorGrid') !== false;
     this.grid = grid;
     this.gridSize = size;
     this.gridStep = step;
@@ -314,7 +317,8 @@ export class Viewer {
     const gc = gb.center || gb.min.map((v, k) => (v + gb.max[k]) / 2);
     const extent = Math.max(gb.size[0], gb.size[1], 100) * 2.5;
     this.buildGrid(extent);
-    this.grid.position.set(Math.round(gc[0] / this.gridStep) * this.gridStep, Math.round(gc[1] / this.gridStep) * this.gridStep, gb.min[2]);
+    // Centrée sur ce qui est cadré (machine, pièce) : pas d'arrondi au pas, sinon jusqu'à un demi-pas de décalage
+    this.grid.position.set(gc[0], gc[1], gb.min[2]);
   }
 
   /** État de la caméra, pour l'enregistrer dans le projet. */

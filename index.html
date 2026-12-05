@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=ec76bcf0">
+  <link rel="stylesheet" href="css/style.css?v=0df48dc3">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -20,6 +20,7 @@
         "three": "./vendor/three/three.module.js",
         "./js/core/db.js": "./js/core/db.js?v=351b9cba",
         "./js/core/operations.js": "./js/core/operations.js?v=6a18fcdc",
+        "./js/core/settings.js": "./js/core/settings.js?v=0002aff3",
         "./js/core/store.js": "./js/core/store.js?v=110f6225",
         "./js/cut/current.js": "./js/cut/current.js?v=7f650325",
         "./js/cut/gcode.js": "./js/cut/gcode.js?v=08984eba",
@@ -38,23 +39,25 @@
         "./js/io/stl.js": "./js/io/stl.js?v=b3ca3dac",
         "./js/machine/fluidnc.js": "./js/machine/fluidnc.js?v=70aba09f",
         "./js/machine/machine.js": "./js/machine/machine.js?v=96263167",
-        "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=cf9cfa28",
+        "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=e1f7569c",
         "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=c9c8cf3a",
-        "./js/main.js": "./js/main.js?v=50d3087e",
+        "./js/machine/tableRuler.js": "./js/machine/tableRuler.js?v=2bceb0de",
+        "./js/main.js": "./js/main.js?v=c10a5b44",
         "./js/tools/toolPaths.js": "./js/tools/toolPaths.js?v=6ec37f5c",
         "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=634b0389",
         "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=7ee2d23f",
-        "./js/ui/dom.js": "./js/ui/dom.js?v=ff57587f",
+        "./js/ui/dom.js": "./js/ui/dom.js?v=612a03c0",
         "./js/ui/loftDialog.js": "./js/ui/loftDialog.js?v=ad6bbb70",
         "./js/ui/machinePage.js": "./js/ui/machinePage.js?v=0053a893",
         "./js/ui/materialsDialog.js": "./js/ui/materialsDialog.js?v=68e6a6ff",
         "./js/ui/piecesPanel.js": "./js/ui/piecesPanel.js?v=3d523c81",
         "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=90a8e2be",
+        "./js/ui/settingsDialog.js": "./js/ui/settingsDialog.js?v=32589bfe",
         "./js/ui/simPage.js": "./js/ui/simPage.js?v=6df73749",
         "./js/ui/theme.js": "./js/ui/theme.js?v=d271e390",
         "./js/ui/toolsPage.js": "./js/ui/toolsPage.js?v=8e844fb1",
         "./js/ui/toolsPanel.js": "./js/ui/toolsPanel.js?v=c1801fa8",
-        "./js/viewer/viewer.js": "./js/viewer/viewer.js?v=8026a959"
+        "./js/viewer/viewer.js": "./js/viewer/viewer.js?v=b2dc8267"
       }
     }
   </script>
@@ -82,6 +85,7 @@
     <div class="top-actions">
       <button class="icon-btn" id="btn-undo" title="Annuler (Ctrl+Z)" disabled></button>
       <button class="icon-btn" id="btn-redo" title="Rétablir (Ctrl+Y)" disabled></button>
+      <button class="icon-btn" id="btn-settings" title="Paramètres"></button>
       <div class="theme-switch" id="theme-switch">
         <button data-mode="light" title="Thème clair"></button>
         <button data-mode="dark" title="Thème sombre"></button>
@@ -267,6 +271,6 @@
   <div class="toasts" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script type="module" src="js/main.js?v=50d3087e"></script>
+  <script type="module" src="js/main.js?v=c10a5b44"></script>
 </body>
 </html>
