@@ -3,7 +3,7 @@
 // ou, au choix, deux vues en bout montrent le travail en 2D.
 import * as THREE from 'three';
 import { h, icon, fmt, toast } from './dom.js';
-import { generateGcode, lineAt } from '../cut/gcode.js';
+import { generateGcode, lineAt, gcodeFileName } from '../cut/gcode.js';
 import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
@@ -115,7 +115,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       );
     }
   }
-  const fileName = () => (piece().name || 'piece').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') + '.nc';
+  const fileName = () => gcodeFileName(piece().name);
   function download() {
     if (!sim.gcode) return;
     const a = h('a', { href: URL.createObjectURL(new Blob([sim.gcode.text], { type: 'text/plain' })), download: fileName() });

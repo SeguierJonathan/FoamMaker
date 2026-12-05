@@ -10,6 +10,7 @@ Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serv
 | 1 | **Préparation** : import, découpe du modèle en pièces | ✅ disponible |
 | 2 | **Découpe** : matériau, orientation, bloc de mousse, placement, trajectoire du fil | ✅ disponible |
 | 3 | **Simulation & G-code** : lecture sur la machine, G-code synchronisé, pas à pas, export | ✅ disponible |
+| 4 | **Commande** : piloter la machine FluidNC en WiFi, envoyer et lancer les fichiers | ✅ disponible |
 | ⚙ | **Machine** : dimensions, table, axes, modèle 3D | ✅ disponible |
 
 ### 1. Préparation
@@ -76,6 +77,17 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 - Le code défile à droite pendant la lecture, la ligne en cours est surlignée ; pas à pas avec ‹ › ou les flèches, clic sur une ligne pour y aller.
 - Télécharger (.nc) ou copier. Commentaires en ASCII (sans accents) pour les contrôleurs.
 - Le fil doit être à X0 Y0 (prise d’origine) au lancement.
+
+### 4. Commande (FluidNC en WiFi)
+
+- Connexion à l’adresse IP renseignée dans la machine (section « Connexion », avec un bouton « Tester la connexion »).
+- Position du fil en direct (chiffres et modèle 3D), état de la machine, déverrouillage ($X), prise d’origine ($H), « Origine ici » (G10 L20), retour à l’origine.
+- Déplacements manuels par pas de 0,1 à 50 mm, les deux côtés ensemble ou séparément.
+- Chauffe : allumer / couper pour régler sur une chute.
+- Programme : envoi du fichier sur la carte SD ou la mémoire flash puis lancement (la machine coupe seule, même navigateur fermé), ou envoi ligne par ligne depuis le navigateur ; liste des fichiers de la machine (lancer, supprimer).
+- Pause, reprise et ARRÊT (réinitialisation du contrôleur et coupure de la chauffe), console pour taper des commandes.
+- Technique : tout passe par la WebSocket de FluidNC (v4 : `ws://ip/`, v3 : `ws://ip:81/`) ; l’envoi de fichier par POST sur `/upload` ou `/files`, vérifié ensuite par la liste des fichiers.
+- Depuis la version en ligne (https), le navigateur doit autoriser l’accès au réseau local : Chrome / Edge récents (demande d’autorisation). Sinon, ouvrir FoamMaker en local (http://localhost).
 
 ### ⚙ Machine
 

@@ -86,6 +86,8 @@ export function defaultMachine(name = 'Ma machine') {
     },
     heat: { mode: 'm3', smax: 1000, output: 0 }, // smax : valeur S pour 100 % (GRBL $30, FluidNC speed_map)
     rotary: { diameter: 400, centerX: 450, centerW: 600, axis: 'B' },
+    // Liaison réseau (FluidNC) : adresse, port HTTP, mémoire où envoyer les fichiers (sd | flash)
+    connection: { host: '', port: 80, storage: 'sd' },
     models: {},                           // partId -> { meshId, fileName, offset:[x,y,z], rotation:[rx,ry,rz], scale, color }
     createdAt: new Date().toISOString(),
   };
@@ -107,6 +109,7 @@ export function normalizeMachine(m) {
     motors: Object.fromEntries(Object.entries(d.motors).map(([k, v]) => [k, { ...v, ...((m.motors || {})[k] || {}) }])),
     heat: { ...d.heat, ...(m.heat || {}) },
     rotary: { ...d.rotary, ...(m.rotary || {}) },
+    connection: { ...d.connection, ...(m.connection || {}) },
     models: { ...(m.models || {}) },
     id: m.id || d.id,
   });

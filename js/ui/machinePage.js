@@ -6,6 +6,7 @@ import { MachineModel } from '../machine/machineModel.js';
 import { defaultMachine, normalizeMachine, placeTable, HEAT_MODES, heatGcode, motorAxes, stepsPerUnit, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS } from '../machine/machine.js';
 import { readMeshFile } from '../io/meshImport.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
+import { fluidnc } from '../machine/fluidnc.js';
 
 export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
   const viewer = new Viewer(viewEl);
@@ -198,6 +199,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
           : 'Utilisée pour les déplacements hors de la mousse. Ne dépasse pas les max_rate_mm_per_min de ton config.yaml.'),
         h('p', { class: 'hint small' }, 'La vitesse de coupe dépend de la mousse : elle se règle dans les matériaux (page Découpe). Si elle est plus haute que la vitesse maxi, elle sera limitée.'),
       ),
+      section('Connexion', ...connectionFields(set)),
       section('Modèle 3D', ...PARTS.filter((p) => !p.onlyFor || p.onlyFor === draft.type).map(partRow),
         h('p', { class: 'hint small' }, 'Chaque partie peut être remplacée par ton propre fichier STL ou OBJ, en mm, dessiné en position d\'origine (X = 0, Y = 0). Les parties mobiles suivent les axes en simulation.')),
     ].filter(Boolean)); // une section masquée (null) ne doit pas s'afficher
@@ -215,6 +217,46 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
           : num(offsetLabel, path, 'mm', 5, hint),
       );
     }
+  }
+
+  /** Adresse de la machine et test de la liaison (FluidNC en WiFi). */
+  function connectionFields(set) {
+    if (draft.controller !== 'fluidnc') {
+      return [h('p', { class: 'hint small' }, 'La connexion directe est disponible pour FluidNC (WiFi). Pour GRBL, envoie le fichier G-code avec ton logiciel habituel.')];
+    }
+    const c = draft.connection;
+    const host = h('input', { type: 'text', value: c.host, placeholder: '192.168.1.50 ou fluidnc.local', spellcheck: 'false' });
+    host.addEventListener('input', () => set('connection.host', host.value.trim()));
+    const port = numberInput({ value: c.port, step: 1, min: 1, max: 65535, unit: '', onInput: (v) => set('connection.port', v) });
+    const result = h('div', { class: 'conn-result hint small' });
+    const test = h('button', { class: 'btn', onclick: async () => {
+      test.disabled = true;
+      result.className = 'conn-result hint small';
+      result.textContent = 'Connexion…';
+      try {
+        const r = await fluidnc.connect(draft.connection.host, { port: draft.connection.port });
+        const st = fluidnc.status ? ` — état : ${fluidnc.status.state}` : '';
+        result.className = 'conn-result ok';
+        result.textContent = `Connectée${r.version ? ` : ${r.version}` : ''}${st}.`;
+        if (draft.connection.storage === 'sd') {
+          fluidnc.listFiles('sd').then((f) => { result.textContent += ` Carte SD : ${f.length} fichier${f.length > 1 ? 's' : ''}.`; })
+            .catch((e) => { result.textContent += ` Carte SD : ${e.message}`; });
+        }
+      } catch (e) {
+        result.className = 'conn-result error';
+        result.textContent = e.message;
+      } finally { test.disabled = false; }
+    } }, 'Tester la connexion');
+    return [
+      h('div', { class: 'grid2' },
+        h('label', { class: 'field' }, h('span', {}, 'Adresse IP'), host),
+        h('label', { class: 'field', title: 'Port de l’interface web de FluidNC (80 par défaut)' }, h('span', {}, 'Port'), port.wrap)),
+      h('div', { class: 'field' }, h('span', {}, 'Fichiers envoyés sur'),
+        segmented([['sd', 'Carte SD'], ['flash', 'Mémoire flash']], c.storage, (v) => set('connection.storage', v))),
+      h('div', { class: 'row' }, test),
+      result,
+      h('p', { class: 'hint small' }, 'L’adresse IP s’affiche au démarrage de FluidNC (console série) ou dans ta box. Mieux vaut lui réserver une IP fixe.'),
+    ];
   }
 
   function tableInfo() {

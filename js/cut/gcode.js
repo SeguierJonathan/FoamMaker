@@ -83,6 +83,11 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   return { lines, text, stats: { lines: lines.length, bytes: new Blob([text]).size, duration: path.duration } };
 }
 
+/** Nom de fichier sans accents ni espaces (cartes SD, contrôleurs). */
+export function gcodeFileName(name) {
+  return ((name || 'piece').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'piece') + '.nc';
+}
+
 /** Indice de la ligne en cours à l'instant t (dernière ligne commencée). */
 export function lineAt(lines, t) {
   let lo = 0, hi = lines.length - 1, best = 0;

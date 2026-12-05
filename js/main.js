@@ -13,6 +13,7 @@ import { openLoftDialog } from './ui/loftDialog.js';
 import { createCutPage } from './ui/cutPage.js';
 import { createMachinePage } from './ui/machinePage.js';
 import { createSimPage } from './ui/simPage.js';
+import { createControlPage } from './ui/controlPage.js';
 import { machines } from './machine/machineStore.js';
 import { countOpenEdges } from './geometry/mesh.js';
 
@@ -77,7 +78,7 @@ themeButtons.forEach((b) => {
 });
 const refreshTheme = () => {
   themeButtons.forEach((b) => b.classList.toggle('on', b.dataset.mode === getThemeMode()));
-  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer]) v.setTheme(resolvedTheme());
+  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer, controlPage.viewer]) v.setTheme(resolvedTheme());
 };
 document.addEventListener('fm:theme', refreshTheme);
 
@@ -87,17 +88,18 @@ async function showSection(name) {
   if (name === section) return;
   if (section === 'machine' && !(await machinePage.confirmLeave())) return;
   await machines.ready;
-  if ((name === 'cut' || name === 'sim') && !machines.current) {
+  if ((name === 'cut' || name === 'sim' || name === 'control') && !machines.current) {
     toast('Aucune machine enregistrée : crée d’abord ta machine.', 'warn', 6000);
     name = 'machine';
   }
   if (section === 'sim') simPage.pause(); // on quitte la simulation : lecture en pause
   section = name;
-  for (const id of ['prep', 'cut', 'sim', 'machine']) $(id).classList.toggle('hidden', id !== name);
+  for (const id of ['prep', 'cut', 'sim', 'control', 'machine']) $(id).classList.toggle('hidden', id !== name);
   document.querySelectorAll('#steps .step').forEach((b) => b.classList.toggle('active', b.dataset.step === name));
   if (name === 'cut') cutPage.open();
   if (name === 'machine') machinePage.open();
   if (name === 'sim') simPage.open();
+  if (name === 'control') controlPage.open();
 }
 const machinePage = createMachinePage({
   listEl: $('machine-list'), formEl: $('machine-form'), viewEl: $('machine-view'), axesEl: $('machine-axes'),
@@ -112,6 +114,11 @@ const simPage = createSimPage({
   listEl: $('sim-list'), infoEl: $('sim-info'), viewEl: $('sim-view'), sideEl: $('sim-side'),
   onEdit: () => showSection('cut'),
 });
+const controlPage = createControlPage({
+  leftEl: $('ctl-left'), viewEl: $('ctl-view'), rightEl: $('ctl-right'),
+  onMachine: () => showSection('machine'),
+});
+document.querySelectorAll('[data-ctl-view]').forEach((b) => b.addEventListener('click', () => controlPage.setView(b.dataset.ctlView)));
 document.querySelectorAll('[data-sim-view]').forEach((b) => b.addEventListener('click', () => simPage.setView(b.dataset.simView)));
 document.querySelectorAll('[data-sim-show]').forEach((b) => b.addEventListener('click', () => {
   b.classList.toggle('on');
@@ -123,7 +130,7 @@ document.querySelectorAll('[data-machine-view]').forEach((b) => b.addEventListen
 
 // Perspective / parallèle : un seul réglage pour toutes les vues, mémorisé
 function setProjection(mode) {
-  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer]) v.setProjection(mode);
+  for (const v of [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer, controlPage.viewer]) v.setProjection(mode);
   document.querySelectorAll('[data-projection]').forEach((b) => b.classList.toggle('on', b.dataset.projection === mode));
   localStorage.setItem('fm.projection', mode);
 }
