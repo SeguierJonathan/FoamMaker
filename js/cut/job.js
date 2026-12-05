@@ -17,7 +17,7 @@ export function defaultCut(piece) {
       margin: 10,        // de chaque côté en X
       marginTop: 10,
       marginBottom: 5,
-      marginEnds: 5,     // à chaque extrémité le long du fil
+      marginEnds: 0,     // à chaque extrémité le long du fil (en général aucune)
       size: null,        // mode manuel : { x, w, y }
       offset: { x: 0, w: 0, y: 0 }, // mode manuel : décalage de la pièce dans le bloc
     },

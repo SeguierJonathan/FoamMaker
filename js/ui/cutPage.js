@@ -189,7 +189,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       placePad(t, job, c.place),
     ));
 
-    /** Croix de placement : arrière / gauche / centre / droite / avant (bloc contre le bord de la table). */
+    /** Croix de placement : avant (en haut) / gauche / centre / droite / arrière (en bas) (bloc contre le bord de la table). */
     function placePad(t, job, place) {
       const size = job.block.size;
       const pos = {
@@ -202,11 +202,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         onclick: () => update((cc) => apply(cc.place), 'Placement'),
       }, label);
       return h('div', { class: 'place-pad' },
-        h('span'), btn('Arrière', 'Bloc contre le bord arrière de la table', near(place.x, pos.arriere), (p) => { p.x = round(pos.arriere); }), h('span'),
+        h('span'), btn('Avant', 'Bloc contre le bord avant de la table (côté X = 0)', near(place.x, pos.avant), (p) => { p.x = round(pos.avant); }), h('span'),
         btn('Gauche', 'Bloc contre le bord gauche de la table (côté chariot gauche)', near(place.w, pos.gauche), (p) => { p.w = round(pos.gauche); }),
         btn('Centre', 'Bloc centré sur la table', place.x === null && place.w === null, (p) => { p.x = null; p.w = null; }),
         btn('Droite', 'Bloc contre le bord droit de la table (côté chariot droit)', near(place.w, pos.droite), (p) => { p.w = round(pos.droite); }),
-        h('span'), btn('Avant', 'Bloc contre le bord avant de la table (côté X = 0)', near(place.x, pos.avant), (p) => { p.x = round(pos.avant); }), h('span'),
+        h('span'), btn('Arrière', 'Bloc contre le bord arrière de la table', near(place.x, pos.arriere), (p) => { p.x = round(pos.arriere); }), h('span'),
       );
     }
 
