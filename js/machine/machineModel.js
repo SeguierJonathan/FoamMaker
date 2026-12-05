@@ -82,9 +82,34 @@ export class MachineModel {
   bounds() {
     const m = this.machine;
     const base = baseZ(m);
+    // Géométrie réelle des parties fixes (châssis, table, modèles importés compris) + course des axes ;
+    // les tours et chariots bougent avec la pose : on prend leur encombrement sur toute la course.
+    const box = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(m.travel.x, m.span, m.travel.y));
+    const part = new THREE.Box3();
+    for (const id of ['frame', 'table', 'rotary']) {
+      const n = this.nodes[id];
+      if (!n || !n.visible || !n.children.length) continue;
+      part.setFromObject(n);
+      if (!part.isEmpty()) box.union(part);
+    }
+    for (const id of ['leftTower', 'rightTower', 'leftCarriage', 'rightCarriage']) {
+      const n = this.nodes[id];
+      if (!n || !n.visible || !n.children.length) continue;
+      const keep = n.position.clone();
+      for (const [x, z] of [[0, 0], [m.travel.x, id.endsWith('Carriage') ? m.travel.y : 0]]) {
+        n.position.set(x, 0, id.endsWith('Carriage') ? z : 0);
+        n.updateMatrixWorld(true);
+        part.setFromObject(n);
+        if (!part.isEmpty()) box.union(part);
+      }
+      n.position.copy(keep);
+      n.updateMatrixWorld(true);
+    }
+    const real = box.max.x - box.min.x > m.travel.x; // sinon : modèle pas encore construit
+    const pad = 30;
     return {
-      min: [-150, -120, base - 40],
-      max: [m.travel.x + 150, m.span + 120, m.travel.y + 160],
+      min: real ? [box.min.x - pad, box.min.y - pad, box.min.z] : [-150, -120, base - 40],
+      max: real ? [box.max.x + pad, box.max.y + pad, box.max.z + pad] : [m.travel.x + 150, m.span + 120, m.travel.y + 160],
       get size() { return [this.max[0] - this.min[0], this.max[1] - this.min[1], this.max[2] - this.min[2]]; },
       get center() { return [0, 1, 2].map((k) => (this.min[k] + this.max[k]) / 2); },
     };
