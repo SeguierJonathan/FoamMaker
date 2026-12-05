@@ -3,6 +3,7 @@
 //
 // Repère « vue machine » : x = X machine (horizontal), y = W (le long du fil), z = Y machine (hauteur).
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
+import { materials } from './materials.js';
 
 export function defaultCut(piece) {
   // Par défaut, la plus grande dimension de la pièce est mise le long du fil (ex. envergure d'une aile)
@@ -93,11 +94,12 @@ export function layoutJob(piece, machine) {
   const mesh = transformMesh(piece.mesh, matrix);
   const pb = computeBounds(mesh);
 
-  return { cut, matrix, mesh, block, piece: pb, checks: checkJob(block, pb, machine) };
+  return { cut, matrix, mesh, block, piece: pb, checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
 }
 
-function checkJob(block, piece, m) {
+function checkJob(block, piece, m, mat) {
   const out = [];
+  if (mat && mat.feed > m.feed.rapid) out.push({ level: 'warn', text: `La vitesse de coupe de « ${mat.name} » (${mat.feed} mm/min) dépasse la vitesse maxi de la machine : elle sera limitée à ${m.feed.rapid} mm/min.` });
   const t = m.table;
   const f = (v) => Math.round(v);
   if (block.min[1] < -0.01 || block.max[1] > m.span + 0.01) {

@@ -139,6 +139,7 @@ export function checkMachine(m) {
       break;
     }
   }
+  if (!pos(m.feed.rapid)) issues.push({ level: 'error', text: 'La vitesse à vide maxi doit être positive.' });
   const hm = HEAT_MODES.find((x) => x.id === m.heat.mode);
   if (hm && !hm.controllers.includes(m.controller)) issues.push({ level: 'error', text: `Chauffe : « ${hm.label} » n'existe pas avec ce contrôleur.` });
   if (hm && hm.pwm && hm.id !== 'm67' && !pos(m.heat.smax)) issues.push({ level: 'error', text: 'Chauffe : la valeur S maxi doit être positive.' });

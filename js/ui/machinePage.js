@@ -192,8 +192,11 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
       section('Moteurs', motorsGrid(), h('div', { class: 'hint small', id: 'motors-info' })),
       section('Chauffe du fil', ...heatFields(set)),
       section('Déplacements',
-        num('Vitesse de déplacement hors mousse', 'feed.rapid', 'mm/min', 50),
-        h('p', { class: 'hint small' }, 'La vitesse de coupe dépend de la mousse : elle se règle dans les matériaux (page Découpe).'),
+        num('Vitesse à vide maxi', 'feed.rapid', 'mm/min', 50, 'Vitesse des déplacements hors de la mousse, et vitesse la plus haute envoyée à la machine'),
+        h('p', { class: 'hint small' }, draft.controller === 'grbl'
+          ? 'Utilisée pour les déplacements hors de la mousse. Ne dépasse pas les vitesses maxi de ton contrôleur ($110 à $113).'
+          : 'Utilisée pour les déplacements hors de la mousse. Ne dépasse pas les max_rate_mm_per_min de ton config.yaml.'),
+        h('p', { class: 'hint small' }, 'La vitesse de coupe dépend de la mousse : elle se règle dans les matériaux (page Découpe). Si elle est plus haute que la vitesse maxi, elle sera limitée.'),
       ),
       section('Modèle 3D', ...PARTS.filter((p) => !p.onlyFor || p.onlyFor === draft.type).map(partRow),
         h('p', { class: 'hint small' }, 'Chaque partie peut être remplacée par ton propre fichier STL ou OBJ, en mm, dessiné en position d\'origine (X = 0, Y = 0). Les parties mobiles suivent les axes en simulation.')),
