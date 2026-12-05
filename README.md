@@ -3,6 +3,16 @@
 Générateur de G-code pour machine CNC de découpe au fil chaud.
 Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serveur distant).
 
+## Application pour PC (Windows)
+
+FoamMaker existe aussi en application de bureau (Electron), surtout utile pour piloter la machine en WiFi : l’app sert ses pages sur `http://127.0.0.1:47821`, la liaison avec FluidNC n’est donc jamais bloquée par le navigateur.
+
+- `npm install` puis `node node_modules/electron/install.js` (téléchargement d’Electron si npm a bloqué le script)
+- `npm start` : lancer l’app depuis les sources (F5 recharge, F12 outils de développement)
+- `npm run dist` : fabriquer `dist/FoamMaker Setup x.y.z.exe` (installateur) et `dist/FoamMaker-x.y.z-portable.exe` (sans installation)
+
+Les projets, machines et matériaux de l’app sont séparés de ceux de la version en ligne (exporte / importe les fichiers pour passer de l’un à l’autre). Les exécutables ne sont pas signés : Windows SmartScreen peut demander « Exécuter quand même ».
+
 ## Sections
 
 | # | Section | État |
@@ -87,7 +97,7 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 - Programme : envoi du fichier sur la carte SD ou la mémoire flash puis lancement (la machine coupe seule, même navigateur fermé), ou envoi ligne par ligne depuis le navigateur ; liste des fichiers de la machine (lancer, supprimer).
 - Pause, reprise et ARRÊT (réinitialisation du contrôleur et coupure de la chauffe), console pour taper des commandes.
 - Technique : tout passe par la WebSocket de FluidNC (v4 : `ws://ip/`, v3 : `ws://ip:81/`) ; l’envoi de fichier par POST sur `/upload` ou `/files`, vérifié ensuite par la liste des fichiers.
-- Depuis la version en ligne (https), le navigateur doit autoriser l’accès au réseau local : Chrome / Edge récents (demande d’autorisation). Sinon, ouvrir FoamMaker en local (http://localhost).
+- Depuis la version en ligne (https), le navigateur doit autoriser l’accès au réseau local : Chrome / Edge récents (demande d’autorisation). L’application pour PC n’a pas cette limite.
 
 ### ⚙ Machine
 

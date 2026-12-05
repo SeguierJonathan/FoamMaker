@@ -277,7 +277,7 @@ function cleanHost(h) {
 function explainError(e, host) {
   const page = location.protocol;
   if (page === 'https:') {
-    return new Error(`Impossible de joindre ${host}. Depuis la version en ligne (https), le navigateur doit autoriser l’accès au réseau local : utilise Chrome ou Edge récent et accepte la demande « appareils du réseau local », ou ouvre FoamMaker en local (http://localhost).`);
+    return new Error(`Impossible de joindre ${host}. Depuis la version en ligne (https), le navigateur doit autoriser l’accès au réseau local : utilise Chrome ou Edge récent et accepte la demande « appareils du réseau local », ou utilise l’application FoamMaker pour PC, qui n’a pas cette limite.`);
   }
   return new Error(`Impossible de joindre ${host} : vérifie l’adresse IP, que la machine est allumée et sur le même réseau WiFi.`);
 }
