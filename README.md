@@ -11,6 +11,8 @@ FoamMaker existe aussi en application de bureau (Electron), surtout utile pour p
 - `npm start` : lancer l’app depuis les sources (F5 recharge, F12 outils de développement)
 - `npm run dist` : fabriquer `dist/FoamMaker Setup x.y.z.exe` (installateur) et `dist/FoamMaker-x.y.z-portable.exe` (sans installation)
 
+**Téléchargement** : page [Releases](https://github.com/SeguierJonathan/FoamMaker/releases). Pour publier une nouvelle version : `git tag v1.0.1 && git push origin v1.0.1` ; GitHub Actions fabrique les deux exe et crée la Release.
+
 Les projets, machines et matériaux de l’app sont séparés de ceux de la version en ligne (exporte / importe les fichiers pour passer de l’un à l’autre). Les exécutables ne sont pas signés : Windows SmartScreen peut demander « Exécuter quand même ».
 
 ## Sections
