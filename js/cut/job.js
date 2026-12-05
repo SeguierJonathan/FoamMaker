@@ -10,6 +10,7 @@ export function defaultCut(piece) {
   const k = b.size.indexOf(Math.max(...b.size));
   return {
     wireAxis: ['x', 'y', 'z'][k],
+    materialId: null,  // null = matériau par défaut de la bibliothèque
     rotation: 0,
     flip: false,
     block: {

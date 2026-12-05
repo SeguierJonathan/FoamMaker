@@ -45,6 +45,7 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 ### 2. Découpe
 
 - Choix de la pièce (rangée par groupes), une pièce par bloc.
+- **Matériau** choisi dans une bibliothèque (EPS, XPS, EPP… modifiables, et les tiens) : vitesse de coupe, saignée (la trajectoire sera décalée de la moitié), chauffe du fil en %, temps de chauffe avant départ, notes. Bibliothèque gardée dans le navigateur ; les matériaux utilisés sont copiés dans le projet.
 - Orientation : quel axe de la pièce passe le long du fil, rotation autour du fil, retournement.
 - Bloc de mousse **automatique** (pièce + marges) ou **manuel** (dimensions du bloc dont tu disposes, position de la pièce dedans).
 - Placement sur la table : croix Avant / Gauche / Centre / Droite / Arrière (bloc contre un bord, combinables pour un coin), ou cotes précises.

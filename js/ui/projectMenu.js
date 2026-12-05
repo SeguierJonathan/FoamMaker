@@ -2,6 +2,7 @@
 // Sous Edge / Chrome, « Enregistrer » réécrit directement le même fichier (File System Access API) ;
 // ailleurs, le projet est téléchargé.
 import { h, icon, toast, busy, choiceDialog } from './dom.js';
+import { materials } from '../cut/materials.js';
 import { store, makePiece, makeGroup } from '../core/store.js';
 import { encodeProject, decodeProject, PROJECT_EXT } from '../io/project.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
@@ -52,6 +53,12 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
     refresh();
   }
 
+  /** Matériaux utilisés par les pièces (copiés dans le projet). */
+  function usedMaterials() {
+    const ids = new Set(store.pieces.map((p) => materials.resolve(p.cut && p.cut.materialId).id));
+    return materials.list.filter((m) => ids.has(m.id));
+  }
+
   async function save(saveAs = false) {
     if (!store.pieces.length) { toast('Rien à enregistrer : le projet est vide.', 'warn'); return false; }
     try {
@@ -60,7 +67,7 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
         pieces: store.pieces,
         groups: store.groups,
         view: viewer.getCameraState(),
-        data: state.data,
+        data: { ...state.data, materials: usedMaterials() },
       }));
       if (canPick) {
         let handle = saveAs ? null : state.handle;
@@ -114,6 +121,8 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
       const ids = new Map();
       for (const g of project.groups) { const ng = makeGroup(g, groups); groups.push(ng); ids.set(g.id, ng.id); }
       const pieces = project.pieces.map((p) => makePiece({ ...p, groupId: ids.has(p.groupId) ? ids.get(p.groupId) : null }));
+      const added = materials.mergeFromProject(project.data && project.data.materials);
+      if (added) toast(`${added} matériau(x) du projet ajouté(s) à ta bibliothèque.`);
       store.load(pieces, groups);
       Object.assign(state, { name: file.name.replace(/\.foam$/i, '') || project.name, handle, data: project.data || {} });
       state.savedRevision = state.revision;

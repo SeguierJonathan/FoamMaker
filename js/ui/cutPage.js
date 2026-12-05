@@ -6,6 +6,8 @@ import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
 import { MachineModel } from '../machine/machineModel.js';
 import { machineSummary } from '../machine/machine.js';
+import { materials, materialSummary } from '../cut/materials.js';
+import { openMaterialsDialog } from './materialsDialog.js';
 import { cutSettings, defaultCut, layoutJob, worstLevel } from '../cut/job.js';
 
 const ACCENT = '#f26b0f';
@@ -135,6 +137,18 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       g ? h('div', { class: 'p-sub' }, `Groupe : ${g.name}`) : null,
     ));
 
+    // Matériau
+    const mat = materials.resolve(c.materialId);
+    const matSelect = h('select', {},
+      ...materials.list.map((x) => h('option', { value: x.id, selected: x.id === mat.id }, x.name + (x.id === materials.defaultId ? ' (par défaut)' : ''))));
+    matSelect.addEventListener('change', () => update((cc) => { cc.materialId = matSelect.value; }, 'Matériau'));
+    toolsEl.append(sec('Matériau', 'flame',
+      h('div', { class: 'row gap' }, h('div', { class: 'grow' }, matSelect),
+        h('button', { class: 'btn', title: 'Créer ou modifier les matériaux', onclick: () => openMaterialsDialog({ currentId: mat.id, onUse: (id) => update((cc) => { cc.materialId = id; }, 'Matériau') }) }, 'Gérer')),
+      h('div', { class: 'mat-summary' }, h('span', { class: 'swatch', style: { background: mat.color } }), materialSummary(mat),
+        mat.preheat ? ` · chauffe avant départ ${mat.preheat} s` : ''),
+    ));
+
     // Orientation
     toolsEl.append(sec('Orientation', 'rotate',
       h('div', { class: 'field' }, h('span', {}, 'Axe de la pièce le long du fil'),
@@ -216,11 +230,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
 
     // Appliquer au groupe
     if (g && store.piecesOfGroup(g.id).length > 1) {
-      const btn = h('button', { class: 'btn block' }, `Appliquer orientation et bloc à tout « ${g.name} »`);
+      const btn = h('button', { class: 'btn block' }, `Appliquer matériau, orientation et bloc à tout « ${g.name} »`);
       btn.addEventListener('click', () => {
         const src = cutSettings(p);
         const ids = store.piecesOfGroup(g.id).map((x) => x.id);
-        store.setCut(ids, (x) => ({ ...cutSettings(x), wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
+        store.setCut(ids, (x) => ({ ...cutSettings(x), materialId: src.materialId, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
         toast(`Réglages appliqués aux ${ids.length} pièces du groupe.`);
       });
       toolsEl.append(h('div', { class: 'card' }, btn, h('p', { class: 'hint small' }, 'Le placement reste centré pour les autres pièces.')));
@@ -241,7 +255,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       // Bloc de mousse translucide
       const b = job.block;
       const geo = new THREE.BoxGeometry(...b.size);
-      const block = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#cfe3ff', transparent: true, opacity: 0.28, depthWrite: false, roughness: 0.9 }));
+      const block = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: materials.resolve(job.cut.materialId).color, transparent: true, opacity: 0.35, depthWrite: false, roughness: 0.9 }));
       block.position.set(...b.min.map((v, k) => v + b.size[k] / 2));
       const lvl = worstLevel(job.checks);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: lvl === 'error' ? '#d6364f' : lvl === 'warn' ? '#c49a00' : '#2f6fdb' }));
@@ -270,6 +284,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
   }
 
   store.addEventListener('change', () => { if (viewEl.offsetParent) renderAll(); });
+  materials.addEventListener('change', () => { if (viewEl.offsetParent) renderAll(); });
   machines.addEventListener('change', async () => { if (viewEl.offsetParent) { await syncModel(); renderAll(); } });
 
   async function open() {
