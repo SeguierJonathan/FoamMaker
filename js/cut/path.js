@@ -12,6 +12,7 @@
 import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, distanceToLoop } from '../geometry/section.js';
 import { prepareProfiles } from '../geometry/loft.js';
 import { materials } from './materials.js';
+import { planHoles, holeRing, ringSegments } from './spars.js';
 
 export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front' };
 
@@ -92,6 +93,7 @@ function build(job, machine, mat, ps) {
   // ---------------------------------------------------------------- saignée
   const kerf = mat.kerf || 0;
   const profiles = { A, B }; // profils de la pièce (sans saignée), pour les vues en bout
+  const holes = planHoles(job.cut.spars, profiles, kerf, checks); // clés d'aile (trous coupés avant le contour)
   A = offsetLoop(A, kerf / 2);
   B = mode === 'silhouette' ? A : offsetLoop(B, kerf / 2);
 
@@ -146,36 +148,81 @@ function build(job, machine, mat, ps) {
     frames.push({ a, b, L: c.L, R: c.R, cut, t });
   };
   const home = { x: 0, y: 0 };
-  // Entrée par l'arrière : le fil passe au-dessus du bloc pour aller derrière (et revenir)
+  // Le fil passe au-dessus du bloc pour aller derrière (et revenir) ou entrer par le dessus
   const safeY = Math.min(machine.travel.y, blk.max[2] + 10);
-  const over = ps.entry === 'back';
-  if (over && blk.max[2] + 2 > machine.travel.y) {
+  const sideOf = (dir) => (dir === 'x+' ? 'back' : dir === 'x-' ? 'front' : 'top');
+  if (ps.entry === 'back' && blk.max[2] + 2 > machine.travel.y) {
     checks.push({ level: 'error', text: 'Entrée par l’arrière : le fil ne peut pas passer au-dessus du bloc (course Y trop courte). Choisis l’entrée par l’avant.' });
+  } else if (holes.some((hl) => sideOf(hl.dir) !== 'front') && blk.max[2] + 2 > machine.travel.y) {
+    checks.push({ level: 'error', text: 'Clé d’aile : le fil doit passer au-dessus du bloc, mais la course Y est trop courte. Choisis la fente par le bord d’attaque ou raccourcis le bloc.' });
   }
   frames.push({ a: home, b: home, L: home, R: home, cut: false, t: 0 });
-  // Le fil monte d'abord à la verticale de l'origine (il ne frotte pas sur la table), puis approche
-  const rise = { a: { x: 0, y: sA.y }, b: { x: 0, y: sB.y } };
-  if (over) {
-    push({ x: 0, y: safeY }, { x: 0, y: safeY }, false);       // monte devant le bloc
-    push({ x: outX, y: safeY }, { x: outX, y: safeY }, false); // passe au-dessus
-  } else push(rise.a, rise.b, false);          // monte à la hauteur d'entrée
-  push(sA, sB, false);                         // déplacement à vide jusqu'au départ
-  push(sA, sB, false, mat.preheat || 0);       // chauffe du fil avant d'entrer
-  const cutStart = frames.length - 1;
-  for (const i of order) push(A[i], B[i], true); // entrée, tour complet (par le dessus), retour au point d'entrée
-  push(sA, sB, true);                          // sortie par la saignée
-  const cutEnd = frames.length - 1;
-  if (over) {
-    push({ x: outX, y: safeY }, { x: outX, y: safeY }, false); // remonte derrière le bloc
-    push({ x: 0, y: safeY }, { x: 0, y: safeY }, false);       // repasse au-dessus
-  } else push(rise.a, rise.b, false);          // recule à la même hauteur
-  push(home, home, false);                     // retour à l'origine (descente verticale)
+
+  // Déplacement à vide d'un point de départ (hors du bloc) à un autre.
+  // Depuis l'origine vers l'avant, le fil monte d'abord à la verticale (il ne frotte pas sur la table).
+  let cur = { a: home, b: home, side: 'home' };
+  const travel = (to) => {
+    const from = cur;
+    if (from.side === to.side && (to.side === 'front' || to.side === 'back')) {
+      push(to.a, to.b, false);
+    } else if (from.side === 'home' && to.side === 'front') {
+      push({ x: 0, y: to.a.y }, { x: 0, y: to.b.y }, false); // monte à la hauteur d'entrée
+      push(to.a, to.b, false);
+    } else if (from.side === 'front' && to.side === 'home') {
+      push({ x: 0, y: from.a.y }, { x: 0, y: from.b.y }, false); // recule à la même hauteur
+      push(to.a, to.b, false);
+    } else {
+      push({ x: from.a.x, y: safeY }, { x: from.b.x, y: safeY }, false); // monte
+      push({ x: to.a.x, y: safeY }, { x: to.b.x, y: safeY }, false);     // passe au-dessus du bloc
+      push(to.a, to.b, false);                                           // redescend
+    }
+    cur = to;
+  };
+  // Un cycle de chauffe : préchauffage au point de départ, puis coupe. Retourne [image de départ, dernière image].
+  const cuts = [];
+  const cycle = (st, pts, label) => {
+    travel(st);
+    push(st.a, st.b, false, mat.preheat || 0);  // chauffe du fil avant d'entrer
+    const s = frames.length - 1;
+    for (const [a, b] of pts) push(a, b, true);
+    cuts.push(label ? [s, frames.length - 1, label] : [s, frames.length - 1]);
+  };
+
+  // Clés d'aile : fente depuis l'extérieur, tour du trou, retour par la fente
+  const holeOut = [];
+  for (const hl of holes) {
+    const side = sideOf(hl.dir);
+    const sign = hl.dir === 'x+' ? 1 : hl.dir === 'x-' ? -1 : 0;
+    const startOf = (c) => {
+      if (side === 'top') return { x: c.x, y: safeY };
+      return { x: sign > 0 ? blk.max[0] + ps.lead : blk.min[0] - ps.lead, y: c.y };
+    };
+    const n = ringSegments(hl.rho);
+    const ringA = holeRing(hl.A, hl.rho, hl.dir, n), ringB = holeRing(hl.B, hl.rho, hl.dir, n);
+    const st = { a: startOf(hl.A), b: startOf(hl.B), side };
+    if (side === 'top' && safeY < blk.max[2] + 2) {
+      checks.push({ level: 'error', text: `Clé d’aile ${hl.index + 1} : le fil ne peut pas entrer par le dessus (course Y trop courte).` });
+    }
+    const pts = ringA.map((p, k) => [p, ringB[k]]);
+    pts.unshift([ringA[0], ringB[0]]);   // arrive au trou par la fente
+    pts.push([st.a, st.b]);              // ressort par la même fente
+    cycle(st, pts, `cle d'aile ${hl.index + 1} : trou diam. ${hl.d} mm`);
+    holeOut.push({ ...hl, cycle: cuts.length - 1, side });
+  }
+
+  // Contour de la pièce
+  const contour = { a: sA, b: sB, side: ps.entry === 'back' ? 'back' : 'front' };
+  cycle(contour, [...order.map((i) => [A[i], B[i]]), [sA, sB]], holes.length ? 'contour de la piece' : null); // tour complet par le dessus, sortie par la saignée
+  travel({ a: home, b: home, side: 'home' }); // retour à l'origine (descente verticale)
+  const cutStart = cuts[0][0], cutEnd = cuts[cuts.length - 1][1];
 
   // ---------------------------------------------------------------- longueur et vérifications
   let length = 0;
-  for (let i = cutStart + 1; i <= cutEnd; i++) {
-    length += Math.max(Math.hypot(frames[i].a.x - frames[i - 1].a.x, frames[i].a.y - frames[i - 1].a.y),
-      Math.hypot(frames[i].b.x - frames[i - 1].b.x, frames[i].b.y - frames[i - 1].b.y));
+  for (const [s, e] of cuts) {
+    for (let i = s + 1; i <= e; i++) {
+      length += Math.max(Math.hypot(frames[i].a.x - frames[i - 1].a.x, frames[i].a.y - frames[i - 1].a.y),
+        Math.hypot(frames[i].b.x - frames[i - 1].b.x, frames[i].b.y - frames[i - 1].b.y));
+    }
   }
   const lim = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   for (const f of frames) for (const p of [f.L, f.R]) {
@@ -188,7 +235,7 @@ function build(job, machine, mat, ps) {
   if (lim.minY < -0.01) checks.push({ level: 'error', text: `Un chariot doit descendre à Y = ${r(lim.minY)} mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table.` });
   if (lim.maxY > machine.travel.y + 0.01) checks.push({ level: 'error', text: `Un chariot doit monter à Y = ${r(lim.maxY)} mm, au-delà de la course (${machine.travel.y} mm).` });
 
-  return { mode, autoMode, reason, frames, cutStart, cutEnd, length, duration: t, feed, kerf, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span };
+  return { mode, autoMode, reason, frames, cuts, cutStart, cutEnd, holes: holeOut, length, duration: t, feed, kerf, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span };
 }
 
 function fail(text, mode, autoMode, reason) {

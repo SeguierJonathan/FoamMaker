@@ -69,6 +69,7 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
   - *profils aux extrémités* pour les pièces réglées (ailes, empennages) : chaque bout du fil suit le profil de son côté, avec des profils différents possibles en 4 axes ;
   - *silhouette* pour le reste (fuselages…) : le fil suit le contour de la pièce vue dans l’axe du fil.
   Saignée compensée (décalage de la moitié), prolongement jusqu’aux chariots, entrée par l’avant ou l’arrière (le dessus est toujours coupé en premier ; par l’arrière, le fil passe au-dessus du bloc), distance de départ, longueur et durée de coupe, vérification des courses.
+- **Clé d’aile** : un ou plusieurs trous ronds pour un tube ou un jonc de carbone. On donne le diamètre du trou (tube + jeu), sa position sur la corde (% depuis le bord d’attaque, calculé sur chaque profil) et dans l’épaisseur (% de l’épaisseur locale), donc le trou suit un profil qui change d’un bout à l’autre. Un fil chaud ne coupe pas un trou fermé : le fil entre par une **fente** depuis l’extérieur du bloc (bord de fuite, bord d’attaque ou dessus), fait le tour du trou et ressort par la même fente, qu’on rebouche à la colle, tube en place. Les trous sont coupés avant le contour, chacun avec son cycle de chauffe. Le rayon de coupe tient compte de la saignée. Vérifications : le trou doit rester dans le profil (au moins 2 mm de mousse conseillés autour). Le tube est visible en 3D et dans les vues en bout.
 - Les réglages sont enregistrés dans le projet.
 
 ### 3. Simulation & G-code

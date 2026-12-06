@@ -73,9 +73,11 @@ export function createControlPage({ leftEl, viewEl, rightEl, onMachine }) {
       edges.position.copy(block.position);
       scene.add(block, edges);
       if (path.frames.length) {
-        const F = path.frames.slice(path.cutStart, path.cutEnd + 1);
         for (const [k, w] of [['a', path.faces.wA - 1], ['b', path.faces.wB + 1]]) {
-          scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(F.map((f) => new THREE.Vector3(f[k].x, w, f[k].y))), new THREE.LineBasicMaterial({ color: '#ff3b1f' })));
+          for (const [s, e] of path.cuts) { // un tracé par cycle de chauffe
+            const F = path.frames.slice(s, e + 1);
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(F.map((f) => new THREE.Vector3(f[k].x, w, f[k].y))), new THREE.LineBasicMaterial({ color: '#ff3b1f' })));
+          }
         }
         const gcode = generateGcode(path, m, { name: p.name });
         program = { name: gcodeFileName(p.name), gcode, path, errors: [...job.checks, ...path.checks].filter((c) => c.level === 'error') };

@@ -11,6 +11,8 @@ import { openMaterialsDialog } from './materialsDialog.js';
 import { computePath, pathSettings, formatDuration } from '../cut/path.js';
 import { current } from '../cut/current.js';
 import { cutSettings, defaultCut, layoutJob, worstLevel } from '../cut/job.js';
+import { newSpar, SPAR_ACCESS, SPAR_ACCESS_HINT } from '../cut/spars.js';
+import { sparMeshes } from './sparView.js';
 
 const ACCENT = '#f26b0f';
 
@@ -225,8 +227,32 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       );
     }
 
-    // Trajectoire du fil
+    // Clé d'aile : trous pour tubes de carbone
     const path = computePath(job, m, p.mesh);
+    {
+      const sparRow = (s, i) => {
+        const hole = path.holes && path.holes.find((x) => x.index === i);
+        const setS = (patch, key) => update((cc) => { Object.assign(cc.spars[i], patch); }, 'Clé d’aile', key);
+        return h('div', { class: 'op-row' },
+          h('div', { class: 'row gap' }, h('b', { class: 'grow' }, `Trou ${i + 1}`),
+            h('button', { class: 'icon-btn', title: 'Supprimer ce trou', onclick: () => update((cc) => { cc.spars.splice(i, 1); }, 'Clé d’aile') }, icon('trash'))),
+          h('div', { class: 'grid3' },
+            num('Diamètre', s.d, (v) => setS({ d: Math.max(0.5, v) }, `sd${i}`), { step: 0.1, hint: 'Diamètre du trou : tube + un peu de jeu (ex. tube Ø 8 → 8,2 mm)' }),
+            num('Sur la corde', s.pos, (v) => setS({ pos: Math.max(0, Math.min(100, v)) }, `sp${i}`), { unit: '%', step: 1, hint: 'Position depuis le bord d’attaque, en pourcentage de la corde de chaque profil' }),
+            num('Dans l’épaisseur', s.vert, (v) => setS({ vert: Math.max(0, Math.min(100, v)) }, `sv${i}`), { unit: '%', step: 5, hint: '0 % = intrados, 50 % = au milieu, 100 % = extrados' })),
+          h('div', { class: 'field' }, h('span', {}, 'Fente d’accès'),
+            segmented(SPAR_ACCESS, s.access, (v) => setS({ access: v }))),
+          h('p', { class: 'hint small' }, SPAR_ACCESS_HINT[s.access] || ''),
+          hole ? h('p', { class: 'hint small' }, `Axe à ${fmt(hole.A.x)} / ${fmt(hole.B.x)} mm (X) de chaque côté.`) : null);
+      };
+      toolsEl.append(sec('Clé d’aile (trou pour tube)', 'cursor',
+        h('p', { class: 'hint small' }, 'Trou rond pour un tube ou un jonc de carbone, au même endroit de la corde sur chaque profil. Le fil entre par une fente, fait le tour du trou et ressort par la même fente : on la rebouche à la colle, tube en place. Les trous sont coupés avant le contour.'),
+        ...c.spars.map(sparRow),
+        h('button', { class: 'btn block', onclick: () => update((cc) => { cc.spars.push(newSpar()); }, 'Clé d’aile') }, icon('plus'), c.spars.length ? 'Ajouter un trou' : 'Ajouter un trou (clé d’aile)'),
+        null));
+    }
+
+    // Trajectoire du fil
     const ps = pathSettings(c);
     const setPath = (patch, label = 'Trajectoire', key) => update((cc) => { cc.path = { ...pathSettings(cc), ...patch }; }, label, key);
     const modeName = { profiles: 'profils aux extrémités', silhouette: 'silhouette' };
@@ -258,11 +284,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
 
     // Appliquer au groupe
     if (g && store.piecesOfGroup(g.id).length > 1) {
-      const btn = h('button', { class: 'btn block' }, `Appliquer matériau, orientation et bloc à tout « ${g.name} »`);
+      const btn = h('button', { class: 'btn block' }, `Appliquer matériau, orientation, bloc et clé d’aile à tout « ${g.name} »`);
       btn.addEventListener('click', () => {
         const src = cutSettings(p);
         const ids = store.piecesOfGroup(g.id).map((x) => x.id);
-        store.setCut(ids, (x) => ({ ...cutSettings(x), materialId: src.materialId, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
+        store.setCut(ids, (x) => ({ ...cutSettings(x), materialId: src.materialId, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), spars: structuredClone(src.spars), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
         toast(`Réglages appliqués aux ${ids.length} pièces du groupe.`);
       });
       toolsEl.append(h('div', { class: 'card' }, btn, h('p', { class: 'hint small' }, 'Le placement reste centré pour les autres pièces.')));
@@ -301,7 +327,6 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       // Trajectoire : profils suivis sur les deux faces de la pièce + mouvements des chariots
       const path = computePath(job, m, p.mesh);
       if (path.frames.length) {
-        const cutFrames = path.frames.slice(path.cutStart, path.cutEnd + 1);
         const line = (pts, color, opacity = 1) => {
           const g = new THREE.BufferGeometry().setFromPoints(pts);
           const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity, depthTest: opacity === 1 }));
@@ -309,9 +334,12 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
           return l;
         };
         for (const [k, w] of [['a', path.faces.wA - 1], ['b', path.faces.wB + 1]]) { // 1 mm hors de la pièce : tracé visible
-          const pts = cutFrames.map((f) => new THREE.Vector3(f[k].x, w, f[k].y));
-          line(pts, '#ff3b1f').renderOrder = 6;
+          for (const [s, e] of path.cuts) { // un tracé par cycle de chauffe (trous, puis contour)
+            const pts = path.frames.slice(s, e + 1).map((f) => new THREE.Vector3(f[k].x, w, f[k].y));
+            line(pts, '#ff3b1f').renderOrder = 6;
+          }
         }
+        for (const t of sparMeshes(path.holes, path.faces.wA, path.faces.wB)) scene.add(t);
         // Mouvements des points d'attache du fil (côté chariots)
         line(path.frames.map((f) => new THREE.Vector3(f.L.x, 0, f.L.y)), '#8a929e', 0.6);
         line(path.frames.map((f) => new THREE.Vector3(f.R.x, m.span, f.R.y)), '#8a929e', 0.6);

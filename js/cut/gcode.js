@@ -54,8 +54,10 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   for (let i = 1; i < F.length; i++) {
     const f = F[i];
     const t0 = p.t, t1 = f.t;
-    if (cuts.some(([s]) => s === i)) {
+    const starting = cuts.find(([s]) => s === i);
+    if (starting) {
       // Chauffe puis attente de préchauffage (image sans déplacement, avec pause)
+      if (starting[2]) add(`(${String(starting[2]).replace(/[()]/g, '')})`, 'comment', { tStart: t0, tEnd: t0 });
       add(`${heat.on} (chauffe du fil ${mat.heat} %)`, 'heat', { tStart: t0, tEnd: t0 });
       const pause = t1 - t0;
       if (pause > 1e-6) add(`G4 P${num(pause, 2)} (préchauffage)`, 'pause', { tStart: t0, tEnd: t1, frame: i });

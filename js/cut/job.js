@@ -24,6 +24,7 @@ export function defaultCut(piece) {
       offset: { x: 0, w: 0, y: 0 }, // mode manuel : décalage de la pièce dans le bloc
     },
     place: { x: null, w: null }, // null = centré sur la table
+    spars: [],           // clés d'aile : trous { d, pos, vert, access } pour tubes de carbone
   };
 }
 
@@ -35,6 +36,7 @@ export function cutSettings(piece) {
     ...d, ...c,
     block: { ...d.block, ...(c.block || {}), offset: { ...d.block.offset, ...((c.block || {}).offset || {}) } },
     place: { ...d.place, ...(c.place || {}) },
+    spars: Array.isArray(c.spars) ? c.spars : d.spars,
   };
 }
 

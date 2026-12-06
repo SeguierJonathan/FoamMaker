@@ -13,6 +13,7 @@ import { computePath, poseAt, formatDuration } from '../cut/path.js';
 import { layoutJob, worstLevel } from '../cut/job.js';
 import { current } from '../cut/current.js';
 import { cssVar } from './theme.js';
+import { sparMeshes } from './sparView.js';
 
 const CUT = '#ff3b1f';     // fil chaud / tracé coupé
 const KERF = '#8f2a17';    // surface de la saignée dans la mousse
@@ -93,6 +94,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
           h('div', { class: 'sim-facts' },
             fact('Matériau', mat.name),
             fact('Mode', path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
+            path.holes && path.holes.length ? fact('Clé d’aile', path.holes.map((x) => `Ø ${fmt(x.d)}`).join(' · ')) : null,
             fact('Coupe', `${fmt(path.length)} mm`),
             fact('Vitesse', `${path.feed} mm/min`),
             fact('Saignée', `${path.kerf} mm`),
@@ -178,16 +180,21 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     if (sim.path) {
       sim.t = Math.min(sim.t, path.duration);
       const F = path.frames.slice(path.cutStart, path.cutEnd + 1);
+      // Cycles de chauffe (trous, puis contour) en indices de F : [début, fin] ; entre deux, le fil est à vide
+      const runs = path.cuts.map(([s, e]) => [s - path.cutStart, e - path.cutStart]);
       const w0 = b.min[1] - 0.5, w1 = b.max[1] + 0.5; // un peu hors du bloc : visible sur les faces
       const at = (f, w) => {
         const u = w / path.span;
         return [f.L.x + (f.R.x - f.L.x) * u, w, f.L.y + (f.R.y - f.L.y) * u];
       };
-      // Surface de la saignée : le fil balaie le bloc d'une face à l'autre
+      // Surface de la saignée : le fil balaie le bloc d'une face à l'autre (seulement quand il chauffe)
       const pos = new Float32Array(F.length * 6);
       F.forEach((f, i) => { pos.set(at(f, w0), i * 6); pos.set(at(f, w1), i * 6 + 3); });
       const idx = [];
-      for (let i = 0; i < F.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const hotEnd = new Uint32Array(F.length); // 1 si l'image i est atteinte en coupant
+      for (const [s, e] of runs) for (let i = s; i < e; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); hotEnd[i + 1] = 1; }
+      const quadsTo = new Uint32Array(F.length); // nombre de morceaux de surface finis une fois l'image i atteinte
+      hotEnd.forEach((v, i) => { quadsTo[i] = (i ? quadsTo[i - 1] : 0) + v; });
       const kg = new THREE.BufferGeometry();
       kg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       kg.setIndex(idx);
@@ -195,19 +202,21 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       const kerf = new THREE.Mesh(kg, new THREE.MeshStandardMaterial({ color: KERF, side: THREE.DoubleSide, roughness: 0.8, emissive: '#3a0d05' }));
       kerf.renderOrder = 3;
       // Tracés sur les deux faces du bloc : à faire (pointillé discret) et fait (rouge)
-      const faceLine = (w, color, opts = {}) => {
-        const g = new THREE.BufferGeometry().setFromPoints(F.map((f) => new THREE.Vector3(...at(f, w))));
+      // Un trait par cycle de chauffe ; retourne [{ line, start, len }] (start : indice de F de la première image)
+      const faceLine = (w, color, opts = {}) => runs.map(([s, e]) => {
+        const g = new THREE.BufferGeometry().setFromPoints(F.slice(s, e + 1).map((f) => new THREE.Vector3(...at(f, w))));
         const l = opts.dashed
           ? new THREE.Line(g, new THREE.LineDashedMaterial({ color, dashSize: 3, gapSize: 3, transparent: true, opacity: 0.7 }))
           : new THREE.Line(g, new THREE.LineBasicMaterial({ color }));
         if (opts.dashed) l.computeLineDistances();
         l.renderOrder = 6;
         scene.add(l);
-        return l;
-      };
+        return { line: l, start: s, len: e - s + 1 };
+      });
       faceLine(w0, '#5b6472', { dashed: true });
       faceLine(w1, '#5b6472', { dashed: true });
-      const done = [faceLine(w0, CUT), faceLine(w1, CUT)];
+      const done = [...faceLine(w0, CUT), ...faceLine(w1, CUT)];
+      for (const t of sparMeshes(path.holes, path.faces.wA, path.faces.wB)) scene.add(t); // tubes de carbone
       // Segment en cours (de la dernière image au fil) : surface + deux traits
       const partGeo = new THREE.BufferGeometry();
       partGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
@@ -226,7 +235,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
         new THREE.BufferGeometry().setFromPoints(path.frames.map((f) => new THREE.Vector3(f[key].x, w, f[key].y))),
         new THREE.LineBasicMaterial({ color: '#8a929e', transparent: true, opacity: 0.5 }));
       scene.add(kerf, part, carriage('L', 0), carriage('R', path.span));
-      sim.objs = { kerf, done, part, partLines, pieceMat, pieceMesh, F, at, w0, w1 };
+      sim.objs = { kerf, done, part, partLines, pieceMat, pieceMesh, F, at, w0, w1, quadsTo };
     }
     if (!fitted && model) { setView('iso'); fitted = true; } // machine entière ; « Bloc » pour s'approcher
     applySim();
@@ -300,9 +309,9 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     const o = sim.objs;
     // k : nombre d'images de coupe déjà passées
     const k = Math.max(0, Math.min(o.F.length, pose.index - path.cutStart + 1));
-    o.kerf.geometry.setDrawRange(0, Math.max(0, k - 1) * 6);
-    for (const l of o.done) l.geometry.setDrawRange(0, k);
-    const inCut = k >= 1 && k < o.F.length && pose.index >= path.cutStart && pose.index < path.cutEnd;
+    o.kerf.geometry.setDrawRange(0, (k >= 1 ? o.quadsTo[k - 1] : 0) * 6);
+    for (const r of o.done) r.line.geometry.setDrawRange(0, Math.max(0, Math.min(r.len, k - r.start)));
+    const inCut = k >= 1 && k < o.F.length && o.F[k].cut; // le fil chauffe entre l'image k-1 et l'image k
     o.part.visible = inCut;
     o.partLines.forEach((l) => { l.visible = inCut; });
     if (inCut) {
@@ -398,21 +407,37 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       ctx.fill();
       ctx.strokeStyle = '#4a6fc4';
       ctx.stroke();
-      // Trajet restant (pointillés) et trajet coupé (rouge)
-      const trace = (from, to, style, width, dash) => {
-        if (to - from < 1) return;
+      // Clés d'aile : trou du tube (tracé plein et foncé une fois coupé)
+      const runs = path.cuts.map(([s, e]) => [s - path.cutStart, e - path.cutStart + 1]); // [début, fin[ dans F
+      for (const hl of path.holes || []) {
+        const c = hl[side === 'a' ? 'A' : 'B'];
+        const cut = k >= runs[hl.cycle][1];
         ctx.beginPath();
-        for (let i = from; i < to; i++) { const q = F[i][side]; i === from ? ctx.moveTo(X(q.x), Y(q.y)) : ctx.lineTo(X(q.x), Y(q.y)); }
+        ctx.arc(X(c.x), Y(c.y), hl.r * s, 0, Math.PI * 2);
+        ctx.fillStyle = cut ? 'rgba(20,22,26,0.85)' : 'rgba(20,22,26,0.12)';
+        ctx.fill();
+        ctx.strokeStyle = '#2b2f36';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      // Trajet restant (pointillés) et trajet coupé (rouge) : un trait par cycle de chauffe
+      const trace = (from, to, style, width, dash) => {
         ctx.setLineDash(dash || []);
         ctx.strokeStyle = style;
         ctx.lineWidth = width;
-        ctx.stroke();
+        for (const [rs, re] of runs) {
+          const a = Math.max(rs, from), b = Math.min(re, to);
+          if (b - a < 2) continue;
+          ctx.beginPath();
+          for (let i = a; i < b; i++) { const q = F[i][side]; i === a ? ctx.moveTo(X(q.x), Y(q.y)) : ctx.lineTo(X(q.x), Y(q.y)); }
+          ctx.stroke();
+        }
         ctx.setLineDash([]);
       };
       trace(Math.max(0, k - 1), F.length, css('--muted', '#888'), 1, [4, 3]);
       if (k > 0) {
         trace(0, k, CUT, 2.2);
-        if (pose && pose.index >= path.cutStart && pose.index < path.cutEnd) {
+        if (k < F.length && F[k].cut) {
           const last = F[k - 1][side], q = pose[side];
           ctx.beginPath(); ctx.moveTo(X(last.x), Y(last.y)); ctx.lineTo(X(q.x), Y(q.y));
           ctx.strokeStyle = CUT; ctx.lineWidth = 2.2; ctx.stroke();
@@ -481,9 +506,11 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       const m = machine();
       const L = m.axes, f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
       const path = sim.path;
+      const next = path.frames[Math.min(pose.index + 1, path.frames.length - 1)];
       const phase = sim.t >= path.duration ? 'Terminé'
-        : pose.index < path.cutStart ? (pose.index === path.cutStart - 1 && sim.t > path.frames[path.cutStart - 1].t ? 'Chauffe du fil' : 'Déplacement à vide')
-          : pose.index < path.cutEnd ? 'Coupe' : 'Retour à l’origine';
+        : path.cuts.some(([s]) => pose.index === s - 1) ? 'Chauffe du fil' // pause de préchauffage, au point de départ
+          : next.cut ? 'Coupe'
+            : pose.index >= path.cutEnd ? 'Retour à l’origine' : 'Déplacement à vide';
       readout.innerHTML = '';
       readout.append(
         h('div', { class: 'phase ' + (phase === 'Coupe' || phase === 'Chauffe du fil' ? 'hot' : '') }, phase),
