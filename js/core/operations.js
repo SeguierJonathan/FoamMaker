@@ -1,5 +1,6 @@
 // Opérations de préparation appliquées aux pièces (sans interface).
 import { makePiece, nextColor } from './store.js';
+import { transformSpars, mergeSpars } from '../cut/spars.js';
 import { splitByPlane, sliceAlong } from '../geometry/split.js';
 import { splitConnected, mergeMeshes, weldMesh, transformMesh, boundsOfMany, computeBounds, countOpenEdges } from '../geometry/mesh.js';
 
@@ -57,7 +58,7 @@ export function cutPieces(pieces, normal, point) {
     if (!r.capped) capped = false;
     const parts = [r.below, r.above].filter(Boolean);
     if (parts.length < 2) { created.push(p); continue; } // le plan ne traverse pas la pièce
-    parts.forEach((m, i) => created.push(makePiece({ name: `${p.name} · ${i + 1}`, mesh: m, color: i === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p) })));
+    parts.forEach((m, i) => created.push(makePiece({ name: `${p.name} · ${i + 1}`, mesh: m, color: i === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p), spars: structuredClone(p.spars || []) })));
   }
   return { created, capped };
 }
@@ -80,7 +81,7 @@ export function slicePieces(pieces, axis, cuts) {
     const r = sliceAlong(p.mesh, AXES[axis], cuts);
     if (!r.capped) capped = false;
     if (r.pieces.length < 2) { created.push(p); continue; }
-    r.pieces.forEach((m, k) => created.push(makePiece({ name: `${p.name} · T${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p) })));
+    r.pieces.forEach((m, k) => created.push(makePiece({ name: `${p.name} · T${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p), spars: structuredClone(p.spars || []) })));
   }
   return { created, capped };
 }
@@ -90,14 +91,14 @@ export function separatePieces(pieces) {
   for (const p of pieces) {
     const parts = splitConnected(p.mesh);
     if (parts.length < 2) { created.push(p); continue; }
-    parts.forEach((m, k) => created.push(makePiece({ name: `${p.name} · ${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p) })));
+    parts.forEach((m, k) => created.push(makePiece({ name: `${p.name} · ${k + 1}`, mesh: m, color: k === 0 ? p.color : nextColor(), source: p.source, groupId: p.groupId, cut: inheritCut(p), spars: structuredClone(p.spars || []) })));
   }
   return created;
 }
 
 export function mergePieces(pieces, name) {
   const mesh = weldMesh(mergeMeshes(pieces.map((p) => p.mesh)), 1e-4);
-  return makePiece({ name: name || pieces[0].name, mesh, color: pieces[0].color, source: pieces[0].source, groupId: pieces[0].groupId, cut: inheritCut(pieces[0]) });
+  return makePiece({ name: name || pieces[0].name, mesh, color: pieces[0].color, source: pieces[0].source, groupId: pieces[0].groupId, cut: inheritCut(pieces[0]), spars: mergeSpars(pieces.map((p) => p.spars)) });
 }
 
 /** Matrice 4x4 column-major de rotation de `deg` autour de `axis`, centrée sur `c`. */
@@ -128,7 +129,7 @@ export function translationMatrix(d) {
 }
 
 export function transformPieces(pieces, m) {
-  return pieces.map((p) => ({ ...p, mesh: transformMesh(p.mesh, m) }));
+  return pieces.map((p) => ({ ...p, mesh: transformMesh(p.mesh, m), spars: transformSpars(p.spars, m) }));
 }
 
 export function mirrorCopies(pieces, axis) {
@@ -144,5 +145,6 @@ export function mirrorCopies(pieces, axis) {
     color: nextColor(),
     source: p.source,
     groupId: p.groupId,
+    spars: transformSpars(transformSpars(p.spars, m, true), t), // le miroir de la clé suit le miroir de l'aile
   }));
 }

@@ -54,6 +54,8 @@ export class Viewer {
     this.scene.add(this.helpers);
     this.planes = new THREE.Group();
     this.scene.add(this.planes);
+    this.tubes = new THREE.Group(); // tubes de carbone (clés d'aile)
+    this.scene.add(this.tubes);
     this.buildGrid(2000);
     this.buildAxesGizmo();
     settings.addEventListener('change', (e) => { if (e.detail.key === 'floorGrid' && this.grid) this.grid.visible = !!e.detail.value; });
@@ -280,6 +282,23 @@ export class Viewer {
         o.renderOrder = 10;
         this.planes.add(o);
       }
+    }
+  }
+
+  /** Cylindres visibles à travers les pièces : [{ a, b, r, color, opacity }] (extrémités en mm). */
+  setTubes(list) {
+    for (const o of [...this.tubes.children]) { this.tubes.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    for (const t of list) {
+      const A = new THREE.Vector3(...t.a), B = new THREE.Vector3(...t.b);
+      const len = A.distanceTo(B);
+      if (len < 1e-6) continue;
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(t.r, t.r, len, 28, 1),
+        new THREE.MeshStandardMaterial({ color: t.color, roughness: 0.4, metalness: 0.3, transparent: true, opacity: t.opacity ?? 0.85, depthTest: false }));
+      mesh.position.copy(A).add(B).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+      mesh.renderOrder = 8;
+      this.tubes.add(mesh);
     }
   }
 

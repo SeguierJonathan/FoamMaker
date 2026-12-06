@@ -8,7 +8,13 @@ import { materials } from './materials.js';
 export function defaultCut(piece) {
   // Par défaut, la plus grande dimension de la pièce est mise le long du fil (ex. envergure d'une aile)
   const b = computeBounds(piece.mesh);
-  const k = b.size.indexOf(Math.max(...b.size));
+  let k = b.size.indexOf(Math.max(...b.size));
+  // Un tube de carbone doit passer le long du fil : son axe l'emporte (sinon un morceau court de l'aile se couche)
+  const spar = (piece.spars || [])[0];
+  if (spar) {
+    const d = spar.b.map((v, i) => Math.abs(v - spar.a[i])), L = Math.hypot(...d), j = d.indexOf(Math.max(...d));
+    if (L > 0 && d[j] / L > 0.99) k = j;
+  }
   return {
     wireAxis: ['x', 'y', 'z'][k],
     materialId: null,  // null = matériau par défaut de la bibliothèque
@@ -24,7 +30,7 @@ export function defaultCut(piece) {
       offset: { x: 0, w: 0, y: 0 }, // mode manuel : décalage de la pièce dans le bloc
     },
     place: { x: null, w: null }, // null = centré sur la table
-    spars: [],           // clés d'aile : trous { d, pos, vert, access } pour tubes de carbone
+    sparAccess: {},      // clés d'aile (définies dans Préparation) : fente d'accès de chaque tube, par identifiant
   };
 }
 
@@ -36,7 +42,7 @@ export function cutSettings(piece) {
     ...d, ...c,
     block: { ...d.block, ...(c.block || {}), offset: { ...d.block.offset, ...((c.block || {}).offset || {}) } },
     place: { ...d.place, ...(c.place || {}) },
-    spars: Array.isArray(c.spars) ? c.spars : d.spars,
+    sparAccess: { ...d.sparAccess, ...(c.sparAccess || {}) },
   };
 }
 
@@ -91,12 +97,13 @@ export function layoutJob(piece, machine) {
   const blockMin = [bx, bw, bz];
   const block = { min: blockMin, max: blockMin.map((v, k) => v + size[k]), size };
 
-  const shift = trans(bx + inner[0] - local.min[0], bw + inner[1] - local.min[1], bz + inner[2] - local.min[2]);
-  const matrix = mul(shift, orient);
+  // Décalage du repère de l'aile (orientée, avant placement) vers la machine : x = X, w = le long du fil, z = hauteur
+  const move = { x: bx + inner[0] - local.min[0], w: bw + inner[1] - local.min[1], z: bz + inner[2] - local.min[2] };
+  const matrix = mul(trans(move.x, move.w, move.z), orient);
   const mesh = transformMesh(piece.mesh, matrix);
   const pb = computeBounds(mesh);
 
-  return { cut, matrix, mesh, block, piece: pb, checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
+  return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
 }
 
 function checkJob(block, piece, m, mat) {

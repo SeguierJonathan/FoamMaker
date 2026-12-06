@@ -11,7 +11,7 @@ import { openMaterialsDialog } from './materialsDialog.js';
 import { computePath, pathSettings, formatDuration } from '../cut/path.js';
 import { current } from '../cut/current.js';
 import { cutSettings, defaultCut, layoutJob, worstLevel } from '../cut/job.js';
-import { newSpar, SPAR_ACCESS, SPAR_ACCESS_HINT } from '../cut/spars.js';
+import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT } from '../cut/spars.js';
 import { sparMeshes } from './sparView.js';
 
 const ACCENT = '#f26b0f';
@@ -227,29 +227,29 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       );
     }
 
-    // Clé d'aile : trous pour tubes de carbone
+    // Clé d'aile : les tubes se définissent dans Préparation ; ici, on choisit la fente d'accès de chaque tube
     const path = computePath(job, m, p.mesh);
     {
-      const sparRow = (s, i) => {
+      const tubes = resolveTubes(job).tubes;
+      const state = { full: 'traverse cette pièce', partial: 'couvre seulement une partie : trou sur toute la pièce', none: 'ne passe pas par cette pièce' };
+      const row = (s, i) => {
+        const t = tubes.find((x) => x.id === s.id) || { coverage: 'none' };
+        const acc = (c.sparAccess || {})[s.id] || 'te';
         const hole = path.holes && path.holes.find((x) => x.index === i);
-        const setS = (patch, key) => update((cc) => { Object.assign(cc.spars[i], patch); }, 'Clé d’aile', key);
         return h('div', { class: 'op-row' },
-          h('div', { class: 'row gap' }, h('b', { class: 'grow' }, `Trou ${i + 1}`),
-            h('button', { class: 'icon-btn', title: 'Supprimer ce trou', onclick: () => update((cc) => { cc.spars.splice(i, 1); }, 'Clé d’aile') }, icon('trash'))),
-          h('div', { class: 'grid3' },
-            num('Diamètre', s.d, (v) => setS({ d: Math.max(0.5, v) }, `sd${i}`), { step: 0.1, hint: 'Diamètre du trou : tube + un peu de jeu (ex. tube Ø 8 → 8,2 mm)' }),
-            num('Sur la corde', s.pos, (v) => setS({ pos: Math.max(0, Math.min(100, v)) }, `sp${i}`), { unit: '%', step: 1, hint: 'Position depuis le bord d’attaque, en pourcentage de la corde de chaque profil' }),
-            num('Dans l’épaisseur', s.vert, (v) => setS({ vert: Math.max(0, Math.min(100, v)) }, `sv${i}`), { unit: '%', step: 5, hint: '0 % = intrados, 50 % = au milieu, 100 % = extrados' })),
-          h('div', { class: 'field' }, h('span', {}, 'Fente d’accès'),
-            segmented(SPAR_ACCESS, s.access, (v) => setS({ access: v }))),
-          h('p', { class: 'hint small' }, SPAR_ACCESS_HINT[s.access] || ''),
-          hole ? h('p', { class: 'hint small' }, `Axe à ${fmt(hole.A.x)} / ${fmt(hole.B.x)} mm (X) de chaque côté.`) : null);
+          h('b', {}, `Clé d’aile ${i + 1} · Ø ${fmt(s.d)} mm`),
+          h('p', { class: 'hint small' }, `${s.through ? 'Tube traversant' : 'Longueur définie'} : ${state[t.coverage]}.`),
+          t.coverage === 'none' ? null : h('div', { class: 'field' }, h('span', {}, 'Fente d’accès'),
+            segmented(SPAR_ACCESS, acc, (v) => update((cc) => { cc.sparAccess = { ...(cc.sparAccess || {}), [s.id]: v }; }, 'Fente de la clé d’aile'))),
+          t.coverage === 'none' ? null : h('p', { class: 'hint small' }, SPAR_ACCESS_HINT[acc]),
+          hole ? h('p', { class: 'hint small' }, `Axe à ${fmt(hole.A.x)} mm (X) sur la face gauche, ${fmt(hole.B.x)} mm sur la face droite.`) : null);
       };
-      toolsEl.append(sec('Clé d’aile (trou pour tube)', 'cursor',
-        h('p', { class: 'hint small' }, 'Trou rond pour un tube ou un jonc de carbone, au même endroit de la corde sur chaque profil. Le fil entre par une fente, fait le tour du trou et ressort par la même fente : on la rebouche à la colle, tube en place. Les trous sont coupés avant le contour.'),
-        ...c.spars.map(sparRow),
-        h('button', { class: 'btn block', onclick: () => update((cc) => { cc.spars.push(newSpar()); }, 'Clé d’aile') }, icon('plus'), c.spars.length ? 'Ajouter un trou' : 'Ajouter un trou (clé d’aile)'),
-        null));
+      const list = p.spars || [];
+      toolsEl.append(sec('Clé d’aile (tube de carbone)', 'cursor',
+        list.length
+          ? h('p', { class: 'hint small' }, 'Le fil entre par une fente, fait le tour du trou et ressort par la même fente : on la rebouche à la colle, tube en place. Les trous sont coupés avant le contour. Position, diamètre et étendue se règlent dans Préparation.')
+          : h('p', { class: 'hint small' }, 'Aucune clé d’aile sur cette pièce. Pour percer un trou pour un tube de carbone, sélectionne la pièce (ou tous les morceaux de l’aile) dans Préparation et utilise l’outil « Clé d’aile ».'),
+        ...list.map(row)));
     }
 
     // Trajectoire du fil
@@ -284,11 +284,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
 
     // Appliquer au groupe
     if (g && store.piecesOfGroup(g.id).length > 1) {
-      const btn = h('button', { class: 'btn block' }, `Appliquer matériau, orientation, bloc et clé d’aile à tout « ${g.name} »`);
+      const btn = h('button', { class: 'btn block' }, `Appliquer matériau, orientation, bloc et fentes à tout « ${g.name} »`);
       btn.addEventListener('click', () => {
         const src = cutSettings(p);
         const ids = store.piecesOfGroup(g.id).map((x) => x.id);
-        store.setCut(ids, (x) => ({ ...cutSettings(x), materialId: src.materialId, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), spars: structuredClone(src.spars), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
+        store.setCut(ids, (x) => ({ ...cutSettings(x), materialId: src.materialId, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), sparAccess: structuredClone(src.sparAccess || {}), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
         toast(`Réglages appliqués aux ${ids.length} pièces du groupe.`);
       });
       toolsEl.append(h('div', { class: 'card' }, btn, h('p', { class: 'hint small' }, 'Le placement reste centré pour les autres pièces.')));

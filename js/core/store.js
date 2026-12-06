@@ -1,8 +1,9 @@
 // État de l'application : pièces, groupes, sélection, historique (annuler / rétablir).
 // Les maillages sont traités comme immuables : un instantané = des tableaux de références.
 //
-// Pièce  : { id, name, mesh, color, visible, groupId, source, cut }
-//           = réglages de découpe (orientation, bloc, placement), voir cut/job.js
+// Pièce  : { id, name, mesh, color, visible, groupId, source, cut, spars }
+//           cut = réglages de découpe (orientation, bloc, placement), voir cut/job.js
+//           spars = clés d'aile (tubes de carbone) traversant la pièce, voir cut/spars.js
 //          `source` = chemin d'origine dans le fichier importé (ex. "AVION / AILE"), à titre indicatif.
 // Groupe : { id, name, color } — regroupement choisi par l'utilisateur (aile, fuselage, dérive…).
 
@@ -17,8 +18,8 @@ export function nextColor() {
   return PALETTE[colorIdx++ % PALETTE.length];
 }
 
-export function makePiece({ name, mesh, color, source = '', groupId = null, visible = true, cut = null }) {
-  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut };
+export function makePiece({ name, mesh, color, source = '', groupId = null, visible = true, cut = null, spars = [] }) {
+  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut, spars };
 }
 
 export function makeGroup({ name, color }, existing = []) {

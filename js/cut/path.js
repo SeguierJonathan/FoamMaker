@@ -12,7 +12,7 @@
 import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, distanceToLoop } from '../geometry/section.js';
 import { prepareProfiles } from '../geometry/loft.js';
 import { materials } from './materials.js';
-import { planHoles, holeRing, ringSegments } from './spars.js';
+import { planHoles, holeRing, ringSegments, resolveTubes } from './spars.js';
 
 export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front' };
 
@@ -31,7 +31,7 @@ export function computePath(job, machine, owner = job.mesh) {
   const mat = materials.resolve(job.cut.materialId);
   const ps = pathSettings(job.cut);
   // owner : objet stable (maillage d'origine de la pièce) pour garder le calcul en cache
-  const key = JSON.stringify([job.cut, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table]);
+  const key = JSON.stringify([job.cut, job.spars, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table]);
   const hit = cache.get(owner);
   if (hit && hit.key === key) return hit.result;
   const result = build(job, machine, mat, ps);
@@ -93,7 +93,10 @@ function build(job, machine, mat, ps) {
   // ---------------------------------------------------------------- saignée
   const kerf = mat.kerf || 0;
   const profiles = { A, B }; // profils de la pièce (sans saignée), pour les vues en bout
-  const holes = planHoles(job.cut.spars, profiles, kerf, checks); // clés d'aile (trous coupés avant le contour)
+  // clés d'aile (trous coupés avant le contour) : où passe chaque tube dans cette pièce ?
+  const resolved = resolveTubes(job);
+  checks.push(...resolved.notes);
+  const holes = planHoles(resolved.tubes, profiles, kerf, checks);
   A = offsetLoop(A, kerf / 2);
   B = mode === 'silhouette' ? A : offsetLoop(B, kerf / 2);
 
