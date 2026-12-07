@@ -40,7 +40,7 @@ export function computePath(job, machine, owner = job.mesh) {
 }
 
 function build(job, machine, mat, ps) {
-  if (job.lathe) return buildLathe(job, machine, mat);
+  if (job.rotary) return buildRotary(job, machine, mat);
   const mesh = job.mesh;
   const pb = job.piece;
   const len = pb.max[1] - pb.min[1];
@@ -253,157 +253,165 @@ function fail(text, mode, autoMode, reason) {
 
 // ------------------------------------------------------------------ broche rotative (5 axes)
 //
-// Le bloc tourne autour d'un axe parallèle au fil (x = ax, hauteur = az). Le fil reste au-dessus de l'axe (x = ax) :
-// pour un angle de rotation r, il est à la hauteur az + rayon de la pièce dans la direction qui passe sous lui.
-// Les deux bouts du fil suivent chacun leur face de la pièce (profils différents possibles, surface réglée).
-// Images : { a, b, L, R, cut, t, r } avec r l'angle de la broche en degrés.
+// L'axe de la broche suit X (perpendiculaire au fil), à la hauteur c.y et à la position c.w le long du fil.
+// Pour un angle r (°), un point du bloc (w, y) est vu sur la machine tourné de r autour de l'axe.
+// Chaque passe : la broche est mise à un angle, le fil suit la silhouette de la pièce vue dans l'axe du fil
+// (comme une coupe normale), en laissant un tenon qui relie la pièce au mandrin. Avec une torsion, la broche
+// tourne pendant la coupe, proportionnellement à l'avance le long de la pièce (pièces vrillées).
+// Images : { a, b, L, R, cut, t, r, pass } avec r l'angle de la broche en degrés.
 
-/** Point machine (x, hauteur) -> repère du bloc (avant rotation) pour un angle r (°) autour de c. */
-export function toBlockFrame(p, r, c) {
+/** Point machine (w le long du fil, y hauteur) -> repère du bloc pour un angle r (°) de la broche autour de c. */
+export function rotaryLocal(w, y, r, c) {
   const a = (r * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
-  const x = p.x - c.x, y = p.y - c.y;
-  return { x: c.x + x * co - y * si, y: c.y + x * si + y * co };
+  const dw = w - c.w, dy = y - c.y;
+  return { w: c.w + dw * co + dy * si, y: c.y - dw * si + dy * co };
 }
 
-/** Distance du centre c au bord le plus éloigné du contour dans la direction d (0 si aucun). */
-function rayFar(loop, c, d) {
-  let best = 0;
-  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
-    const p = loop[j], q = loop[i];
-    const ex = q.x - p.x, ey = q.y - p.y;
-    const den = d.x * ey - d.y * ex;
-    if (Math.abs(den) < 1e-12) continue;
-    const t = ((p.x - c.x) * ey - (p.y - c.y) * ex) / den;
-    const s = ((p.x - c.x) * d.y - (p.y - c.y) * d.x) / den;
-    if (t > 0 && s >= -1e-9 && s <= 1 + 1e-9) best = Math.max(best, t);
+/** Maillage tourné de r (°) autour de l'axe de la broche (position sur la machine quand la broche est à r). */
+function rotateMesh(mesh, r, c) {
+  const a = (r * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
+  const P = mesh.positions, out = new Float32Array(P.length);
+  for (let i = 0; i < P.length; i += 3) {
+    const dw = P[i + 1] - c.w, dy = P[i + 2] - c.y;
+    out[i] = P[i]; out[i + 1] = c.w + dw * co - dy * si; out[i + 2] = c.y + dw * si + dy * co;
+  }
+  return { positions: out, indices: mesh.indices };
+}
+
+/** Premier croisement (x le plus petit, x > x0) de la droite horizontale y avec le contour : { x, i, u } ou null. */
+function hitRight(loop, x0, y) {
+  let best = null;
+  for (let i = 0; i < loop.length; i++) {
+    const p = loop[i], q = loop[(i + 1) % loop.length];
+    if ((p.y - y) * (q.y - y) > 0 || p.y === q.y) continue;
+    const u = (y - p.y) / (q.y - p.y), x = p.x + (q.x - p.x) * u;
+    if (x > x0 && (!best || x < best.x)) best = { x, i, u };
   }
   return best;
 }
 
-function buildLathe(job, machine, mat) {
-  const mesh = job.mesh, pb = job.piece, L = job.lathe, S = job.cut.spindle;
+function buildRotary(job, machine, mat) {
+  const R = job.rotary, c = R.c, S = job.cut.spindle;
   const checks = [];
-  const c = { x: L.ax, y: L.az };
-  const len = pb.max[1] - pb.min[1];
-  const inset = Math.min(0.05, len * 0.001);
-  const wA = pb.min[1], wB = pb.max[1];
-  const endA = outerLoop(sectionLoops(mesh, wA + inset));
-  const endB = outerLoop(sectionLoops(mesh, wB - inset));
-  if (!endA || !endB) return fail('Impossible de lire les sections aux extrémités de la pièce.', 'lathe', 'lathe', 'broche rotative');
   const kerf = mat.kerf || 0;
-  const offA = offsetLoop(endA, kerf / 2), offB = offsetLoop(endB, kerf / 2);
-  const step = Math.max(0.25, Math.min(10, S.step || 1));
-  const n = Math.round(360 / step);
-  // Rayon sous le fil quand la broche est à l'angle r : direction (-sin r, cos r) dans le repère du bloc
-  const radius = (loop, r) => { const a = (r * Math.PI) / 180; return rayFar(loop, c, { x: -Math.sin(a), y: Math.cos(a) }); };
-  const rA = [], rB = [];
-  let miss = 0;
-  for (let k = 0; k <= n; k++) {
-    const r = k * step;
-    rA.push(radius(offA, r)); rB.push(radius(offB, r));
-    if (radius(endA, r) < 1e-6 || radius(endB, r) < 1e-6) miss++;
-  }
-  if (miss) checks.push({ level: 'error', text: 'L’axe de rotation sort de la section de la pièce : décale l’axe (réglages de la broche) pour qu’il passe à l’intérieur.' });
-  // Une section qui n'est pas « étoilée » depuis l'axe (creux que le fil ne voit pas) n'est pas reproduite
-  const tol = Math.max(0.3, 0.002 * Math.max(...pb.size));
-  let hidden = 0;
-  for (const [loop, R] of [[endA, rA], [endB, rB]]) {
-    for (let i = 0; i < loop.length; i += 3) {
-      const q = loop[i], ang = Math.atan2(-(q.x - c.x), q.y - c.y) * 180 / Math.PI;
-      const k = Math.round((((ang % 360) + 360) % 360) / step);
-      hidden = Math.max(hidden, R[k] - kerf / 2 - Math.hypot(q.x - c.x, q.y - c.y));
-    }
-  }
-  if (hidden > 2 * tol) checks.push({ level: 'warn', text: `La section a des creux que le fil ne peut pas atteindre en tournant (jusqu’à ${hidden.toFixed(1).replace('.', ',')} mm) : ils seront remplis.` });
-  // Pièce réglée ? Le fil est droit entre les deux faces
-  let dev = 0;
-  for (const f of [0.25, 0.5, 0.75]) {
-    const mid = outerLoop(sectionLoops(mesh, wA + (wB - wA) * f));
-    if (!mid) continue;
-    for (let k = 0; k < n; k += 4) {
-      const want = radius(mid, k * step), got = (rA[k] + (rB[k] - rA[k]) * f) - kerf / 2;
-      if (want > 0) dev = Math.max(dev, Math.abs(want - got));
-    }
-  }
-  if (dev > Math.max(1, 2 * tol)) checks.push({ level: 'warn', text: `La section change le long du fil d’une façon que le fil droit ne suit pas (écart de ${dev.toFixed(1).replace('.', ',')} mm au milieu) : divise la pièce en tronçons plus courts.` });
-  if ((job.spars || []).length) checks.push({ level: 'warn', text: 'Les clés d’aile ne sont pas percées en mode broche : désactive la broche pour les couper.' });
+  const passesIn = (S.passes && S.passes.length ? S.passes : [{ angle: 0, twist: 0 }]);
+  const neckY = R.neck + kerf / 2;
+  const xOut = job.block.max[0] + 10;
+  const yHigh = Math.min(machine.travel.y, c.y + R.swing + 10);
+  const pieceLen = Math.max(1, R.x1 - R.x0);
+  // Angle de la broche quand le fil est en x (torsion répartie du début à la fin de la pièce)
+  const angleAt = (p, x) => p.angle + (p.twist || 0) * Math.max(0, Math.min(1, (x - R.x0) / pieceLen));
 
-  // ---------------------------------------------------------------- trajectoire
+  const passes = [];
+  for (const [k, p] of passesIn.entries()) {
+    const s = silhouetteLoop(rotateMesh(job.mesh, p.angle, c));
+    if (!s) return fail(`Passe ${k + 1} : impossible de calculer la silhouette de la pièce.`, 'rotary', 'rotary', 'broche rotative');
+    const loop = s.loop, K = offsetLoop(loop, kerf / 2);
+    const top = hitRight(K, R.xJ, c.y + neckY), bot = hitRight(K, R.xJ, c.y - neckY);
+    if (!top || !bot) {
+      checks.push({ level: 'error', text: `Passe ${k + 1} (${p.angle}°) : le tenon (Ø ${Math.round(2 * R.neck)} mm) est plus gros que la pièce au bout du mandrin. Réduis son rayon.` });
+      continue;
+    }
+    // Point le plus en arrière du contour : le fil ressort par là, vers l'arrière du bloc
+    let f = 0;
+    for (let i = 1; i < K.length; i++) if (K[i].x > K[f].x) f = i;
+    const at = (h) => ({ x: K[h.i].x + (K[(h.i + 1) % K.length].x - K[h.i].x) * h.u, y: K[h.i].y + (K[(h.i + 1) % K.length].y - K[h.i].y) * h.u });
+    const n = K.length;
+    // Du tenon (haut) au tenon (bas) en passant par le point arrière : sens avant ou arrière du contour
+    const walk = (dir) => {
+      const pts = [at(top)];
+      let i = dir > 0 ? (top.i + 1) % n : top.i, seen = false, guard = 0;
+      const stop = dir > 0 ? bot.i : (bot.i + 1) % n;
+      while (guard++ <= n) {
+        pts.push(K[i]);
+        if (i === f) seen = true;
+        if (i === stop) break;
+        i = (i + dir + n) % n;
+      }
+      pts.push(at(bot));
+      return { pts, seen };
+    };
+    // Les deux croisements sur le même segment : un seul sens ne repasse pas entre eux
+    let w;
+    if (top.i === bot.i) w = walk(bot.u > top.u ? -1 : 1);
+    else { w = walk(1); if (!w.seen) w = walk(-1); }
+    const iF = w.seen ? w.pts.indexOf(K[f]) : w.pts.length - 1;
+    passes.push({ ...p, loop, K, over: w.pts.slice(0, iF + 1), under: w.pts.slice(iF) });
+  }
+
   const span = machine.span;
-  const toCarriages = (a, b) => {
-    if (Math.abs(wB - wA) < 1e-6) return { L: { ...a }, R: { ...a } };
-    const fl = (0 - wA) / (wB - wA), fr = (span - wA) / (wB - wA);
-    return { L: { x: a.x + (b.x - a.x) * fl, y: a.y + (b.y - a.y) * fl }, R: { x: a.x + (b.x - a.x) * fr, y: a.y + (b.y - a.y) * fr } };
-  };
   const feed = Math.min(mat.feed, machine.feed.rapid);
   const rapid = machine.feed.rapid;
   const frames = [];
   let t = 0;
-  // Durée d'une image : en coupe, chemin du fil dans la mousse (repère du bloc), à vide, chemin des chariots / de la broche
-  const push = (a, b, r, cut, pause = 0) => {
-    const cc = toCarriages(a, b);
+  const ws = [c.w - R.side / 2, c.w + R.side / 2]; // le fil traverse le bloc entre ces deux positions
+  const push = (q, r, cut, pass, pause = 0) => {
     const prev = frames[frames.length - 1];
     if (prev) {
       let d;
       if (cut) {
-        const dA = Math.hypot(...['x', 'y'].map((k) => toBlockFrame(a, r, c)[k] - toBlockFrame(prev.a, prev.r, c)[k]));
-        const dB = Math.hypot(...['x', 'y'].map((k) => toBlockFrame(b, r, c)[k] - toBlockFrame(prev.b, prev.r, c)[k]));
-        d = Math.max(dA, dB);
-      } else {
-        d = Math.max(Math.hypot(cc.L.x - prev.L.x, cc.L.y - prev.L.y), Math.hypot(cc.R.x - prev.R.x, cc.R.y - prev.R.y), Math.abs(r - prev.r));
-      }
+        // Chemin du fil dans la mousse (repère du bloc) : le côté du bloc qui bouge le plus
+        d = Math.max(...ws.map((w) => {
+          const A = rotaryLocal(w, q.y, r, c), B = rotaryLocal(w, prev.a.y, prev.r, c);
+          return Math.hypot(q.x - prev.a.x, A.w - B.w, A.y - B.y);
+        }));
+      } else d = Math.max(Math.hypot(q.x - prev.a.x, q.y - prev.a.y), Math.abs(r - prev.r));
       t += (d / (cut ? feed : rapid)) * 60;
     }
     t += pause;
-    frames.push({ a, b, L: cc.L, R: cc.R, cut, t, r });
+    const a = { x: q.x, y: q.y };
+    frames.push({ a, b: a, L: a, R: a, cut, t, r, pass });
   };
-  const at = (rad) => ({ x: c.x, y: c.y + rad });
   const home = { x: 0, y: 0 };
-  const safeY = Math.min(machine.travel.y, c.y + L.swing + 10);
-  frames.push({ a: home, b: home, L: home, R: home, cut: false, t: 0, r: 0 });
-  push({ x: 0, y: safeY }, { x: 0, y: safeY }, 0, false);          // monte à la verticale
-  push(at(safeY - c.y), at(safeY - c.y), 0, false);               // au-dessus de l'axe
-  push(at(safeY - c.y), at(safeY - c.y), 0, false, mat.preheat || 0); // préchauffage
-  const s0 = frames.length - 1;
-  // Ébauche : spirale depuis les coins du bloc jusqu'à la pièce, puis un tour de finition
-  const rough = Math.max(0, Math.round(S.rough || 0));
-  const total = (rough + 1) * n;
-  const start = rough ? Math.min(L.swing + 1, safeY - c.y) : null;
-  push(at(rough ? start : rA[0]), at(rough ? start : rB[0]), 0, true);  // descente dans la mousse
-  for (let k = 1; k <= total; k++) {
-    const i = k % n === 0 ? n : k % n;
-    const left = rough ? Math.max(0, 1 - k / (rough * n)) : 0;        // part d'ébauche restante (1 -> 0)
-    const ra = rA[i] + (Math.max(start || 0, rA[i]) - rA[i]) * left;
-    const rb = rB[i] + (Math.max(start || 0, rB[i]) - rB[i]) * left;
-    push(at(ra), at(rb), k * step, true);
+  frames.push({ a: home, b: home, L: home, R: home, cut: false, t: 0, r: 0, pass: -1 });
+  push({ x: 0, y: yHigh }, 0, false, -1);                          // monte à la verticale devant la broche
+  const cuts = [];
+  let r = 0;
+  for (const [k, p] of passes.entries()) {
+    const r0 = p.angle;
+    if (k === 0) push({ x: 0, y: yHigh }, r0, false, k);            // broche à l'angle de la passe (fil devant)
+    else {
+      push({ x: xOut, y: frames[frames.length - 1].a.y }, r0, false, k); // broche tournée, fil derrière le bloc
+      push({ x: xOut, y: yHigh }, r0, false, k);
+    }
+    push({ x: R.xJ, y: yHigh }, r0, false, k);                     // au-dessus du bloc, juste après les mors
+    push({ x: R.xJ, y: yHigh }, r0, false, k, mat.preheat || 0);   // préchauffage
+    const s0 = frames.length - 1;
+    const cutTo = (q) => push(q, angleAt(p, q.x), true, k);
+    cutTo({ x: R.xJ, y: c.y + neckY });                            // descend jusqu'au tenon
+    for (const q of p.over) cutTo(q);                              // dessus de la pièce jusqu'au bout arrière
+    for (const q of p.under.slice(1)) cutTo(q);                    // dessous, retour vers le tenon
+    cutTo({ x: R.xJ, y: c.y - neckY });
+    for (const q of [...p.under].reverse()) cutTo(q);              // revient par sa saignée jusqu'au bout arrière
+    const end = p.over[p.over.length - 1];
+    cutTo({ x: xOut, y: end.y });                                  // sort derrière le bloc
+    cuts.push([s0, frames.length - 1, `passe ${k + 1} : broche a ${p.angle} deg${p.twist ? `, torsion ${p.twist} deg` : ''}`]);
+    r = frames[frames.length - 1].r;
   }
-  const rEnd = total * step;
-  push(at(safeY - c.y), at(safeY - c.y), rEnd, true);            // sortie par la saignée de départ
-  const cuts = [[s0, frames.length - 1, rough ? `tournage : ${rough} tour(s) d'ebauche + finition` : 'tournage']];
-  push(at(safeY - c.y), at(safeY - c.y), 0, false);              // broche ramenée à 0 (fil au-dessus du bloc)
-  push({ x: 0, y: safeY }, { x: 0, y: safeY }, 0, false);
-  push(home, home, 0, false);
+  if (!passes.length) return { ...fail(checks[0] ? checks[0].text : 'Aucune passe.', 'rotary', 'rotary', 'broche rotative'), checks };
+  // Retour : broche ramenée à 0 derrière le bloc, puis le fil passe au-dessus et revient à l'origine
+  const last = frames[frames.length - 1].a;
+  push({ x: xOut, y: last.y }, 0, false, -1);
+  push({ x: xOut, y: yHigh }, 0, false, -1);
+  push({ x: 0, y: yHigh }, 0, false, -1);
+  push(home, 0, false, -1);
+  const cutStart = cuts[0][0], cutEnd = cuts[cuts.length - 1][1];
 
-  // ---------------------------------------------------------------- longueur et vérifications
   let length = 0;
-  for (let i = s0 + 1; i < cuts[0][1] + 1; i++) {
-    const f = frames[i], p = frames[i - 1];
-    length += Math.max(
-      Math.hypot(toBlockFrame(f.a, f.r, c).x - toBlockFrame(p.a, p.r, c).x, toBlockFrame(f.a, f.r, c).y - toBlockFrame(p.a, p.r, c).y),
-      Math.hypot(toBlockFrame(f.b, f.r, c).x - toBlockFrame(p.b, p.r, c).x, toBlockFrame(f.b, f.r, c).y - toBlockFrame(p.b, p.r, c).y));
-  }
-  const lim = { minY: Infinity, maxY: -Infinity };
-  for (const f of frames) for (const q of [f.L, f.R]) { lim.minY = Math.min(lim.minY, q.y); lim.maxY = Math.max(lim.maxY, q.y); }
+  for (const [s, e] of cuts) for (let i = s + 1; i <= e; i++) length += Math.hypot(frames[i].a.x - frames[i - 1].a.x, frames[i].a.y - frames[i - 1].a.y);
+  const lim = { maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const fr of frames) { lim.maxX = Math.max(lim.maxX, fr.a.x); lim.minY = Math.min(lim.minY, fr.a.y); lim.maxY = Math.max(lim.maxY, fr.a.y); }
   const r1 = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-  if (lim.minY < -0.01) checks.push({ level: 'error', text: `Un chariot doit descendre à Y = ${r1(lim.minY)} mm, sous l’origine : les deux bouts de la pièce sont trop différents pour la longueur du fil.` });
-  if (lim.maxY > machine.travel.y + 0.01) checks.push({ level: 'error', text: `Un chariot doit monter à Y = ${r1(lim.maxY)} mm, au-delà de la course (${machine.travel.y} mm).` });
+  if (lim.maxX > machine.travel.x + 0.01) checks.push({ level: 'error', text: `Le fil doit aller à X = ${r1(lim.maxX)} mm (derrière le bloc), au-delà de la course (${machine.travel.x} mm).` });
+  if (lim.minY < -0.01) checks.push({ level: 'error', text: `Le fil doit descendre à Y = ${r1(lim.minY)} mm, sous l’origine : remonte l’axe de la broche.` });
+  if (lim.maxY > machine.travel.y + 0.01) checks.push({ level: 'error', text: `Le fil doit monter à Y = ${r1(lim.maxY)} mm, au-delà de la course (${machine.travel.y} mm).` });
   return {
-    mode: 'lathe', autoMode: 'lathe', reason: 'broche rotative', lathe: { c, step, swing: L.swing },
-    frames, cuts, cutStart: s0, cutEnd: cuts[0][1], holes: [], length, duration: t, feed, kerf, checks,
-    faces: { wA, wB }, material: mat, profiles: { A: endA, B: endB }, block: job.block, span,
+    mode: 'rotary', autoMode: 'rotary', reason: 'broche rotative',
+    rotary: { c, swing: R.swing, side: R.side, xJ: R.xJ, passes: passes.map((p) => ({ angle: p.angle, twist: p.twist || 0, loop: p.loop })) },
+    frames, cuts, cutStart, cutEnd, holes: [], length, duration: t, feed, kerf, checks,
+    faces: { wA: job.block.min[1], wB: job.block.max[1] }, material: mat, profiles: { A: passes[0].loop, B: passes[0].loop }, block: job.block, span,
   };
 }
-
 /** Position à l'instant t (interpolation entre deux images). Retourne { L, R, a, b, index, cut, r }. */
 export function poseAt(path, t) {
   const F = path.frames;

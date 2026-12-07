@@ -9,7 +9,7 @@ import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
 import { MachineModel } from '../machine/machineModel.js';
 import { materials } from '../cut/materials.js';
-import { computePath, poseAt, formatDuration, toBlockFrame } from '../cut/path.js';
+import { computePath, poseAt, formatDuration, rotaryLocal } from '../cut/path.js';
 import { layoutJob, worstLevel, cutSettings } from '../cut/job.js';
 import { current } from '../cut/current.js';
 import { cssVar } from './theme.js';
@@ -94,7 +94,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
           h('h2', {}, 'Découpe'),
           h('div', { class: 'sim-facts' },
             fact('Matériau', mat.name),
-            fact('Mode', path.mode === 'lathe' ? 'Broche rotative (tournage)' : path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
+            fact('Mode', path.mode === 'rotary' ? `Broche rotative (${path.rotary.passes.length} passe${path.rotary.passes.length > 1 ? 's' : ''})` : path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
             path.holes && path.holes.length ? fact('Clé d’aile', path.holes.map((x) => x.text || `Ø ${fmt(x.d)}`).join(' · ')) : null,
             fact('Coupe', `${fmt(path.length)} mm`),
             fact('Vitesse', `${path.feed} mm/min`),
@@ -102,13 +102,13 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
             fact('Chauffe', `${mat.heat} %${mat.preheat ? ` · ${mat.preheat} s avant départ` : ''}`),
             fact('Durée', formatDuration(path.duration))),
           m.type === '5axes' ? h('div', { class: 'field', title: 'Broche : le bloc tourne dans le mandrin. Normal : le bloc est posé sur la table (vireur démonté).' }, h('span', {}, 'Mode de coupe'),
-            segmented([['on', 'Broche rotative'], ['off', 'Normal (table)']], path.mode === 'lathe' ? 'on' : 'off', (v) => setSpindle(p, v === 'on'))) : null,
+            segmented([['on', 'Broche rotative'], ['off', 'Normal (table)']], path.mode === 'rotary' ? 'on' : 'off', (v) => setSpindle(p, v === 'on'))) : null,
           h('button', { class: 'btn ghost block', onclick: onEdit }, 'Modifier les réglages')),
         h('section', { class: 'card' },
           h('h2', {}, 'Fichier G-code'),
           h('div', { class: 'sim-facts' },
             fact('Contrôleur', m.controller === 'grbl' ? 'GRBL' : 'FluidNC'),
-            fact('Axes', (m.type === '2axes' ? `${m.axes.x} ${m.axes.y}` : `${m.axes.x} ${m.axes.y} ${m.axes.u} ${m.axes.v}`) + (path.mode === 'lathe' ? ` ${m.spindle.axis}` : '')),
+            fact('Axes', (m.type === '2axes' ? `${m.axes.x} ${m.axes.y}` : `${m.axes.x} ${m.axes.y} ${m.axes.u} ${m.axes.v}`) + (path.mode === 'rotary' ? ` ${m.spindle.axis}` : '')),
             fact('Lignes', String(g.stats.lines)),
             fact('Taille', g.stats.bytes > 10240 ? `${fmt(g.stats.bytes / 1024)} ko` : `${g.stats.bytes} octets`)),
           errors.length ? h('div', { class: 'check-line error' }, h('span', { class: 'status-dot error' }), 'Le programme ne passe pas sur la machine : corrige les erreurs avant de couper.') : null,
@@ -166,15 +166,14 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     const mat = materials.resolve(job.cut.materialId);
     const b = job.block;
     // Broche rotative : bloc, pièce et saignée tournent ensemble autour de l'axe (parallèle au fil)
-    const lathe = path.mode === 'lathe' ? path.lathe : null;
+    const rot = path.mode === 'rotary' ? path.rotary : null;
     const spin = new THREE.Group();
     const holder = new THREE.Group();
-    if (lathe) { spin.position.set(lathe.c.x, 0, lathe.c.y); holder.position.set(-lathe.c.x, 0, -lathe.c.y); }
+    if (rot) { spin.position.set(0, rot.c.w, rot.c.y); holder.position.set(0, -rot.c.w, -rot.c.y); }
     spin.add(holder);
     scene.add(spin);
     if (model) {
-      model.setSpindleMounted(!!lathe);
-      if (lathe) model.setTailstock(job.lathe.tailW);
+      model.setSpindleMounted(!!job.rotary);
     }
 
     // Bloc de mousse : translucide pour voir la saignée à l'intérieur
@@ -208,8 +207,9 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       const at = (f, w) => {
         const u = w / path.span;
         const q = { x: f.L.x + (f.R.x - f.L.x) * u, y: f.L.y + (f.R.y - f.L.y) * u };
-        const l = lathe ? toBlockFrame(q, f.r || 0, lathe.c) : q;
-        return [l.x, w, l.y];
+        if (!rot) return [q.x, w, q.y];
+        const l = rotaryLocal(w, q.y, f.r || 0, rot.c);
+        return [q.x, l.w, l.y];
       };
       // Surface de la saignée : le fil balaie le bloc d'une face à l'autre (seulement quand il chauffe)
       const pos = new Float32Array(F.length * 6);
@@ -332,7 +332,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       model.wire.material.color.set(pose.cut ? CUT : '#9aa0a6');
     }
     const o = sim.objs;
-    o.spin.rotation.y = ((pose.r || 0) * Math.PI) / 180;
+    o.spin.rotation.x = ((pose.r || 0) * Math.PI) / 180;
     // k : nombre d'images de coupe déjà passées
     const k = Math.max(0, Math.min(o.F.length, pose.index - path.cutStart + 1));
     o.kerf.geometry.setDrawRange(0, (k >= 1 ? o.quadsTo[k - 1] : 0) * 6);
@@ -376,8 +376,9 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   function buildFaces(pane) {
     const mk = (title, sub) => {
       const canvas = h('canvas', { class: 'face-canvas' });
-      const card = h('section', { class: 'card face-card' }, h('h2', {}, title), h('div', { class: 'p-sub' }, sub), canvas);
-      return { card, canvas };
+      const head = h('h2', {}, title), subEl = h('div', { class: 'p-sub' }, sub);
+      const card = h('section', { class: 'card face-card' }, head, subEl, canvas);
+      return { card, canvas, head, subEl, title, sub };
     };
     const A = mk('Côté gauche', 'face de la pièce côté chariot X / Y');
     const B = mk('Côté droit', 'face de la pièce côté chariot U / V');
@@ -409,15 +410,15 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       if (!path || !job) return;
       const b = job.block;
       const F0 = path.frames.slice(path.cutStart, path.cutEnd + 1);
-      // Mode broche : tout est dessiné dans le repère du bloc (le fil tourne autour de la pièce)
-      const lc = path.mode === 'lathe' ? path.lathe.c : null;
-      const loc = (f) => (lc ? { ...f, [side]: toBlockFrame(f[side], f.r || 0, lc) } : f);
-      const F = F0.map(loc);
-      pose = pose && loc(pose);
+      const F = F0;
+      // Broche : vue dans l'axe du fil, passe en cours seulement (profil de la pièce vue sous l'angle de la passe)
+      const rot = path.mode === 'rotary' ? path.rotary : null;
+      let pi = 0;
+      if (rot) path.cuts.forEach(([s0], r) => { if (k >= s0 - path.cutStart) pi = r; });
       // Cadrage : bloc + départ du fil
       let x0 = b.min[0], x1 = b.max[0], y0 = b.min[2], y1 = b.max[2];
       for (const f of F) { x0 = Math.min(x0, f[side].x); x1 = Math.max(x1, f[side].x); y0 = Math.min(y0, f[side].y); y1 = Math.max(y1, f[side].y); }
-      if (lc) { const R0 = path.lathe.swing; x0 = Math.min(x0, lc.x - R0); x1 = Math.max(x1, lc.x + R0); y0 = Math.min(y0, lc.y - R0); y1 = Math.max(y1, lc.y + R0); }
+      if (rot) { y0 = Math.min(y0, rot.c.y - rot.swing); y1 = Math.max(y1, rot.c.y + rot.swing); }
       const pad = 14;
       const s = Math.min((W - 2 * pad) / (x1 - x0 || 1), (H - 2 * pad) / (y1 - y0 || 1));
       const ox = (W - (x1 - x0) * s) / 2, oy = (H - (y1 - y0) * s) / 2;
@@ -427,17 +428,20 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       ctx.fillStyle = path.material.color;
       ctx.strokeStyle = css('--line-2', '#ccd');
       ctx.lineWidth = 1;
-      ctx.fillRect(X(b.min[0]), Y(b.max[2]), (b.max[0] - b.min[0]) * s, (b.max[2] - b.min[2]) * s);
-      ctx.strokeRect(X(b.min[0]), Y(b.max[2]), (b.max[0] - b.min[0]) * s, (b.max[2] - b.min[2]) * s);
-      if (lc) { // axe de la broche et cercle balayé par les coins du bloc
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.arc(X(lc.x), Y(lc.y), path.lathe.swing * s, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath(); ctx.moveTo(X(lc.x) - 6, Y(lc.y)); ctx.lineTo(X(lc.x) + 6, Y(lc.y)); ctx.moveTo(X(lc.x), Y(lc.y) - 6); ctx.lineTo(X(lc.x), Y(lc.y) + 6);
+      if (rot) { // bloc vu sous l'angle de la broche, et axe de rotation
+        const a = ((pose ? pose.r : 0) * Math.PI) / 180, hh = (rot.side / 2) * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)));
+        ctx.fillRect(X(b.min[0]), Y(rot.c.y + hh), (b.max[0] - b.min[0]) * s, 2 * hh * s);
+        ctx.strokeRect(X(b.min[0]), Y(rot.c.y + hh), (b.max[0] - b.min[0]) * s, 2 * hh * s);
+        ctx.setLineDash([6, 3, 2, 3]);
+        ctx.beginPath(); ctx.moveTo(X(b.min[0] - 10), Y(rot.c.y)); ctx.lineTo(X(b.max[0] + 10), Y(rot.c.y));
         ctx.strokeStyle = '#4a6fc4'; ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillRect(X(b.min[0]), Y(b.max[2]), (b.max[0] - b.min[0]) * s, (b.max[2] - b.min[2]) * s);
+        ctx.strokeRect(X(b.min[0]), Y(b.max[2]), (b.max[0] - b.min[0]) * s, (b.max[2] - b.min[2]) * s);
       }
       // Pièce (profil sans saignée)
-      const prof = side === 'a' ? path.profiles.A : path.profiles.B;
+      const prof = rot ? rot.passes[pi].loop : side === 'a' ? path.profiles.A : path.profiles.B;
       const freed = k >= F.length;
       ctx.beginPath();
       prof.forEach((q, i) => (i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y))));
@@ -447,7 +451,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       ctx.strokeStyle = '#4a6fc4';
       ctx.stroke();
       // Clés d'aile : trou du tube (tracé plein et foncé une fois coupé)
-      const runs = path.cuts.map(([s, e]) => [s - path.cutStart, e - path.cutStart + 1]); // [début, fin[ dans F
+      const runs = path.cuts.map(([s, e]) => [s - path.cutStart, e - path.cutStart + 1]).filter((_, r) => !rot || r === pi); // [début, fin[ dans F
       for (const hl of path.holes || []) {
         const c = hl[side === 'a' ? 'A' : 'B'];
         const cut = k >= runs[hl.cycle][1];
@@ -501,10 +505,14 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
 
     function draw(pose, k = 0) {
       lastPose = pose; lastK = k;
-      for (const c of [A, B]) c.card.classList.toggle('hidden', !pose);
+      const rot = sim.path && sim.path.mode === 'rotary';
+      A.card.classList.toggle('hidden', !pose);
+      B.card.classList.toggle('hidden', !pose || rot);
+      A.head.textContent = rot ? 'Passe en cours' : A.title;
+      A.subEl.textContent = rot ? 'vue dans l’axe du fil, bloc tourné à l’angle de la broche' : A.sub;
       if (!pose) return;
       drawFace(A.canvas, 'a', pose, k);
-      drawFace(B.canvas, 'b', pose, k);
+      if (!rot) drawFace(B.canvas, 'b', pose, k);
     }
     document.addEventListener('fm:theme', () => { if (lastPose) draw(lastPose, lastK); });
     return { draw };
@@ -560,7 +568,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
           h('span', {}, h('b', {}, L.x), f1(pose.L.x)), h('span', {}, h('b', {}, L.y), f1(pose.L.y)),
           m.type !== '2axes' ? h('span', {}, h('b', {}, L.u), f1(pose.R.x)) : null,
           m.type !== '2axes' ? h('span', {}, h('b', {}, L.v), f1(pose.R.y)) : null,
-          path.mode === 'lathe' ? h('span', {}, h('b', {}, m.spindle.axis), f1(pose.r || 0) + '°') : null),
+          path.mode === 'rotary' ? h('span', {}, h('b', {}, m.spindle.axis), f1(pose.r || 0) + '°') : null),
       );
   }
 

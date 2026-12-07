@@ -215,20 +215,18 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
         return h('label', { class: 'check', title: hint || '' }, cb, label);
       };
       return section('Broche rotative (5e axe)',
-        h('p', { class: 'hint small' }, 'Le vireur tient le bloc dans son mandrin et le fait tourner autour d’un axe parallèle au fil. Le fil reste au-dessus de l’axe et suit le profil pendant que le bloc tourne : il découpe des pièces de révolution sur 360°, sans toucher la table.'),
+        h('p', { class: 'hint small' }, 'Le vireur est couché sur la table, mandrin vers l’arrière : il tient le bloc par un bout et le fait tourner autour d’un axe le long de X, perpendiculaire au fil. Le bloc s’étend du mandrin vers l’arrière de la machine.'),
         h('div', { class: 'grid2' },
-          num('Axe : position X', 'spindle.x', 'mm', 5, 'Position de l’axe de rotation le long de la course X (même repère que le fil)'),
-          num('Axe : hauteur Y', 'spindle.y', 'mm', 5, 'Hauteur de l’axe de rotation, dans le repère du fil (Y = 0 : fil en bas)'),
-          num('Face du mandrin', 'spindle.w', 'mm', 5, 'Distance entre l’attache gauche du fil et la face avant du mandrin'),
+          num('Face du mandrin (X)', 'spindle.faceX', 'mm', 5, 'Position X de la face avant du mandrin (là où commencent les mors), dans le repère du fil'),
+          num('Axe : le long du fil', 'spindle.axisW', 'mm', 5, 'Position de l’axe de rotation depuis l’attache gauche du fil'),
+          num('Axe : hauteur Y', 'spindle.axisY', 'mm', 5, 'Hauteur de l’axe de rotation, dans le repère du fil (Y = 0 : fil en bas)'),
           num('Longueur des mors', 'spindle.jaws', 'mm', 1, 'Longueur du bloc serrée dans les mors : cette partie n’est pas découpée'),
           num('Diamètre du mandrin', 'spindle.chuck', 'mm', 5),
           num('Capacité de serrage', 'spindle.capacity', 'mm', 5, 'Plus gros bloc (côté de la section carrée) que le mandrin peut serrer')),
-        check('Contre-pointe en bout de bloc', 'spindle.tail', 'Une pointe tient l’autre bout du bloc (conseillé pour les blocs longs)'),
         check('Sens de rotation inversé', 'spindle.invert', 'Si la broche tourne dans l’autre sens que la simulation'),
-        h('p', { class: 'hint small' }, `Axe actuel : X ${fmtNum(s.x)} · Y ${fmtNum(s.y)} mm. Rayon maxi d’une pièce sous le fil : ${fmtNum(Math.max(0, draft.travel.y - s.y))} mm ; rayon maxi qui tourne au-dessus de la table : ${fmtNum(Math.max(0, s.y - draft.table.top))} mm.`),
+        h('p', { class: 'hint small' }, `Rayon maxi d’un bloc qui tourne : ${fmtNum(Math.max(0, Math.min(s.axisY - draft.table.top, draft.travel.y - s.axisY - 10)))} mm (table en dessous, course Y au-dessus). Longueur maxi derrière les mors : ${fmtNum(Math.max(0, draft.travel.x - s.faceX - s.jaws - 20))} mm.`),
       );
     }
-
     /** Table centrée (calcul automatique) ou décalée (cote saisie). */
     function tablePlacement(axis, title, centeredLabel, path, offsetLabel, hint) {
       const key = 'center' + axis;

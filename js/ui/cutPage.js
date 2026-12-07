@@ -10,7 +10,7 @@ import { materials, materialSummary } from '../cut/materials.js';
 import { openMaterialsDialog } from './materialsDialog.js';
 import { computePath, pathSettings, formatDuration } from '../cut/path.js';
 import { current } from '../cut/current.js';
-import { cutSettings, defaultCut, layoutJob, worstLevel } from '../cut/job.js';
+import { cutSettings, defaultCut, layoutJob, worstLevel, rotaryAxisOf } from '../cut/job.js';
 import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparTitle, sparText } from '../cut/spars.js';
 import { sparMeshes } from './sparView.js';
 
@@ -152,8 +152,51 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         mat.preheat ? ` · chauffe avant départ ${mat.preheat} s` : ''),
     ));
 
+    // Broche rotative (machine 5 axes) : activée pièce par pièce, sinon coupe normale sur la table
+    const rot = job.rotary;
+    if (m.type === '5axes') {
+      const S = c.spindle;
+      const setS = (patch, label = 'Broche rotative', key) => update((cc) => { cc.spindle = { ...cc.spindle, ...patch }; }, label, key);
+      const body = [
+        segmented([['on', 'Broche rotative'], ['off', 'Normal (table)']], S.on ? 'on' : 'off', (v) => setS({ on: v === 'on' }, v === 'on' ? 'Broche rotative' : 'Coupe normale')),
+      ];
+      if (S.on) {
+        const passes = S.passes || [];
+        const setPass = (i, patch, key) => setS({ passes: passes.map((p, k) => (k === i ? { ...p, ...patch } : p)) }, 'Passes de la broche', key);
+        const preset = (list) => setS({ passes: list.map((a) => ({ angle: a, twist: 0 })) }, 'Passes de la broche');
+        body.push(
+          h('p', { class: 'hint small' }, 'Le bloc est tenu par un bout dans le mandrin et tourne autour d’un axe le long de X. À chaque passe, la broche se met à un angle et le fil découpe la silhouette de la pièce vue sous cet angle (ex. vue de dessus à 0°, puis de côté à 90°). Une torsion fait tourner la broche pendant la coupe : la pièce sort vrillée.'),
+          h('div', { class: 'field' }, h('span', {}, 'Axe de la pièce le long de la broche'),
+            segmented([['x', 'X'], ['y', 'Y'], ['z', 'Z']], rotaryAxisOf(p, c), (v) => setS({ pieceAxis: v }, 'Orientation'))),
+          h('label', { class: 'check' }, (() => {
+            const cb = h('input', { type: 'checkbox', checked: !!S.flip });
+            cb.addEventListener('change', () => setS({ flip: cb.checked }, 'Orientation'));
+            return cb;
+          })(), 'Retourner (l’autre bout dans le mandrin)'),
+          h('div', { class: 'grid2' },
+            num('Espace après les mors', S.gap, (v) => setS({ gap: Math.max(2, v) }, 'Broche rotative', 'gap'), { hint: 'Mousse entre les mors du mandrin et la pièce' }),
+            num('Rayon du tenon', S.neck, (v) => setS({ neck: Math.max(1, v) }, 'Broche rotative', 'neck'), { hint: 'Le tenon relie la pièce au mandrin pendant la découpe ; il se coupe à la main à la fin' })),
+          h('div', { class: 'field' }, h('span', {}, 'Passes (angle de la broche)'),
+            h('div', { class: 'row gap wrap' },
+              h('button', { class: 'btn small', onclick: () => preset([0, 90]), title: 'Vue de dessus puis vue de côté' }, 'Dessus + côté'),
+              h('button', { class: 'btn small', onclick: () => preset([0, 45, 90, 135]), title: 'Quatre passes : section octogonale' }, '8 pans'),
+              h('button', { class: 'btn small', onclick: () => preset([0, 30, 60, 90, 120, 150]), title: 'Six passes : section à 12 pans, presque ronde' }, '12 pans'))),
+          ...passes.map((ps, i) => h('div', { class: 'grid2 pass-row' },
+            num(`Passe ${i + 1} : angle`, ps.angle, (v) => setPass(i, { angle: v }, 'pa' + i), { unit: '°', step: 15 }),
+            h('div', { class: 'row gap' },
+              h('div', { class: 'grow' }, num('Torsion', ps.twist || 0, (v) => setPass(i, { twist: v }, 'pt' + i), { unit: '°', step: 15, hint: 'Rotation de la broche pendant la coupe, du début à la fin de la pièce (0 : coupe droite)' })),
+              h('button', { class: 'icon-btn', title: 'Supprimer cette passe', disabled: passes.length < 2, onclick: () => setS({ passes: passes.filter((_, k) => k !== i) }, 'Passes de la broche') }, icon('trash'))))),
+          h('button', { class: 'btn block', onclick: () => setS({ passes: [...passes, { angle: passes.length ? (passes[passes.length - 1].angle + 90) % 360 : 0, twist: 0 }] }, 'Passes de la broche') }, '+ Ajouter une passe'),
+          rot ? h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[0])} mm`), ' de long, section ', h('b', {}, `${fmt(rot.side)} × ${fmt(rot.side)} mm`)) : null,
+        );
+      } else {
+        body.push(h('p', { class: 'hint small' }, 'Coupe normale : le vireur est démonté, le bloc est posé sur la table.'));
+      }
+      toolsEl.append(sec('Broche rotative', 'rotate', ...body));
+    }
+
     // Orientation
-    toolsEl.append(sec('Orientation', 'rotate',
+    if (!rot) toolsEl.append(sec('Orientation', 'rotate',
       h('div', { class: 'field' }, h('span', {}, 'Axe de la pièce le long du fil'),
         segmented([['x', 'X'], ['y', 'Y'], ['z', 'Z']], c.wireAxis, (v) => update((cc) => { cc.wireAxis = v; cc.place = { x: null, w: null }; }, 'Orientation'))),
       h('div', { class: 'field' }, h('span', {}, 'Rotation autour du fil'),
@@ -164,32 +207,6 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         return cb;
       })(), 'Retourner (inverser gauche / droite)'),
     ));
-
-    // Broche rotative (machine 5 axes) : activée pièce par pièce, sinon coupe normale sur la table
-    const lathe = job.lathe;
-    if (m.type === '5axes') {
-      const S = c.spindle;
-      const setS = (patch, label = 'Broche rotative', key) => update((cc) => { cc.spindle = { ...cc.spindle, ...patch }; }, label, key);
-      const body = [
-        segmented([['on', 'Broche rotative'], ['off', 'Normal (table)']], S.on ? 'on' : 'off', (v) => setS({ on: v === 'on' }, v === 'on' ? 'Broche rotative' : 'Coupe normale')),
-      ];
-      if (S.on) {
-        body.push(
-          h('p', { class: 'hint small' }, 'Le bloc est serré dans le mandrin et tourne autour d’un axe parallèle au fil, qui passe par le centre de la pièce. Le fil descend au-dessus de l’axe et suit le profil pendant un tour complet.'),
-          h('div', { class: 'grid2' },
-            num('Espace après les mors', S.gap, (v) => setS({ gap: Math.max(0, v) }, 'Broche rotative', 'gap'), { hint: 'Mousse laissée entre les mors du mandrin et la pièce' }),
-            num('Pas angulaire', S.step, (v) => setS({ step: Math.max(0.25, Math.min(10, v)) }, 'Broche rotative', 'step'), { unit: '°', step: 0.5, hint: 'Finesse du tracé : un point tous les x degrés' }),
-            num('Tours d’ébauche', S.rough, (v) => setS({ rough: Math.max(0, Math.round(v)) }, 'Broche rotative', 'rough'), { unit: 'tours', hint: 'Le fil descend en spirale depuis les coins du bloc avant le tour de finition' }),
-            num('Axe : décalage X', S.dx, (v) => setS({ dx: v }, 'Broche rotative', 'dx'), { hint: 'Déplace l’axe de rotation par rapport au centre de la pièce' }),
-            num('Axe : décalage hauteur', S.dz, (v) => setS({ dz: v }, 'Broche rotative', 'dz'))),
-          lathe ? h('div', { class: 'block-size' }, 'Rayon de la pièce : ', h('b', {}, `${fmt(lathe.rMax)} mm`), ' · bloc carré de ', h('b', {}, `${fmt(job.block.size[0])} mm`)) : null,
-        );
-      } else {
-        body.push(h('p', { class: 'hint small' }, 'Coupe normale : le vireur est démonté, le bloc est posé sur la table.'));
-      }
-      toolsEl.append(sec('Broche rotative', 'rotate', ...body));
-    }
-
     // Bloc
     const blockBody = [segmented([['auto', 'Automatique'], ['manual', 'Manuel']], B.mode, (v) => update((cc) => {
       cc.block.mode = v;
@@ -220,9 +237,9 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       );
     }
     blockBody.push(h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[0])} × ${fmt(job.block.size[1])} × ${fmt(job.block.size[2])} mm`)));
-    if (lathe) {
+    if (rot) {
       toolsEl.append(sec('Bloc de mousse', 'layers',
-        h('p', { class: 'hint small' }, 'En mode broche, le bloc est un barreau de section carrée centré sur l’axe : sa longueur comprend la partie serrée dans les mors. La marge avant / arrière règle la mousse autour de la pièce.'),
+        h('p', { class: 'hint small' }, 'En mode broche, le bloc est un barreau de section carrée centré sur l’axe, qui part de la face du mandrin : sa longueur comprend la partie serrée dans les mors.'),
         num('Marge autour de la pièce', B.margin, (v) => update((cc) => { cc.block.margin = v; }, 'Bloc', 'm')),
         num('Marge en bout', B.marginEnds, (v) => update((cc) => { cc.block.marginEnds = v; }, 'Bloc', 'me')),
         h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[0])} × ${fmt(job.block.size[1])} × ${fmt(job.block.size[2])} mm`)),
@@ -231,7 +248,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
 
     // Placement
     const t = m.table;
-    if (!lathe) toolsEl.append(sec('Placement sur la table', 'cursor',
+    if (!rot) toolsEl.append(sec('Placement sur la table', 'cursor',
       h('div', { class: 'grid2' },
         num('Depuis le chariot gauche', job.block.min[1], (v) => update((cc) => { cc.place.w = v; }, 'Placement', 'pw'), { step: 5, hint: 'Distance entre l\'attache gauche du fil et la face gauche du bloc' }),
         num('Depuis l\'origine X', job.block.min[0], (v) => update((cc) => { cc.place.x = v; }, 'Placement', 'px'), { step: 5, hint: 'Distance entre X = 0 et la face avant du bloc' })),
@@ -288,8 +305,8 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     const ps = pathSettings(c);
     const setPath = (patch, label = 'Trajectoire', key) => update((cc) => { cc.path = { ...pathSettings(cc), ...patch }; }, label, key);
     const modeName = { profiles: 'profils aux extrémités', silhouette: 'silhouette' };
-    if (lathe) toolsEl.append(sec('Trajectoire du fil', 'slice',
-      h('p', { class: 'hint small' }, 'Tournage : le fil descend au-dessus de l’axe, la broche fait un tour complet' + (c.spindle.rough ? ` précédé de ${c.spindle.rough} tour(s) d’ébauche en spirale` : '') + ', puis le fil remonte par sa saignée d’entrée.'),
+    if (rot) toolsEl.append(sec('Trajectoire du fil', 'slice',
+      h('p', { class: 'hint small' }, 'Pour chaque passe : la broche se met à l’angle, le fil descend juste après les mors jusqu’au tenon, fait le tour de la silhouette par le dessus puis par le dessous, revient par sa saignée et ressort derrière le bout du bloc. La broche tourne pendant que le fil est derrière le bloc.'),
       path.frames.length ? h('div', { class: 'path-stats' },
         h('div', {}, 'Coupe ', h('b', {}, `${fmt(path.length)} mm`), ' à ', h('b', {}, `${path.feed} mm/min`)),
         h('div', {}, 'Durée totale ≈ ', h('b', {}, formatDuration(path.duration))),
@@ -346,7 +363,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     if (model) model.setSpindleMounted(false);
     if (p) {
       const job = layoutJob(p, m);
-      if (model && job.lathe) { model.setSpindleMounted(true); model.setTailstock(job.lathe.tailW); }
+      if (model && job.rotary) model.setSpindleMounted(true);
       // Bloc de mousse translucide
       const b = job.block;
       const geo = new THREE.BoxGeometry(...b.size);
@@ -374,7 +391,14 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
           scene.add(l);
           return l;
         };
-        for (const [k, w] of [['a', path.faces.wA - 1], ['b', path.faces.wB + 1]]) { // 1 mm hors de la pièce : tracé visible
+        // Broche : la première passe est tracée sur le côté du bloc (les autres se voient en simulation)
+        const faceW = job.rotary ? [['a', path.faces.wA - 1]] : [['a', path.faces.wA - 1], ['b', path.faces.wB + 1]];
+        for (const [k, w] of faceW) {
+          if (job.rotary) {
+            const [s, e] = path.cuts[0];
+            line(path.frames.slice(s, e + 1).map((f) => new THREE.Vector3(f[k].x, w, f[k].y)), '#ff3b1f').renderOrder = 6;
+            continue;
+          } // 1 mm hors de la pièce : tracé visible
           for (const [s, e] of path.cuts) { // un tracé par cycle de chauffe (trous, puis contour)
             const pts = path.frames.slice(s, e + 1).map((f) => new THREE.Vector3(f[k].x, w, f[k].y));
             line(pts, '#ff3b1f').renderOrder = 6;

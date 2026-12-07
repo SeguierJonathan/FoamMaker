@@ -12,7 +12,7 @@ export const MACHINE_TYPES = [
   { id: '4axes', label: '4 axes (XY + UV)', hint: 'Deux tours indépendantes : formes coniques (aile avec saumon plus petit).' },
   { id: '2axes', label: '2 axes (XY)', hint: 'Les deux extrémités du fil bougent ensemble : profils constants uniquement.' },
   { id: '4axes-rot', label: '4 axes + plateau tournant', hint: 'XY + UV avec un axe rotatif sous le bloc (simulation de la rotation à venir).' },
-  { id: '5axes', label: '5 axes (XY + UV + broche rotative)', hint: 'XY + UV avec une broche rotative : un vireur à mandrin tient le bloc et le fait tourner autour d’un axe parallèle au fil (fuselages, cônes, cylindres, pièces de révolution). La broche se désactive pièce par pièce pour couper normalement sur la table.' },
+  { id: '5axes', label: '5 axes (XY + UV + broche rotative)', hint: 'XY + UV avec une broche rotative : un vireur à mandrin couché sur la table tient le bloc par un bout et le fait tourner autour d’un axe le long de X, perpendiculaire au fil. Le fil coupe la pièce sous plusieurs angles (vue de dessus, puis de côté…) ou en tournant pendant la coupe (pièces vrillées). La broche se désactive pièce par pièce pour couper normalement sur la table.' },
 ];
 
 export const CONTROLLERS = [
@@ -30,7 +30,6 @@ export const PARTS = [
   { id: 'rightCarriage', label: 'Chariot droit (U + V)', moves: ['u', 'v'] },
   { id: 'rotary', label: 'Plateau tournant', moves: ['r'], onlyFor: '4axes-rot' },
   { id: 'spindle', label: 'Broche rotative (vireur + mandrin)', moves: ['a'], onlyFor: '5axes' },
-  { id: 'tailstock', label: 'Contre-pointe', moves: [], onlyFor: '5axes' },
 ];
 
 /** Pilotage de la chauffe du fil. `pwm` : la chauffe (%) est réglable depuis le G-code. */
@@ -100,10 +99,11 @@ export function defaultMachine(name = 'Ma machine') {
     },
     heat: { mode: 'm3', smax: 1000, output: 0 }, // smax : valeur S pour 100 % (GRBL $30, FluidNC speed_map)
     rotary: { diameter: 400, centerX: 450, centerW: 600, axis: 'B' },
-    // Broche rotative (5 axes) : axe parallèle au fil, à la position x (X machine) et à la hauteur y (Y machine).
-    // w : face du mandrin, depuis le chariot gauche ; jaws : longueur de serrage des mors ; chuck : diamètre du mandrin ;
-    // capacity : plus gros bloc (côté) que le mandrin peut serrer ; tail : contre-pointe en bout de bloc.
-    spindle: { axis: 'B', x: 450, y: 220, w: 120, chuck: 125, jaws: 30, capacity: 160, tail: true, invert: false },
+    // Broche rotative (5 axes) : axe le long de X (perpendiculaire au fil), le mandrin vers l'avant (X = 0), le bloc vers l'arrière.
+    // faceX : position X de la face du mandrin ; axisW : position de l'axe le long du fil (depuis le chariot gauche) ;
+    // axisY : hauteur de l'axe (repère du fil) ; jaws : longueur serrée dans les mors ; chuck : diamètre du mandrin ;
+    // capacity : plus gros bloc (côté) que le mandrin peut serrer.
+    spindle: { axis: 'B', faceX: 220, axisW: 600, axisY: 230, chuck: 125, jaws: 30, capacity: 160, invert: false },
     // Liaison réseau (FluidNC) : adresse, port HTTP, mémoire où envoyer les fichiers (sd | flash)
     connection: { host: '', port: 80, storage: 'sd' },
     models: {},                           // partId -> { meshId, fileName, offset:[x,y,z], rotation:[rx,ry,rz], scale, color }
@@ -127,11 +127,18 @@ export function normalizeMachine(m) {
     motors: Object.fromEntries(Object.entries(d.motors).map(([k, v]) => [k, { ...v, ...((m.motors || {})[k] || {}) }])),
     heat: { ...d.heat, ...(m.heat || {}) },
     rotary: { ...d.rotary, ...(m.rotary || {}) },
-    spindle: { ...d.spindle, ...(m.spindle || {}) },
+    spindle: spindleOf(d.spindle, m.spindle),
     connection: { ...d.connection, ...(m.connection || {}) },
     models: { ...(m.models || {}) },
     id: m.id || d.id,
   });
+}
+
+/** Broche : valeurs par défaut ; l'ancienne broche parallèle au fil (x, y, w, tail) est oubliée. */
+function spindleOf(d, s) {
+  if (!s) return { ...d };
+  const { x, y, w, tail, ...rest } = s;
+  return { ...d, ...rest };
 }
 
 /** Calcule la position de la table quand elle est centrée (modifie et retourne la machine). */
@@ -168,10 +175,10 @@ export function checkMachine(m) {
   if (m.type === '5axes') {
     const s = m.spindle;
     if (!pos(s.chuck) || !pos(s.capacity) || !(s.jaws >= 0)) issues.push({ level: 'error', text: 'Broche : diamètre du mandrin, capacité et longueur des mors doivent être positifs.' });
-    if (s.x < 0 || s.x > m.travel.x) issues.push({ level: 'error', text: 'Broche : l’axe doit être dans la course X du fil.' });
-    if (s.y <= 0 || s.y >= m.travel.y) issues.push({ level: 'error', text: 'Broche : la hauteur de l’axe doit être dans la course Y du fil.' });
-    if (s.w < 0 || s.w >= m.span) issues.push({ level: 'error', text: 'Broche : la face du mandrin doit être entre les deux chariots.' });
-    if (s.y - s.chuck / 2 < m.table.top) issues.push({ level: 'warn', text: 'Broche : le mandrin descend sous le dessus de la table. Vérifie la hauteur de l’axe.' });
+    if (s.faceX <= 0 || s.faceX + s.jaws >= m.travel.x) issues.push({ level: 'error', text: 'Broche : la face du mandrin doit être dans la course X du fil.' });
+    if (s.axisY <= 0 || s.axisY >= m.travel.y) issues.push({ level: 'error', text: 'Broche : la hauteur de l’axe doit être dans la course Y du fil.' });
+    if (s.axisW <= 0 || s.axisW >= m.span) issues.push({ level: 'error', text: 'Broche : l’axe doit être entre les deux chariots.' });
+    if (s.axisY - s.chuck / 2 < m.table.top) issues.push({ level: 'warn', text: 'Broche : le mandrin descend sous le dessus de la table. Vérifie la hauteur de l’axe.' });
   }
   const letters = motorAxes(m).map((a) => (axisLetter(m, a) || '').trim().toUpperCase());
   if (letters.some((s) => !/^[A-Z]$/.test(s))) issues.push({ level: 'error', text: 'Chaque axe doit avoir une lettre (A à Z).' });

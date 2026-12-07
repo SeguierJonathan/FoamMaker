@@ -25,7 +25,7 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   const ascii = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/≈/g, '~').replace(/[^\x20-\x7e]/g, '');
   const add = (text, kind, opts = {}) => lines.push({ text: ascii(text), kind, tStart: opts.tStart ?? t, tEnd: opts.tEnd ?? t, frame: opts.frame ?? null });
   // Broche rotative (mode tournage) : angle en degrés sur son axe, sens inversé au besoin
-  const lathe = path.mode === 'lathe' && m.type === '5axes';
+  const lathe = path.mode === 'rotary' && m.type === '5axes';
   const sign = lathe && m.spindle.invert ? -1 : 1;
   const coords = (f) => {
     let s = `${A.x}${num(f.L.x, decimals)} ${A.y}${num(f.L.y, decimals)}`;
@@ -44,7 +44,7 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
     `Matériau : ${mat.name} — ${path.feed} mm/min, saignée ${path.kerf} mm, chauffe ${mat.heat} %`,
     `Coupe ${num(path.length, 1)} mm, durée ≈ ${formatDuration(path.duration)}`,
     'Origine : fil en X0 Y0 (prise d’origine faite avant de lancer)',
-    ...(lathe ? [`Broche : bloc serre dans le mandrin, axe a X${num(m.spindle.x, 1)} Y${num(m.spindle.y, 1)}, angle ${m.spindle.axis}0 au depart`] : []),
+    ...(lathe ? [`Broche : bloc serre dans le mandrin (face a X${num(m.spindle.faceX, 1)}), axe le long de X a Y${num(m.spindle.axisY, 1)}, angle ${m.spindle.axis}0 au depart`] : []),
   ]) add(`(${c.replace(/[()]/g, '')})`, 'comment');
   add('G21 (millimètres)', 'setup');
   add('G90 (coordonnées absolues)', 'setup');

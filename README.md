@@ -123,11 +123,11 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 
 - Plusieurs machines enregistrées dans le navigateur (elles restent d'un démarrage à l'autre), une machine active, bascule en un clic.
 - Type : 4 axes XY + UV, 2 axes, 4 axes + plateau tournant, 5 axes (XY + UV + broche rotative). Contrôleur : FluidNC ou GRBL.
-- Broche rotative (5 axes) : vireur à mandrin trois mors dont l’axe est parallèle au fil. Se règlent la position de l’axe (X, hauteur), la face du mandrin le long du fil, la longueur des mors, le diamètre et la capacité du mandrin, une contre-pointe, le sens de rotation, la lettre d’axe (B par défaut) et le moteur (pas par degré).
+- Broche rotative (5 axes) : vireur à mandrin trois mors couché sur la table, axe le long de X (perpendiculaire au fil). Se règlent la face du mandrin (X), la position de l’axe le long du fil et sa hauteur, la longueur des mors, le diamètre et la capacité du mandrin, le sens de rotation, la lettre d’axe (B par défaut) et le moteur (pas par degré).
 - Moteurs : pas par tour, micropas, mm par tour (vis ou courroie) pour chaque axe, avec le résultat en pas/mm (valeurs $100… pour GRBL, steps_per_mm pour FluidNC).
 - Sortie de chauffe du fil : M3 / M4 (PWM, valeur S pour 100 %), M8 / M7 (tout ou rien), et avec FluidNC M62 / M63 (sortie numérique) ou M67 (sortie analogique).
 - Courses X / Y, distance entre les chariots (longueur du fil), table (dimensions, hauteur ; centrée par défaut entre les chariots et sur la course X, ou décalée d’une cote précise), lettres des axes, vitesse à vide maxi (la vitesse de coupe du matériau y est limitée).
-- Modèle 3D simple généré automatiquement ; chaque partie (bâti, table, tours, chariots, plateau, broche, contre-pointe) peut être remplacée par un STL / OBJ, avec décalage, rotation, échelle et couleur. Curseurs pour tester les axes.
+- Modèle 3D simple généré automatiquement ; chaque partie (bâti, table, tours, chariots, plateau, broche) peut être remplacée par un STL / OBJ, avec décalage, rotation, échelle et couleur. Curseurs pour tester les axes.
 - Export / import d'une machine (fichier `.fmmachine`, modèles 3D inclus) pour la sauvegarder ou la partager.
 - Sans machine enregistrée, la page Découpe ouvre la création de machine.
 
