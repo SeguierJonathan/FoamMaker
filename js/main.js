@@ -122,17 +122,27 @@ const controlPage = createControlPage({
   leftEl: $('ctl-left'), viewEl: $('ctl-view'), rightEl: $('ctl-right'),
   onMachine: () => showSection('machine'),
 });
+// Boutons de vue Face / Dessus / Droite : un clic montre la vue, puis le bouton propose la vue opposée
+// (Droite -> Gauche, Face -> Arrière, Dessus -> Dessous) ; un nouveau clic la montre et revient au libellé de départ.
+const OPPOSITE_VIEW = { face: 'arriere', arriere: 'face', dessus: 'dessous', dessous: 'dessus', droite: 'gauche', gauche: 'droite' };
+const VIEW_LABEL = { face: 'Face', arriere: 'Arrière', dessus: 'Dessus', dessous: 'Dessous', droite: 'Droite', gauche: 'Gauche' };
+function nextView(b, key) {
+  const name = b.dataset[key];
+  const other = OPPOSITE_VIEW[name];
+  if (other) { b.dataset[key] = other; b.textContent = VIEW_LABEL[other]; b.title = `Vue ${VIEW_LABEL[other].toLowerCase()} (le bouton bascule à chaque clic)`; }
+  return name;
+}
 const toolsPage = createToolsPage({ leftEl: $('tools-left'), viewEl: $('tools-view'), rightEl: $('tools-right') });
-document.querySelectorAll('[data-tools-view]').forEach((b) => b.addEventListener('click', () => toolsPage.setView(b.dataset.toolsView)));
-document.querySelectorAll('[data-ctl-view]').forEach((b) => b.addEventListener('click', () => controlPage.setView(b.dataset.ctlView)));
-document.querySelectorAll('[data-sim-view]').forEach((b) => b.addEventListener('click', () => simPage.setView(b.dataset.simView)));
+document.querySelectorAll('[data-tools-view]').forEach((b) => b.addEventListener('click', () => toolsPage.setView(nextView(b, 'toolsView'))));
+document.querySelectorAll('[data-ctl-view]').forEach((b) => b.addEventListener('click', () => controlPage.setView(nextView(b, 'ctlView'))));
+document.querySelectorAll('[data-sim-view]').forEach((b) => b.addEventListener('click', () => simPage.setView(nextView(b, 'simView'))));
 document.querySelectorAll('[data-sim-show]').forEach((b) => b.addEventListener('click', () => {
   b.classList.toggle('on');
   simPage.setShow(b.dataset.simShow, b.classList.contains('on'));
 }));
 document.querySelectorAll('#steps .step').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) showSection(b.dataset.step); }));
-document.querySelectorAll('[data-cut-view]').forEach((b) => b.addEventListener('click', () => cutPage.setView(b.dataset.cutView)));
-document.querySelectorAll('[data-machine-view]').forEach((b) => b.addEventListener('click', () => machinePage.setView(b.dataset.machineView)));
+document.querySelectorAll('[data-cut-view]').forEach((b) => b.addEventListener('click', () => cutPage.setView(nextView(b, 'cutView'))));
+document.querySelectorAll('[data-machine-view]').forEach((b) => b.addEventListener('click', () => machinePage.setView(nextView(b, 'machineView'))));
 
 // Perspective / parallèle : un seul réglage pour toutes les vues, mémorisé
 function setProjection(mode) {
@@ -194,7 +204,7 @@ $('btn-loft').prepend(icon('wing'));
 $('btn-loft').addEventListener('click', () => openLoftDialog());
 
 // ------------------------------------------------------------ barre de vue
-document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => viewer.setView(b.dataset.view, focusBounds())));
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => viewer.setView(nextView(b, 'view'), focusBounds())));
 $('btn-fit').addEventListener('click', () => viewer.fit(focusBounds()));
 const wire = $('btn-wire');
 wire.addEventListener('click', () => { wire.classList.toggle('on'); viewer.setWireframe(wire.classList.contains('on')); });

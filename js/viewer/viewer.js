@@ -365,12 +365,13 @@ export class Viewer {
 
   setView(name, bounds, gridBounds = bounds) {
     const dirs = {
-      iso: [1, -1.4, 0.9], face: [0, -1, 0], dessus: [0, 0, 1], droite: [1, 0, 0], arriere: [0, 1, 0], gauche: [-1, 0, 0],
+      iso: [1, -1.4, 0.9], face: [0, -1, 0], dessus: [0, 0, 1], dessous: [0, 0, -1], droite: [1, 0, 0], arriere: [0, 1, 0], gauche: [-1, 0, 0],
     };
-    if (name === 'dessus') this.camera.up.set(0, 1, 0); else this.camera.up.set(0, 0, 1);
+    const vertical = name === 'dessus' || name === 'dessous';
+    if (vertical) this.camera.up.set(0, 1, 0); else this.camera.up.set(0, 0, 1);
     this.fit(bounds, dirs[name] || dirs.iso, gridBounds);
     // Retour à Z vers le haut pour les rotations suivantes
-    if (name === 'dessus') { this.controls.update(); this.camera.up.set(0, 0, 1); }
+    if (vertical) { this.controls.update(); this.camera.up.set(0, 0, 1); }
   }
 
   // ------------------------------------------------------------------ sélection

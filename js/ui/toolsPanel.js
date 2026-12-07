@@ -204,18 +204,23 @@ export function createToolsPanel(root, viewer) {
       const dist = Math.abs((atMax ? bq.max[k] : bq.min[k]) - target);
       if (!best || dist < best.dist) best = { q, dist };
     }
-    const om = transformMesh(best.q.mesh, sparFrame(sp.axis)); // axe du tube -> y, comme pour la découpe
-    const ob = computeBounds(om);
-    const w = atMax ? ob.max[1] - 0.05 : ob.min[1] + 0.05;
-    const loop = outerLoop(sectionLoops(om, w));
+    // Profil de l'extrémité (gardé en cache : le calage se refait à chaque frappe)
+    const ck = `${best.q.id}:${best.q.mesh.positions.length}:${sp.axis}:${sp.end}`;
+    if (profileCache.key !== ck) {
+      const om = transformMesh(best.q.mesh, sparFrame(sp.axis)); // axe du tube -> y, comme pour la découpe
+      const ob = computeBounds(om);
+      const w = atMax ? ob.max[1] - 0.05 : ob.min[1] + 0.05;
+      Object.assign(profileCache, { key: ck, w, loop: outerLoop(sectionLoops(om, w)) });
+    }
+    const { w, loop } = profileCache;
     const c = loop && sparCenter(loop, { pos: sp.pct, vert: sp.vert });
-    if (!c) return toast('Impossible de lire le profil à cette extrémité.', 'warn');
+    if (!c) return false;
     const m = fromSparFrame(sp.axis, [c.x, w, c.y]);
     sp.pu = round(m[ORDER[sp.axis][0]]);
     sp.pv = round(m[ORDER[sp.axis][1]]);
-    lastKey = '';
-    render();
+    return true;
   }
+  const profileCache = { key: '' };
 
   function sparBody(sel, b) {
     const sp = params.spar;
@@ -228,13 +233,24 @@ export function createToolsPanel(root, viewer) {
     }
     if (!sp.axis) sp.axis = ['x', 'y', 'z'][b.size.indexOf(Math.max(...b.size))]; // le tube suit la plus grande dimension : l'envergure
     const k = AXIS_I[sp.axis], [iu, iv] = ORDER[sp.axis], names = OTHER_NAMES[sp.axis];
-    if (sp.pu === null) { sp.pu = round(b.center[iu]); sp.pv = round(b.center[iv]); }
+    // Nouvelle sélection ou autre axe : la clé est calée d'emblée sur le profil (sinon au centre)
+    if (sp.pu === null && !calibrate(sel, b)) { sp.pu = round(b.center[iu]); sp.pv = round(b.center[iv]); }
     const len = b.size[k];
     if (sp.from === null || sp.to === null) { sp.from = 0; sp.to = round(len); }
 
     const field = (label, value, set, opts = {}) => {
       const n = numberInput({ value: round(value), step: opts.step || 1, unit: opts.unit || 'mm', min: opts.min, onInput: (v) => { set(v); updatePreview(); } });
-      return h('label', { class: 'field', title: opts.hint || '' }, h('span', {}, label), n.wrap);
+      const el = h('label', { class: 'field', title: opts.hint || '' }, h('span', {}, label), n.wrap);
+      el.input = n.input;
+      return el;
+    };
+    // Calage en direct : changer le % (ou l'extrémité) replace aussitôt la clé et met à jour les positions
+    const posU = field(`Position ${names[0]}`, sp.pu, (v) => { sp.pu = v; }, { hint: `Coordonnée ${names[0]} de l’axe de la clé (repère de la vue 3D). Tu peux l’ajuster à la main.` });
+    const posV = field(`Position ${names[1]}`, sp.pv, (v) => { sp.pv = v; }, { hint: `Coordonnée ${names[1]} de l’axe de la clé (repère de la vue 3D). Tu peux l’ajuster à la main.` });
+    const recal = () => {
+      if (!calibrate(sel, b)) return toast('Impossible de lire le profil à cette extrémité.', 'warn');
+      posU.input.value = sp.pu; posV.input.value = sp.pv;
+      updatePreview();
     };
     const rebuild = () => { lastKey = ''; render(); };
 
@@ -256,19 +272,16 @@ export function createToolsPanel(root, viewer) {
       h('div', { class: 'field' }, h('span', {}, 'Forme'),
         segmented(SPAR_SHAPES, sp.shape, (v) => { sp.shape = v; rebuild(); })),
       ...sizeFields,
-      h('div', { class: 'grid2' },
-        field(`Position ${names[0]}`, sp.pu, (v) => { sp.pu = v; }, { hint: `Coordonnée ${names[0]} de l’axe du tube (repère de la vue 3D)` }),
-        field(`Position ${names[1]}`, sp.pv, (v) => { sp.pv = v; }, { hint: `Coordonnée ${names[1]} de l’axe du tube (repère de la vue 3D)` })),
     ];
 
-    // Calage sur la corde (aide à placer le tube : profil à une extrémité de la sélection)
-    items.push(h('div', { class: 'field' }, h('span', {}, 'Caler la position sur le profil'),
-      segmented([['min', 'Début'], ['max', 'Fin']], sp.end, (v) => { sp.end = v; rebuild(); })),
+    // Calage sur le profil d'une extrémité de la sélection : en direct
+    items.push(h('div', { class: 'field' }, h('span', {}, 'Profil de référence'),
+      segmented([['min', 'Début'], ['max', 'Fin']], sp.end, (v) => { sp.end = v; recal(); })),
     h('div', { class: 'grid2' },
-      field('Sur la corde', sp.pct, (v) => { sp.pct = Math.max(0, Math.min(100, v)); }, { unit: '%', hint: 'Depuis le bord d’attaque, en pourcentage de la corde à cette extrémité' }),
-      field('Dans l’épaisseur', sp.vert, (v) => { sp.vert = Math.max(0, Math.min(100, v)); }, { unit: '%', step: 5, hint: '0 % = dessous, 50 % = au milieu, 100 % = dessus' })),
-    h('button', { class: 'btn block', title: 'Place le tube à ce pourcentage de la corde, à l’extrémité choisie, puis le garde droit', onclick: () => calibrate(sel, b) }, 'Caler sur ce profil'),
-    h('p', { class: 'hint small' }, 'Sur une aile en V ou en flèche, cale le tube sur l’extrémité où la corde est la plus grande : il reste droit sur toute la longueur.'));
+      field('Sur la corde', sp.pct, (v) => { sp.pct = Math.max(0, Math.min(100, v)); recal(); }, { unit: '%', hint: 'Depuis le bord d’attaque, en pourcentage de la corde du profil de référence' }),
+      field('Dans l’épaisseur', sp.vert, (v) => { sp.vert = Math.max(0, Math.min(100, v)); recal(); }, { unit: '%', step: 5, hint: '0 % = dessous, 50 % = au milieu, 100 % = dessus' })),
+    h('div', { class: 'grid2' }, posU, posV),
+    h('p', { class: 'hint small' }, 'La clé suit le pourcentage dès que tu le changes ; la position en mm reste ajustable à la main. Sur une aile en V ou en flèche, prends comme référence l’extrémité où la corde est la plus grande : la clé reste droite sur toute la longueur.'));
 
     // Étendue : traversant tous les morceaux, ou longueur définie
     items.push(h('div', { class: 'field' }, h('span', {}, 'Étendue du tube'),
