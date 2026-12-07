@@ -87,7 +87,7 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 
 #### G-code
 
-- Programme pour FluidNC ou GRBL avec les lettres d’axes de la machine (X Y + U V, ou 2 axes) : G21/G90/G94, déplacements à vide en G0, chauffe (M3/M4/M7/M8/M62/M67 selon la machine), préchauffage G4, coupe en G1, arrêt de la chauffe, M2.
+- Programme pour FluidNC ou GRBL avec les lettres d’axes de la machine (X Y + U V, ou 2 axes, + l’axe de la broche en degrés en 5 axes) : G21/G90/G94, déplacements à vide en G0, chauffe (M3/M4/M7/M8/M62/M67 selon la machine), préchauffage G4, coupe en G1, arrêt de la chauffe, M2.
 - La vitesse F est recalculée à chaque segment : les chariots parcourent souvent plus de distance que la pièce (extrapolation), la durée reste celle de la vitesse de coupe du matériau sur la pièce. Les micro-déplacements (< 0,05 mm) sont regroupés.
 - Le code défile à droite pendant la lecture, la ligne en cours est surlignée ; pas à pas avec ‹ › ou les flèches, clic sur une ligne pour y aller.
 - Télécharger (.nc) ou copier. Commentaires en ASCII (sans accents) pour les contrôleurs.
@@ -122,11 +122,12 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 ### ⚙ Machine
 
 - Plusieurs machines enregistrées dans le navigateur (elles restent d'un démarrage à l'autre), une machine active, bascule en un clic.
-- Type : 4 axes XY + UV, 2 axes, 4 axes + plateau tournant. Contrôleur : FluidNC ou GRBL.
+- Type : 4 axes XY + UV, 2 axes, 4 axes + plateau tournant, 5 axes (XY + UV + broche rotative). Contrôleur : FluidNC ou GRBL.
+- Broche rotative (5 axes) : vireur à mandrin trois mors dont l’axe est parallèle au fil. Se règlent la position de l’axe (X, hauteur), la face du mandrin le long du fil, la longueur des mors, le diamètre et la capacité du mandrin, une contre-pointe, le sens de rotation, la lettre d’axe (B par défaut) et le moteur (pas par degré).
 - Moteurs : pas par tour, micropas, mm par tour (vis ou courroie) pour chaque axe, avec le résultat en pas/mm (valeurs $100… pour GRBL, steps_per_mm pour FluidNC).
 - Sortie de chauffe du fil : M3 / M4 (PWM, valeur S pour 100 %), M8 / M7 (tout ou rien), et avec FluidNC M62 / M63 (sortie numérique) ou M67 (sortie analogique).
 - Courses X / Y, distance entre les chariots (longueur du fil), table (dimensions, hauteur ; centrée par défaut entre les chariots et sur la course X, ou décalée d’une cote précise), lettres des axes, vitesse à vide maxi (la vitesse de coupe du matériau y est limitée).
-- Modèle 3D simple généré automatiquement ; chaque partie (bâti, table, tours, chariots, plateau) peut être remplacée par un STL / OBJ, avec décalage, rotation, échelle et couleur. Curseurs pour tester les axes.
+- Modèle 3D simple généré automatiquement ; chaque partie (bâti, table, tours, chariots, plateau, broche, contre-pointe) peut être remplacée par un STL / OBJ, avec décalage, rotation, échelle et couleur. Curseurs pour tester les axes.
 - Export / import d'une machine (fichier `.fmmachine`, modèles 3D inclus) pour la sauvegarder ou la partager.
 - Sans machine enregistrée, la page Découpe ouvre la création de machine.
 

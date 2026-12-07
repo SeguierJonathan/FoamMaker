@@ -3,7 +3,7 @@ import { h, icon, toast, busy, numberInput, segmented, choiceDialog } from './do
 import { Viewer } from '../viewer/viewer.js';
 import { machines } from '../machine/machineStore.js';
 import { MachineModel } from '../machine/machineModel.js';
-import { defaultMachine, normalizeMachine, placeTable, HEAT_MODES, heatGcode, motorAxes, stepsPerUnit, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS } from '../machine/machine.js';
+import { defaultMachine, normalizeMachine, placeTable, HEAT_MODES, heatGcode, motorAxes, stepsPerUnit, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS, axisLetter, isRotaryAxis } from '../machine/machine.js';
 import { readMeshFile } from '../io/meshImport.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
 import { fluidnc } from '../machine/fluidnc.js';
@@ -153,7 +153,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
       section('Général',
         h('label', { class: 'field' }, h('span', {}, 'Nom'), name),
         h('div', { class: 'field' }, h('span', {}, 'Type'),
-          segmented(MACHINE_TYPES.map((t) => [t.id, t.id === '4axes' ? '4 axes' : t.id === '2axes' ? '2 axes' : '4 axes + rot.']), draft.type, (v) => { set('type', v, true); })),
+          segmented(MACHINE_TYPES.map((t) => [t.id, { '4axes': '4 axes', '2axes': '2 axes', '4axes-rot': 'Plateau', '5axes': '5 axes' }[t.id] || t.id]), draft.type, (v) => { set('type', v, true); })),
         typeHint,
         h('label', { class: 'field' }, h('span', {}, 'Contrôleur'), controller),
       ),
@@ -184,6 +184,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
           num('Centre le long du fil', 'rotary.centerW', 'mm', 5),
         ),
       ) : null,
+      draft.type === '5axes' ? spindleSection() : null,
       section('Axes dans le G-code',
         h('div', { class: 'grid2' }, ...axisFields(set)),
         h('p', { class: 'hint small' }, draft.controller === 'fluidnc'
@@ -204,6 +205,29 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
         h('p', { class: 'hint small' }, 'Chaque partie peut être remplacée par ton propre fichier STL ou OBJ, en mm, dessiné en position d\'origine (X = 0, Y = 0). Les parties mobiles suivent les axes en simulation.')),
     ].filter(Boolean)); // une section masquée (null) ne doit pas s'afficher
     updateHeader();
+
+    /** Broche rotative : vireur à mandrin dont l'axe est parallèle au fil. */
+    function spindleSection() {
+      const s = draft.spindle;
+      const check = (label, path, hint) => {
+        const cb = h('input', { type: 'checkbox', checked: !!get(path) });
+        cb.addEventListener('change', () => set(path, cb.checked));
+        return h('label', { class: 'check', title: hint || '' }, cb, label);
+      };
+      return section('Broche rotative (5e axe)',
+        h('p', { class: 'hint small' }, 'Le vireur tient le bloc dans son mandrin et le fait tourner autour d’un axe parallèle au fil. Le fil reste au-dessus de l’axe et suit le profil pendant que le bloc tourne : il découpe des pièces de révolution sur 360°, sans toucher la table.'),
+        h('div', { class: 'grid2' },
+          num('Axe : position X', 'spindle.x', 'mm', 5, 'Position de l’axe de rotation le long de la course X (même repère que le fil)'),
+          num('Axe : hauteur Y', 'spindle.y', 'mm', 5, 'Hauteur de l’axe de rotation, dans le repère du fil (Y = 0 : fil en bas)'),
+          num('Face du mandrin', 'spindle.w', 'mm', 5, 'Distance entre l’attache gauche du fil et la face avant du mandrin'),
+          num('Longueur des mors', 'spindle.jaws', 'mm', 1, 'Longueur du bloc serrée dans les mors : cette partie n’est pas découpée'),
+          num('Diamètre du mandrin', 'spindle.chuck', 'mm', 5),
+          num('Capacité de serrage', 'spindle.capacity', 'mm', 5, 'Plus gros bloc (côté de la section carrée) que le mandrin peut serrer')),
+        check('Contre-pointe en bout de bloc', 'spindle.tail', 'Une pointe tient l’autre bout du bloc (conseillé pour les blocs longs)'),
+        check('Sens de rotation inversé', 'spindle.invert', 'Si la broche tourne dans l’autre sens que la simulation'),
+        h('p', { class: 'hint small' }, `Axe actuel : X ${fmtNum(s.x)} · Y ${fmtNum(s.y)} mm. Rayon maxi d’une pièce sous le fil : ${fmtNum(Math.max(0, draft.travel.y - s.y))} mm ; rayon maxi qui tourne au-dessus de la table : ${fmtNum(Math.max(0, s.y - draft.table.top))} mm.`),
+      );
+    }
 
     /** Table centrée (calcul automatique) ou décalée (cote saisie). */
     function tablePlacement(axis, title, centeredLabel, path, offsetLabel, hint) {
@@ -270,7 +294,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
 
   /** Tableau des moteurs : pas / tour, micropas, mm par tour -> pas / mm. */
   function motorsGrid() {
-    const names = { x: 'gauche, horizontal', y: 'gauche, vertical', u: 'droit, horizontal', v: 'droit, vertical', r: 'plateau' };
+    const names = { x: 'gauche, horizontal', y: 'gauche, vertical', u: 'droit, horizontal', v: 'droit, vertical', r: 'plateau', a: 'broche' };
     const grid = h('div', { class: 'motor-grid' },
       h('span', {}), h('span', { class: 'mg-head' }, 'Pas / tour'), h('span', { class: 'mg-head' }, 'Micropas'),
       h('span', { class: 'mg-head' }, 'mm / tour'), h('span', { class: 'mg-head' }, 'Résultat'));
@@ -278,31 +302,32 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
       const mo = draft.motors[a];
       const cell = (key, step) => numberInput({ value: mo[key], step, unit: '', onInput: (v) => { mo[key] = v; updateHeader(); } }).wrap;
       grid.append(
-        h('span', { class: 'mg-axis' }, h('b', {}, (draft.axes[a] || (a === 'r' ? draft.rotary.axis : a)).toUpperCase()), ' ', names[a]),
-        cell('steps', 1), cell('micro', 1), a === 'r' ? cell('ratio', 0.5) : cell('pitch', 0.5),
+        h('span', { class: 'mg-axis' }, h('b', {}, (axisLetter(draft, a) || a).toUpperCase()), ' ', names[a]),
+        cell('steps', 1), cell('micro', 1), isRotaryAxis(a) ? cell('ratio', 0.5) : cell('pitch', 0.5),
         h('span', { class: 'mg-result', id: 'mg-' + a }));
     }
     return h('div', {}, grid, h('p', { class: 'hint small' },
-      'mm / tour : avance pour un tour de moteur (pas de la vis, ex. 8 pour une T8, ou 40 pour une poulie GT2 de 20 dents). Pour le plateau : tours moteur par tour de plateau.'));
+      'mm / tour : avance pour un tour de moteur (pas de la vis, ex. 8 pour une T8, ou 40 pour une poulie GT2 de 20 dents). Pour le plateau ou la broche : tours moteur par tour de l’axe (rapport du réducteur).'));
   }
 
   function motorsInfo() {
     for (const a of motorAxes(draft)) {
       const el = formEl.querySelector('#mg-' + a);
-      if (el) el.textContent = `${fmtNum(stepsPerUnit(draft, a))} pas/${a === 'r' ? '°' : 'mm'}`;
+      if (el) el.textContent = `${fmtNum(stepsPerUnit(draft, a))} pas/${isRotaryAxis(a) ? '°' : 'mm'}`;
     }
     const info = formEl.querySelector('#motors-info');
     if (!info) return;
-    const linear = motorAxes(draft).filter((a) => a !== 'r');
+    const linear = motorAxes(draft).filter((a) => !isRotaryAxis(a));
     if (draft.controller === 'grbl') {
       const order = 'XYZABC';
       info.textContent = 'GRBL : ' + motorAxes(draft).map((a) => {
-        const L = (a === 'r' ? draft.rotary.axis : draft.axes[a]).toUpperCase();
+        const L = axisLetter(draft, a).toUpperCase();
         const i = order.indexOf(L);
         return i >= 0 ? `$${100 + i}=${fmtNum(stepsPerUnit(draft, a))}` : null;
       }).filter(Boolean).join('  ');
     } else {
-      info.textContent = 'FluidNC (config.yaml, steps_per_mm) : ' + linear.map((a) => `${draft.axes[a].toUpperCase()} ${fmtNum(stepsPerUnit(draft, a))}`).join(' · ');
+      const rot = motorAxes(draft).filter(isRotaryAxis).map((a) => `${axisLetter(draft, a).toUpperCase()} ${fmtNum(stepsPerUnit(draft, a))} (pas par degré)`);
+      info.textContent = 'FluidNC (config.yaml, steps_per_mm) : ' + [...linear.map((a) => `${draft.axes[a].toUpperCase()} ${fmtNum(stepsPerUnit(draft, a))}`), ...rot].join(' · ');
     }
   }
 
@@ -339,9 +364,10 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
   function axisFields(set) {
     const list = [['x', 'Gauche horizontal (X)'], ['y', 'Gauche vertical (Y)'], ['u', 'Droit horizontal (U)'], ['v', 'Droit vertical (V)']];
     if (draft.type === '4axes-rot') list.push(['rot', 'Plateau tournant']);
+    if (draft.type === '5axes') list.push(['spin', 'Broche rotative']);
     return list.map(([k, label]) => {
-      const path = k === 'rot' ? 'rotary.axis' : `axes.${k}`;
-      const val = k === 'rot' ? draft.rotary.axis : draft.axes[k];
+      const path = k === 'rot' ? 'rotary.axis' : k === 'spin' ? 'spindle.axis' : `axes.${k}`;
+      const val = k === 'rot' ? draft.rotary.axis : k === 'spin' ? draft.spindle.axis : draft.axes[k];
       const input = h('input', { type: 'text', value: val, maxlength: 1, class: 'axis-letter' });
       input.addEventListener('input', () => { input.value = input.value.toUpperCase(); set(path, input.value); });
       return h('label', { class: 'field' }, h('span', {}, label), input);
@@ -463,13 +489,14 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
   }
 
   // Curseurs pour tester les axes
-  const axes = { pose: { x: 0, y: 0, u: 0, v: 0, r: 0 } };
+  const axes = { pose: { x: 0, y: 0, u: 0, v: 0, r: 0, a: 0 } };
   function renderAxes() {
     axesEl.innerHTML = '';
     if (!draft) return;
     const list = [['x', 'X', draft.travel.x], ['y', 'Y', draft.travel.y]];
     if (draft.type !== '2axes') list.push(['u', 'U', draft.travel.x], ['v', 'V', draft.travel.y]);
     if (draft.type === '4axes-rot') list.push(['r', 'Rot.', 360]);
+    if (draft.type === '5axes') list.push(['a', draft.spindle.axis || 'Broche', 360]);
     axesEl.append(h('span', { class: 'axes-title' }, 'Tester les axes'));
     for (const [k, label, max] of list) {
       const val = Math.min(axes.pose[k], max);

@@ -24,22 +24,27 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   // Texte en ASCII : certains contrôleurs n'aiment pas les accents, même en commentaire
   const ascii = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/≈/g, '~').replace(/[^\x20-\x7e]/g, '');
   const add = (text, kind, opts = {}) => lines.push({ text: ascii(text), kind, tStart: opts.tStart ?? t, tEnd: opts.tEnd ?? t, frame: opts.frame ?? null });
+  // Broche rotative (mode tournage) : angle en degrés sur son axe, sens inversé au besoin
+  const lathe = path.mode === 'lathe' && m.type === '5axes';
+  const sign = lathe && m.spindle.invert ? -1 : 1;
   const coords = (f) => {
     let s = `${A.x}${num(f.L.x, decimals)} ${A.y}${num(f.L.y, decimals)}`;
     if (four) s += ` ${A.u}${num(f.R.x, decimals)} ${A.v}${num(f.R.y, decimals)}`;
+    if (lathe) s += ` ${m.spindle.axis}${num(sign * (f.r || 0), decimals)}`;
     return s;
   };
-  // Distance vue par le contrôleur : tous les axes du mouvement
-  const dist = (p, f) => Math.hypot(f.L.x - p.L.x, f.L.y - p.L.y, ...(four ? [f.R.x - p.R.x, f.R.y - p.R.y] : []));
+  // Distance vue par le contrôleur : tous les axes du mouvement (les degrés de la broche comptent comme des mm)
+  const dist = (p, f) => Math.hypot(f.L.x - p.L.x, f.L.y - p.L.y, ...(four ? [f.R.x - p.R.x, f.R.y - p.R.y] : []), ...(lathe ? [(f.r || 0) - (p.r || 0)] : []));
 
   const ctrl = (CONTROLLERS.find((c) => c.id === m.controller) || CONTROLLERS[0]).label;
-  const axesTxt = four ? `${A.x}${A.y} (gauche) + ${A.u}${A.v} (droite)` : `${A.x}${A.y}`;
+  const axesTxt = (four ? `${A.x}${A.y} (gauche) + ${A.u}${A.v} (droite)` : `${A.x}${A.y}`) + (lathe ? ` + ${m.spindle.axis} (broche, degres)` : '');
   for (const c of [
     `FoamMaker — ${name}`,
     `Machine : ${m.name} (${ctrl}), axes ${axesTxt}`,
     `Matériau : ${mat.name} — ${path.feed} mm/min, saignée ${path.kerf} mm, chauffe ${mat.heat} %`,
     `Coupe ${num(path.length, 1)} mm, durée ≈ ${formatDuration(path.duration)}`,
     'Origine : fil en X0 Y0 (prise d’origine faite avant de lancer)',
+    ...(lathe ? [`Broche : bloc serre dans le mandrin, axe a X${num(m.spindle.x, 1)} Y${num(m.spindle.y, 1)}, angle ${m.spindle.axis}0 au depart`] : []),
   ]) add(`(${c.replace(/[()]/g, '')})`, 'comment');
   add('G21 (millimètres)', 'setup');
   add('G90 (coordonnées absolues)', 'setup');

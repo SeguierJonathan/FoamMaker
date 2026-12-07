@@ -2,15 +2,15 @@
 // La saignée apparaît dans le bloc ; à droite, le G-code défile (pas à pas possible)
 // ou, au choix, deux vues en bout montrent le travail en 2D.
 import * as THREE from 'three';
-import { h, icon, fmt, toast } from './dom.js';
+import { h, icon, fmt, toast, segmented } from './dom.js';
 import { generateGcode, lineAt, gcodeFileName } from '../cut/gcode.js';
 import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
 import { MachineModel } from '../machine/machineModel.js';
 import { materials } from '../cut/materials.js';
-import { computePath, poseAt, formatDuration } from '../cut/path.js';
-import { layoutJob, worstLevel } from '../cut/job.js';
+import { computePath, poseAt, formatDuration, toBlockFrame } from '../cut/path.js';
+import { layoutJob, worstLevel, cutSettings } from '../cut/job.js';
 import { current } from '../cut/current.js';
 import { cssVar } from './theme.js';
 import { sparMeshes } from './sparView.js';
@@ -94,19 +94,21 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
           h('h2', {}, 'Découpe'),
           h('div', { class: 'sim-facts' },
             fact('Matériau', mat.name),
-            fact('Mode', path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
+            fact('Mode', path.mode === 'lathe' ? 'Broche rotative (tournage)' : path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
             path.holes && path.holes.length ? fact('Clé d’aile', path.holes.map((x) => x.text || `Ø ${fmt(x.d)}`).join(' · ')) : null,
             fact('Coupe', `${fmt(path.length)} mm`),
             fact('Vitesse', `${path.feed} mm/min`),
             fact('Saignée', `${path.kerf} mm`),
             fact('Chauffe', `${mat.heat} %${mat.preheat ? ` · ${mat.preheat} s avant départ` : ''}`),
             fact('Durée', formatDuration(path.duration))),
+          m.type === '5axes' ? h('div', { class: 'field', title: 'Broche : le bloc tourne dans le mandrin. Normal : le bloc est posé sur la table (vireur démonté).' }, h('span', {}, 'Mode de coupe'),
+            segmented([['on', 'Broche rotative'], ['off', 'Normal (table)']], path.mode === 'lathe' ? 'on' : 'off', (v) => setSpindle(p, v === 'on'))) : null,
           h('button', { class: 'btn ghost block', onclick: onEdit }, 'Modifier les réglages')),
         h('section', { class: 'card' },
           h('h2', {}, 'Fichier G-code'),
           h('div', { class: 'sim-facts' },
             fact('Contrôleur', m.controller === 'grbl' ? 'GRBL' : 'FluidNC'),
-            fact('Axes', m.type === '2axes' ? `${m.axes.x} ${m.axes.y}` : `${m.axes.x} ${m.axes.y} ${m.axes.u} ${m.axes.v}`),
+            fact('Axes', (m.type === '2axes' ? `${m.axes.x} ${m.axes.y}` : `${m.axes.x} ${m.axes.y} ${m.axes.u} ${m.axes.v}`) + (path.mode === 'lathe' ? ` ${m.spindle.axis}` : '')),
             fact('Lignes', String(g.stats.lines)),
             fact('Taille', g.stats.bytes > 10240 ? `${fmt(g.stats.bytes / 1024)} ko` : `${g.stats.bytes} octets`)),
           errors.length ? h('div', { class: 'check-line error' }, h('span', { class: 'status-dot error' }), 'Le programme ne passe pas sur la machine : corrige les erreurs avant de couper.') : null,
@@ -131,6 +133,13 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     catch { toast('Copie impossible : utilise Télécharger.', 'warn'); }
   }
   const fact = (k, v) => h('div', { class: 'fact' }, h('span', {}, k), h('b', {}, v));
+  /** Broche rotative activée ou non pour la pièce (machine 5 axes). */
+  function setSpindle(p, on) {
+    const c = structuredClone(cutSettings(p));
+    c.spindle.on = on;
+    sim.t = 0; sim.playing = false;
+    store.updatePiece(p.id, { cut: c }, on ? 'Broche rotative' : 'Coupe normale');
+  }
 
   // ---------------------------------------------------------------- scène
   function clearScene() {
@@ -156,6 +165,17 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     faces.setCode(sim.gcode);
     const mat = materials.resolve(job.cut.materialId);
     const b = job.block;
+    // Broche rotative : bloc, pièce et saignée tournent ensemble autour de l'axe (parallèle au fil)
+    const lathe = path.mode === 'lathe' ? path.lathe : null;
+    const spin = new THREE.Group();
+    const holder = new THREE.Group();
+    if (lathe) { spin.position.set(lathe.c.x, 0, lathe.c.y); holder.position.set(-lathe.c.x, 0, -lathe.c.y); }
+    spin.add(holder);
+    scene.add(spin);
+    if (model) {
+      model.setSpindleMounted(!!lathe);
+      if (lathe) model.setTailstock(job.lathe.tailW);
+    }
 
     // Bloc de mousse : translucide pour voir la saignée à l'intérieur
     const geo = new THREE.BoxGeometry(...b.size);
@@ -164,7 +184,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     block.renderOrder = 4;
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: '#7b8794' }));
     edges.position.copy(block.position);
-    scene.add(block, edges);
+    holder.add(block, edges);
 
     // Pièce : fantôme pendant la coupe, en couleur une fois libérée
     const pg = new THREE.BufferGeometry();
@@ -176,7 +196,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     const pieceMat = new THREE.MeshStandardMaterial({ color: (store.group(p.groupId) || p).color || '#7aa2f7', roughness: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.18, depthWrite: false });
     const pieceMesh = new THREE.Mesh(pieceGeo, pieceMat);
     pieceMesh.visible = show.piece;
-    scene.add(pieceMesh);
+    holder.add(pieceMesh);
 
     if (sim.path) {
       sim.t = Math.min(sim.t, path.duration);
@@ -184,9 +204,12 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       // Cycles de chauffe (trous, puis contour) en indices de F : [début, fin] ; entre deux, le fil est à vide
       const runs = path.cuts.map(([s, e]) => [s - path.cutStart, e - path.cutStart]);
       const w0 = b.min[1] - 0.5, w1 = b.max[1] + 0.5; // un peu hors du bloc : visible sur les faces
+      // Point du fil à la position w ; en mode broche, exprimé dans le repère du bloc (qui tourne)
       const at = (f, w) => {
         const u = w / path.span;
-        return [f.L.x + (f.R.x - f.L.x) * u, w, f.L.y + (f.R.y - f.L.y) * u];
+        const q = { x: f.L.x + (f.R.x - f.L.x) * u, y: f.L.y + (f.R.y - f.L.y) * u };
+        const l = lathe ? toBlockFrame(q, f.r || 0, lathe.c) : q;
+        return [l.x, w, l.y];
       };
       // Surface de la saignée : le fil balaie le bloc d'une face à l'autre (seulement quand il chauffe)
       const pos = new Float32Array(F.length * 6);
@@ -211,7 +234,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
           : new THREE.Line(g, new THREE.LineBasicMaterial({ color }));
         if (opts.dashed) l.computeLineDistances();
         l.renderOrder = 6;
-        scene.add(l);
+        holder.add(l);
         return { line: l, start: s, len: e - s + 1 };
       });
       faceLine(w0, '#5b6472', { dashed: true });
@@ -228,15 +251,16 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
         const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: CUT }));
         l.renderOrder = 6;
-        scene.add(l);
+        holder.add(l);
         return l;
       });
       // Chemin des chariots (discret)
       const carriage = (key, w) => new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(path.frames.map((f) => new THREE.Vector3(f[key].x, w, f[key].y))),
         new THREE.LineBasicMaterial({ color: '#8a929e', transparent: true, opacity: 0.5 }));
-      scene.add(kerf, part, carriage('L', 0), carriage('R', path.span));
-      sim.objs = { kerf, done, part, partLines, pieceMat, pieceMesh, F, at, w0, w1, quadsTo };
+      holder.add(kerf, part);
+      scene.add(carriage('L', 0), carriage('R', path.span));
+      sim.objs = { kerf, done, part, partLines, pieceMat, pieceMesh, F, at, w0, w1, quadsTo, spin };
     }
     if (!fitted && model) { setView('iso'); fitted = true; } // machine entière ; « Bloc » pour s'approcher
     applySim();
@@ -304,10 +328,11 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     const path = sim.path;
     const pose = poseAt(path, sim.t);
     if (model) {
-      model.setPose({ x: pose.L.x, y: pose.L.y, u: pose.R.x, v: pose.R.y });
+      model.setPose({ x: pose.L.x, y: pose.L.y, u: pose.R.x, v: pose.R.y, a: pose.r || 0 });
       model.wire.material.color.set(pose.cut ? CUT : '#9aa0a6');
     }
     const o = sim.objs;
+    o.spin.rotation.y = ((pose.r || 0) * Math.PI) / 180;
     // k : nombre d'images de coupe déjà passées
     const k = Math.max(0, Math.min(o.F.length, pose.index - path.cutStart + 1));
     o.kerf.geometry.setDrawRange(0, (k >= 1 ? o.quadsTo[k - 1] : 0) * 6);
@@ -317,7 +342,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     o.partLines.forEach((l) => { l.visible = inCut; });
     if (inCut) {
       const last = o.F[k - 1];
-      const curL = { L: pose.L, R: pose.R };
+      const curL = { L: pose.L, R: pose.R, r: pose.r };
       const p = o.part.geometry.attributes.position;
       p.set(o.at(last, o.w0), 0); p.set(o.at(last, o.w1), 3); p.set(o.at(curL, o.w0), 6); p.set(o.at(curL, o.w1), 9);
       p.needsUpdate = true;
@@ -383,10 +408,16 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       const path = sim.path, job = sim.job;
       if (!path || !job) return;
       const b = job.block;
-      const F = path.frames.slice(path.cutStart, path.cutEnd + 1);
+      const F0 = path.frames.slice(path.cutStart, path.cutEnd + 1);
+      // Mode broche : tout est dessiné dans le repère du bloc (le fil tourne autour de la pièce)
+      const lc = path.mode === 'lathe' ? path.lathe.c : null;
+      const loc = (f) => (lc ? { ...f, [side]: toBlockFrame(f[side], f.r || 0, lc) } : f);
+      const F = F0.map(loc);
+      pose = pose && loc(pose);
       // Cadrage : bloc + départ du fil
       let x0 = b.min[0], x1 = b.max[0], y0 = b.min[2], y1 = b.max[2];
       for (const f of F) { x0 = Math.min(x0, f[side].x); x1 = Math.max(x1, f[side].x); y0 = Math.min(y0, f[side].y); y1 = Math.max(y1, f[side].y); }
+      if (lc) { const R0 = path.lathe.swing; x0 = Math.min(x0, lc.x - R0); x1 = Math.max(x1, lc.x + R0); y0 = Math.min(y0, lc.y - R0); y1 = Math.max(y1, lc.y + R0); }
       const pad = 14;
       const s = Math.min((W - 2 * pad) / (x1 - x0 || 1), (H - 2 * pad) / (y1 - y0 || 1));
       const ox = (W - (x1 - x0) * s) / 2, oy = (H - (y1 - y0) * s) / 2;
@@ -398,6 +429,13 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       ctx.lineWidth = 1;
       ctx.fillRect(X(b.min[0]), Y(b.max[2]), (b.max[0] - b.min[0]) * s, (b.max[2] - b.min[2]) * s);
       ctx.strokeRect(X(b.min[0]), Y(b.max[2]), (b.max[0] - b.min[0]) * s, (b.max[2] - b.min[2]) * s);
+      if (lc) { // axe de la broche et cercle balayé par les coins du bloc
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(X(lc.x), Y(lc.y), path.lathe.swing * s, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(X(lc.x) - 6, Y(lc.y)); ctx.lineTo(X(lc.x) + 6, Y(lc.y)); ctx.moveTo(X(lc.x), Y(lc.y) - 6); ctx.lineTo(X(lc.x), Y(lc.y) + 6);
+        ctx.strokeStyle = '#4a6fc4'; ctx.stroke();
+      }
       // Pièce (profil sans saignée)
       const prof = side === 'a' ? path.profiles.A : path.profiles.B;
       const freed = k >= F.length;
@@ -521,7 +559,8 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
         h('div', { class: 'axes-grid' },
           h('span', {}, h('b', {}, L.x), f1(pose.L.x)), h('span', {}, h('b', {}, L.y), f1(pose.L.y)),
           m.type !== '2axes' ? h('span', {}, h('b', {}, L.u), f1(pose.R.x)) : null,
-          m.type !== '2axes' ? h('span', {}, h('b', {}, L.v), f1(pose.R.y)) : null),
+          m.type !== '2axes' ? h('span', {}, h('b', {}, L.v), f1(pose.R.y)) : null,
+          path.mode === 'lathe' ? h('span', {}, h('b', {}, m.spindle.axis), f1(pose.r || 0) + '°') : null),
       );
   }
 

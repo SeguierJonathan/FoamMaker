@@ -12,6 +12,7 @@ export const MACHINE_TYPES = [
   { id: '4axes', label: '4 axes (XY + UV)', hint: 'Deux tours indépendantes : formes coniques (aile avec saumon plus petit).' },
   { id: '2axes', label: '2 axes (XY)', hint: 'Les deux extrémités du fil bougent ensemble : profils constants uniquement.' },
   { id: '4axes-rot', label: '4 axes + plateau tournant', hint: 'XY + UV avec un axe rotatif sous le bloc (simulation de la rotation à venir).' },
+  { id: '5axes', label: '5 axes (XY + UV + broche rotative)', hint: 'XY + UV avec une broche rotative : un vireur à mandrin tient le bloc et le fait tourner autour d’un axe parallèle au fil (fuselages, cônes, cylindres, pièces de révolution). La broche se désactive pièce par pièce pour couper normalement sur la table.' },
 ];
 
 export const CONTROLLERS = [
@@ -28,6 +29,8 @@ export const PARTS = [
   { id: 'rightTower', label: 'Tour droite (U)', moves: ['u'] },
   { id: 'rightCarriage', label: 'Chariot droit (U + V)', moves: ['u', 'v'] },
   { id: 'rotary', label: 'Plateau tournant', moves: ['r'], onlyFor: '4axes-rot' },
+  { id: 'spindle', label: 'Broche rotative (vireur + mandrin)', moves: ['a'], onlyFor: '5axes' },
+  { id: 'tailstock', label: 'Contre-pointe', moves: [], onlyFor: '5axes' },
 ];
 
 /** Pilotage de la chauffe du fil. `pwm` : la chauffe (%) est réglable depuis le G-code. */
@@ -56,14 +59,24 @@ export function heatGcode(m, percent) {
 
 /** Axes motorisés selon le type de machine. */
 export function motorAxes(m) {
-  return m.type === '2axes' ? ['x', 'y'] : m.type === '4axes-rot' ? ['x', 'y', 'u', 'v', 'r'] : ['x', 'y', 'u', 'v'];
+  return m.type === '2axes' ? ['x', 'y'] : m.type === '4axes-rot' ? ['x', 'y', 'u', 'v', 'r'] : m.type === '5axes' ? ['x', 'y', 'u', 'v', 'a'] : ['x', 'y', 'u', 'v'];
+}
+
+/** Axes rotatifs (en degrés) : plateau tournant et broche. */
+export const isRotaryAxis = (a) => a === 'r' || a === 'a';
+
+/** Lettre G-code d'un axe moteur (x, y, u, v, r : plateau, a : broche). */
+export function axisLetter(m, a) {
+  if (a === 'r') return m.rotary.axis;
+  if (a === 'a') return m.spindle.axis;
+  return m.axes[a];
 }
 
 /** Pas par mm (ou par degré pour le plateau tournant). */
 export function stepsPerUnit(m, axis) {
   const mo = m.motors[axis];
   const perRev = mo.steps * mo.micro;
-  return axis === 'r' ? (perRev * mo.ratio) / 360 : perRev / mo.pitch;
+  return isRotaryAxis(axis) ? (perRev * mo.ratio) / 360 : perRev / mo.pitch;
 }
 
 export function defaultMachine(name = 'Ma machine') {
@@ -83,9 +96,14 @@ export function defaultMachine(name = 'Ma machine') {
       x: { steps: 200, micro: 16, pitch: 8 }, y: { steps: 200, micro: 16, pitch: 8 },
       u: { steps: 200, micro: 16, pitch: 8 }, v: { steps: 200, micro: 16, pitch: 8 },
       r: { steps: 200, micro: 16, ratio: 1 },
+      a: { steps: 200, micro: 16, ratio: 1 },
     },
     heat: { mode: 'm3', smax: 1000, output: 0 }, // smax : valeur S pour 100 % (GRBL $30, FluidNC speed_map)
     rotary: { diameter: 400, centerX: 450, centerW: 600, axis: 'B' },
+    // Broche rotative (5 axes) : axe parallèle au fil, à la position x (X machine) et à la hauteur y (Y machine).
+    // w : face du mandrin, depuis le chariot gauche ; jaws : longueur de serrage des mors ; chuck : diamètre du mandrin ;
+    // capacity : plus gros bloc (côté) que le mandrin peut serrer ; tail : contre-pointe en bout de bloc.
+    spindle: { axis: 'B', x: 450, y: 220, w: 120, chuck: 125, jaws: 30, capacity: 160, tail: true, invert: false },
     // Liaison réseau (FluidNC) : adresse, port HTTP, mémoire où envoyer les fichiers (sd | flash)
     connection: { host: '', port: 80, storage: 'sd' },
     models: {},                           // partId -> { meshId, fileName, offset:[x,y,z], rotation:[rx,ry,rz], scale, color }
@@ -109,6 +127,7 @@ export function normalizeMachine(m) {
     motors: Object.fromEntries(Object.entries(d.motors).map(([k, v]) => [k, { ...v, ...((m.motors || {})[k] || {}) }])),
     heat: { ...d.heat, ...(m.heat || {}) },
     rotary: { ...d.rotary, ...(m.rotary || {}) },
+    spindle: { ...d.spindle, ...(m.spindle || {}) },
     connection: { ...d.connection, ...(m.connection || {}) },
     models: { ...(m.models || {}) },
     id: m.id || d.id,
@@ -137,8 +156,8 @@ export function checkMachine(m) {
   }
   for (const a of motorAxes(m)) {
     const mo = m.motors[a];
-    if (!pos(mo.steps) || !pos(mo.micro) || !(a === 'r' ? pos(mo.ratio) : pos(mo.pitch))) {
-      issues.push({ level: 'error', text: `Moteur ${a.toUpperCase()} : pas par tour, micropas et ${a === 'r' ? 'rapport' : 'mm par tour'} doivent être positifs.` });
+    if (!pos(mo.steps) || !pos(mo.micro) || !(isRotaryAxis(a) ? pos(mo.ratio) : pos(mo.pitch))) {
+      issues.push({ level: 'error', text: `Moteur ${a === 'a' ? 'de la broche' : a.toUpperCase()} : pas par tour, micropas et ${isRotaryAxis(a) ? 'rapport' : 'mm par tour'} doivent être positifs.` });
       break;
     }
   }
@@ -146,7 +165,15 @@ export function checkMachine(m) {
   const hm = HEAT_MODES.find((x) => x.id === m.heat.mode);
   if (hm && !hm.controllers.includes(m.controller)) issues.push({ level: 'error', text: `Chauffe : « ${hm.label} » n'existe pas avec ce contrôleur.` });
   if (hm && hm.pwm && hm.id !== 'm67' && !pos(m.heat.smax)) issues.push({ level: 'error', text: 'Chauffe : la valeur S maxi doit être positive.' });
-  const letters = Object.values(m.axes).map((s) => (s || '').trim().toUpperCase());
+  if (m.type === '5axes') {
+    const s = m.spindle;
+    if (!pos(s.chuck) || !pos(s.capacity) || !(s.jaws >= 0)) issues.push({ level: 'error', text: 'Broche : diamètre du mandrin, capacité et longueur des mors doivent être positifs.' });
+    if (s.x < 0 || s.x > m.travel.x) issues.push({ level: 'error', text: 'Broche : l’axe doit être dans la course X du fil.' });
+    if (s.y <= 0 || s.y >= m.travel.y) issues.push({ level: 'error', text: 'Broche : la hauteur de l’axe doit être dans la course Y du fil.' });
+    if (s.w < 0 || s.w >= m.span) issues.push({ level: 'error', text: 'Broche : la face du mandrin doit être entre les deux chariots.' });
+    if (s.y - s.chuck / 2 < m.table.top) issues.push({ level: 'warn', text: 'Broche : le mandrin descend sous le dessus de la table. Vérifie la hauteur de l’axe.' });
+  }
+  const letters = motorAxes(m).map((a) => (axisLetter(m, a) || '').trim().toUpperCase());
   if (letters.some((s) => !/^[A-Z]$/.test(s))) issues.push({ level: 'error', text: 'Chaque axe doit avoir une lettre (A à Z).' });
   else if (new Set(letters).size !== letters.length) issues.push({ level: 'error', text: 'Deux axes ont la même lettre.' });
   return issues;

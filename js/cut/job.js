@@ -31,6 +31,10 @@ export function defaultCut(piece) {
     },
     place: { x: null, w: null }, // null = centré sur la table
     sparAccess: {},      // clés d'aile (définies dans Préparation) : fente d'accès de chaque tube, par identifiant
+    // Broche rotative (machine 5 axes) : on = coupe en tournant le bloc ; sinon coupe normale sur la table.
+    // gap : espace entre les mors et la pièce ; rough : tours d'ébauche en spirale avant la finition ;
+    // step : pas angulaire (°) ; dx, dz : décalage de l'axe de rotation par rapport au centre de la pièce.
+    spindle: { on: false, gap: 10, rough: 0, step: 1, dx: 0, dz: 0 },
   };
 }
 
@@ -43,7 +47,13 @@ export function cutSettings(piece) {
     block: { ...d.block, ...(c.block || {}), offset: { ...d.block.offset, ...((c.block || {}).offset || {}) } },
     place: { ...d.place, ...(c.place || {}) },
     sparAccess: { ...d.sparAccess, ...(c.sparAccess || {}) },
+    spindle: { ...d.spindle, ...(c.spindle || {}) },
   };
+}
+
+/** Vrai si la pièce se coupe avec la broche rotative (machine 5 axes et broche activée pour la pièce). */
+export function usesSpindle(piece, machine) {
+  return !!machine && machine.type === '5axes' && !!cutSettings(piece).spindle.on;
 }
 
 // ------------------------------------------------------------------ matrices (column-major 4x4)
@@ -72,6 +82,7 @@ export function orientMatrix(cut) {
  */
 export function layoutJob(piece, machine) {
   const cut = cutSettings(piece);
+  if (machine && machine.type === '5axes' && cut.spindle.on) return layoutLathe(piece, machine, cut);
   const orient = orientMatrix(cut);
   const local = computeBounds(transformMesh(piece.mesh, orient));
   const B = cut.block;
@@ -104,6 +115,55 @@ export function layoutJob(piece, machine) {
   const pb = computeBounds(mesh);
 
   return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
+}
+
+/**
+ * Mode broche : le bloc (section carrée) est serré dans le mandrin, son axe sur l'axe de la broche.
+ * La pièce tourne autour d'un axe parallèle au fil passant par le centre de sa section (décalable : dx, dz).
+ * Retourne le même objet que layoutJob, avec lathe : { ax, az, rMax, swing, grip:[w0, w1], tailW, gap }.
+ */
+function layoutLathe(piece, m, cut) {
+  const orient = orientMatrix(cut);
+  const om = transformMesh(piece.mesh, orient);
+  const local = computeBounds(om);
+  const s = m.spindle, S = cut.spindle;
+  const cx = (local.min[0] + local.max[0]) / 2 + (S.dx || 0);
+  const cz = (local.min[2] + local.max[2]) / 2 + (S.dz || 0);
+  // Rayon de la pièce autour de l'axe de rotation
+  let rMax = 0;
+  const P = om.positions;
+  for (let i = 0; i < P.length; i += 3) rMax = Math.max(rMax, Math.hypot(P[i] - cx, P[i + 2] - cz));
+  const B = cut.block;
+  const side = 2 * (rMax + Math.max(2, B.margin));     // section carrée du bloc
+  const gap = Math.max(0, S.gap ?? 10);
+  const len = s.jaws + gap + local.size[1] + Math.max(5, B.marginEnds || 0);
+  const ax = s.x, az = s.y;
+  const blockMin = [ax - side / 2, s.w, az - side / 2];
+  const size = [side, len, side];
+  const block = { min: blockMin, max: blockMin.map((v, k) => v + size[k]), size };
+  const move = { x: ax - cx, w: s.w + s.jaws + gap - local.min[1], z: az - cz };
+  const matrix = mul(trans(move.x, move.w, move.z), orient);
+  const mesh = transformMesh(piece.mesh, matrix);
+  const pb = computeBounds(mesh);
+  const swing = (side / 2) * Math.SQRT2; // rayon balayé par les coins du bloc
+  const lathe = { ax, az, rMax, swing, grip: [s.w, s.w + s.jaws], tailW: block.max[1], gap };
+  return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], lathe, checks: checkLathe(block, pb, lathe, m, materials.resolve(cut.materialId), cut) };
+}
+
+function checkLathe(block, piece, L, m, mat, cut) {
+  const out = [];
+  const f = (v) => Math.round(v);
+  const s = m.spindle;
+  if (mat && mat.feed > m.feed.rapid) out.push({ level: 'warn', text: `La vitesse de coupe de « ${mat.name} » (${mat.feed} mm/min) dépasse la vitesse maxi de la machine : elle sera limitée à ${m.feed.rapid} mm/min.` });
+  if (block.max[1] > m.span + 0.01) out.push({ level: 'error', text: `Le bloc (${f(block.size[1])} mm, mors compris) dépasse le chariot droit : il faut ${f(block.max[1] - m.span)} mm de plus entre les chariots, ou une pièce plus courte.` });
+  if (L.az - L.swing < m.table.top - 0.01) out.push({ level: 'error', text: `Le bloc touche la table en tournant : ses coins balaient un rayon de ${f(L.swing)} mm, mais l’axe n’est qu’à ${f(L.az - m.table.top)} mm au-dessus de la table. Remonte l’axe de la broche ou réduis la marge.` });
+  if (L.az + L.rMax > m.travel.y + 0.01) out.push({ level: 'error', text: `La pièce (rayon ${f(L.rMax)} mm) dépasse la course Y au-dessus de l’axe : le fil ne monte pas assez haut.` });
+  else if (L.az + L.swing + 5 > m.travel.y) out.push({ level: 'warn', text: `Le fil ne peut pas passer au-dessus des coins du bloc en rotation (rayon ${f(L.swing)} mm) : il partira du haut de sa course, dans la mousse. Prends un bloc moins gros ou baisse l’axe.` });
+  if (block.size[0] > s.capacity + 0.01) out.push({ level: 'warn', text: `Le bloc (${f(block.size[0])} mm de côté) est plus gros que la capacité du mandrin (${f(s.capacity)} mm) : prévois un moyeu collé dans la mousse.` });
+  if (s.tail) out.push({ level: 'ok', text: `Contre-pointe : place-la en bout de bloc, à ${f(block.max[1])} mm du chariot gauche.` });
+  if ((cut.spindle.rough || 0) === 0 && L.swing - L.rMax > 40) out.push({ level: 'warn', text: `Beaucoup de mousse à enlever (${f(L.swing - L.rMax)} mm entre les coins du bloc et la pièce) : un tour d’ébauche en spirale soulage le fil.` });
+  if (!out.some((c) => c.level !== 'ok')) out.push({ level: 'ok', text: 'Le bloc tient dans le mandrin, tourne sans toucher la table, et la pièce est sous la course du fil.' });
+  return out;
 }
 
 function checkJob(block, piece, m, mat) {
