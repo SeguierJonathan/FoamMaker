@@ -39,7 +39,60 @@ export function sparPoint(axis, along, u, v) {
 }
 
 export const newSparId = () => 's' + Math.random().toString(36).slice(2, 8);
-export function makeSpar({ d, a, b, through = false }) { return { id: newSparId(), d, a, b, through }; }
+/**
+ * Clé d'aile : { id, n, shape, d, w, h, up, a, b, through }.
+ * n : numéro de la clé (le même sur tous les morceaux qu'elle traverse).
+ * shape : 'round' (diamètre d), 'square' (côté w) ou 'rect' (w le long de la corde, h dans l'épaisseur).
+ * up : direction de la hauteur h dans le repère des pièces (orientation d'une clé carrée ou rectangulaire).
+ */
+export function makeSpar({ d, a, b, through = false, shape = 'round', w, h, up, n }) {
+  const s = { id: newSparId(), n, shape, d, a, b, through };
+  if (shape !== 'round') { s.w = w; s.h = shape === 'square' ? w : h; s.up = up; }
+  return s;
+}
+
+/** Formes de clé proposées. */
+export const SPAR_SHAPES = [['round', 'Rond'], ['square', 'Carré'], ['rect', 'Rectangle']];
+const nf = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+/** Largeur (le long de la corde) et hauteur (dans l'épaisseur) de la section de la clé. */
+export function sparSize(s) {
+  if (s.shape === 'square') return { w: s.w, h: s.w };
+  if (s.shape === 'rect') return { w: s.w, h: s.h };
+  return { w: s.d, h: s.d };
+}
+/** « Ø 8,2 mm », « carré 10 mm », « 10 × 4 mm ». */
+export function sparText(s) {
+  if (s.shape === 'square') return `carré ${nf(s.w)} mm`;
+  if (s.shape === 'rect') return `${nf(s.w)} × ${nf(s.h)} mm`;
+  return `Ø ${nf(s.d)} mm`;
+}
+/** Pour les commentaires du G-code (sans accents). */
+function sparCode(s) {
+  if (s.shape === 'square') return `trou carre ${s.w} mm`;
+  if (s.shape === 'rect') return `trou rect. ${s.w} x ${s.h} mm`;
+  return `trou diam. ${s.d} mm`;
+}
+export const sparTitle = (s, i = 0) => `Clé d’aile ${s.n || i + 1}`;
+
+/** Donne un numéro aux clés qui n'en ont pas (même numéro pour un même identifiant). Retourne de nouvelles pièces. */
+export function numberSpars(pieces) {
+  const known = new Map();
+  let max = 0;
+  for (const p of pieces) for (const s of p.spars || []) if (s.n) { known.set(s.id, s.n); max = Math.max(max, s.n); }
+  return pieces.map((p) => (!(p.spars || []).some((s) => !s.n) ? p : {
+    ...p,
+    spars: p.spars.map((s) => {
+      if (s.n) return s;
+      if (!known.has(s.id)) known.set(s.id, ++max);
+      return { ...s, n: known.get(s.id) };
+    }),
+  }));
+}
+export function nextSparNumber(pieces) {
+  let max = 0;
+  for (const p of pieces) for (const s of p.spars || []) max = Math.max(max, s.n || 0);
+  return max + 1;
+}
 
 /** Applique une matrice 4x4 (colonnes) à un point. */
 export function applyPoint(m, p) {
@@ -49,10 +102,43 @@ export function applyPoint(m, p) {
     m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
   ];
 }
+/** Direction (sans la translation), normalisée. */
+export function applyDir(m, p) {
+  const v = [m[0] * p[0] + m[4] * p[1] + m[8] * p[2], m[1] * p[0] + m[5] * p[1] + m[9] * p[2], m[2] * p[0] + m[6] * p[1] + m[10] * p[2]];
+  const L = Math.hypot(...v) || 1;
+  return v.map((x) => x / L);
+}
 
-/** Les tubes suivent les transformations de la pièce (rotation, miroir…). `fresh` : nouveaux identifiants (copie miroir). */
-export function transformSpars(spars, m, fresh = false) {
-  return (spars || []).map((s) => ({ ...s, id: fresh ? newSparId() : s.id, a: applyPoint(m, s.a), b: applyPoint(m, s.b) }));
+/**
+ * Les tubes suivent les transformations de la pièce (rotation, miroir…).
+ * `ids` (copie miroir) : table ancien identifiant -> nouveau, partagée entre les pièces copiées pour qu'une même clé
+ * reste une seule clé sur tous les morceaux.
+ */
+export function transformSpars(spars, m, ids = null) {
+  return (spars || []).map((s) => {
+    let id = s.id, n = s.n;
+    if (ids) {
+      if (!ids.has(s.id)) ids.set(s.id, newSparId());
+      id = ids.get(s.id); n = undefined; // numérotée ensuite (numberSpars)
+    }
+    const o = { ...s, id, n, a: applyPoint(m, s.a), b: applyPoint(m, s.b) };
+    if (s.up) o.up = applyDir(m, s.up);
+    return o;
+  });
+}
+
+/** Vrai si le segment du tube traverse la boîte (pièce). */
+export function segmentHitsBox(s, bounds, pad = 0) {
+  let t0 = 0, t1 = 1;
+  for (let k = 0; k < 3; k++) {
+    const d = s.b[k] - s.a[k], lo = bounds.min[k] - pad, hi = bounds.max[k] + pad;
+    if (Math.abs(d) < 1e-12) { if (s.a[k] < lo || s.a[k] > hi) return false; continue; }
+    let u = (lo - s.a[k]) / d, v = (hi - s.a[k]) / d;
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v);
+    if (t1 < t0) return false;
+  }
+  return true;
 }
 
 /** Réunit des listes de tubes sans doublon (fusion de pièces). */
@@ -148,13 +234,21 @@ export function resolveTubes(job) {
   const tubes = [], notes = [];
   const wA = job.piece.min[1], wB = job.piece.max[1];
   (job.spars || []).forEach((s, i) => {
-    const name = `Clé d’aile ${i + 1}`;
+    const name = sparTitle(s, i);
     const a = applyPoint(job.matrix, s.a), b = applyPoint(job.matrix, s.b); // repère machine : x, w (le long du fil), hauteur
     const dw = b[1] - a[1];
     const tilt = Math.atan2(Math.hypot(b[0] - a[0], b[2] - a[2]), Math.abs(dw));
     const w0 = Math.min(a[1], b[1]), w1 = Math.max(a[1], b[1]);
     const overlap = Math.min(wB, w1) - Math.max(wA, w0);
-    const base = { index: i, id: s.id, d: s.d, access: (job.cut.sparAccess || {})[s.id] || 'te' };
+    // Section vue en bout (plan x, hauteur) : axes de la largeur (ew) et de la hauteur (eh)
+    const { w, h } = sparSize(s);
+    let eh = [0, 1];
+    if (s.shape && s.shape !== 'round' && s.up) {
+      const u = applyDir(job.matrix, s.up), L = Math.hypot(u[0], u[2]);
+      if (L > 1e-6) eh = [u[0] / L, u[2] / L];
+    }
+    const shape = { kind: s.shape === 'square' || s.shape === 'rect' ? 'rect' : 'round', w, h, eh, ew: [eh[1], -eh[0]] };
+    const base = { index: i, n: s.n || i + 1, id: s.id, d: s.d, shape, text: sparText(s), code: sparCode(s), access: (job.cut.sparAccess || {})[s.id] || 'te' };
     if (Math.abs(dw) < 1e-6 || tilt > MAX_TILT) {
       if (overlap > 0 || Math.abs(dw) < 1e-6) {
         notes.push({ level: 'error', text: `${name} : le tube n’est pas parallèle au fil. Oriente la pièce pour que l’axe du tube passe le long du fil (réglage Orientation).` });
@@ -183,11 +277,14 @@ export function resolveTubes(job) {
 export function planHoles(tubes, profiles, kerf, checks) {
   const out = [];
   for (const t of tubes) {
-    if (t.coverage === 'none' || !(t.d > 0)) continue;
-    const name = `Clé d’aile ${t.index + 1}`;
-    const r = t.d / 2, rho = r - kerf / 2; // le fil passe sur le rayon r - saignée/2
-    if (rho < 0.3) {
-      checks.push({ level: 'error', text: `${name} : un trou de Ø ${t.d} mm est trop petit pour une saignée de ${kerf} mm.` });
+    const sh = t.shape || { kind: 'round', w: t.d, h: t.d, ew: [1, 0], eh: [0, 1] };
+    if (t.coverage === 'none' || !(sh.w > 0) || !(sh.h > 0)) continue;
+    const name = sparTitle({ n: t.n }, t.index);
+    const text = t.text || `Ø ${t.d} mm`;
+    const round = sh.kind === 'round';
+    const r = round ? sh.w / 2 : Math.hypot(sh.w, sh.h) / 2, rho = r - kerf / 2; // le fil passe sur le rayon r - saignée/2
+    if (Math.min(sh.w, sh.h) / 2 - kerf / 2 < 0.3) {
+      checks.push({ level: 'error', text: `${name} : un trou ${text} est trop petit pour une saignée de ${kerf} mm.` });
       continue;
     }
     let ok = true;
@@ -198,9 +295,20 @@ export function planHoles(tubes, profiles, kerf, checks) {
         ok = false;
         continue;
       }
-      const wall = distanceToLoop(c, loop) - r;
+      // Mousse restante autour du trou : rond = distance au profil - rayon ; carré/rectangle = points du bord du trou
+      let wall;
+      if (round) wall = distanceToLoop(c, loop) - r;
+      else {
+        wall = Infinity;
+        for (const p of shapeOutline(c, sh, 0, 0, 1)) {
+          const tp = thicknessAt(loop, p.x);
+          const inside = tp && p.y >= tp.lo && p.y <= tp.hi;
+          const dd = distanceToLoop(p, loop);
+          wall = Math.min(wall, inside ? dd : -dd);
+        }
+      }
       if (wall < 0) {
-        checks.push({ level: 'error', text: `${name} : le trou de Ø ${t.d} mm sort du profil côté ${side} (épaisseur à cet endroit : ${f1(th.hi - th.lo)} mm). Réduis le diamètre ou déplace le tube.` });
+        checks.push({ level: 'error', text: `${name} : le trou ${text} sort du profil côté ${side} (épaisseur à cet endroit : ${f1(th.hi - th.lo)} mm). Réduis la section ou déplace le tube.` });
         ok = false;
       } else if (wall < MIN_WALL) {
         checks.push({ level: 'warn', text: `${name} : il ne reste que ${f1(wall)} mm de mousse autour du trou côté ${side} (au moins ${MIN_WALL} mm conseillés).` });
@@ -211,9 +319,57 @@ export function planHoles(tubes, profiles, kerf, checks) {
     const leMax = leadingEdgeMax(profiles.A);
     const toTE = leMax ? 'x-' : 'x+', toLE = leMax ? 'x+' : 'x-';
     const dir = t.access === 'top' ? 'top' : t.access === 'le' ? toLE : toTE;
-    out.push({ index: t.index, d: t.d, r, rho, A: { x: t.A.x, y: t.A.y }, B: { x: t.B.x, y: t.B.y }, dir, access: t.access });
+    out.push({ index: t.index, n: t.n || t.index + 1, d: t.d, r, rho, shape: sh, text, code: t.code || `trou diam. ${t.d} mm`, inset: kerf / 2,
+      A: { x: t.A.x, y: t.A.y }, B: { x: t.B.x, y: t.B.y }, dir, access: t.access });
   }
   return out;
+}
+
+/**
+ * Contour de la section du trou (vue en bout), réduit de `inset` (demi-saignée).
+ * Rond : n points depuis l'angle a0. Carré / rectangle : les coins, ou des points tous les `step` mm si step > 0.
+ */
+export function shapeOutline(c, sh, inset = 0, n = 40, step = 0) {
+  if (sh.kind === 'round') {
+    const r = sh.w / 2 - inset, pts = [];
+    for (let k = 0; k < n; k++) { const t = (k / n) * Math.PI * 2; pts.push({ x: c.x + Math.cos(t) * r, y: c.y + Math.sin(t) * r }); }
+    return pts;
+  }
+  const hw = sh.w / 2 - inset, hh = sh.h / 2 - inset;
+  const at = (u, v) => ({ x: c.x + u * sh.ew[0] + v * sh.eh[0], y: c.y + u * sh.ew[1] + v * sh.eh[1] });
+  const corners = [[hw, -hh], [hw, hh], [-hw, hh], [-hw, -hh]];
+  if (!(step > 0)) return corners.map(([u, v]) => at(u, v));
+  const pts = [];
+  for (let i = 0; i < 4; i++) {
+    const [u0, v0] = corners[i], [u1, v1] = corners[(i + 1) % 4];
+    const m = Math.max(1, Math.ceil(Math.hypot(u1 - u0, v1 - v0) / step));
+    for (let k = 0; k < m; k++) pts.push(at(u0 + ((u1 - u0) * k) / m, v0 + ((v1 - v0) * k) / m));
+  }
+  return pts;
+}
+
+/**
+ * Tour d'un trou carré ou rectangulaire : du point où la fente touche le trou, tous les coins, retour à ce point.
+ * Même nombre de points pour les deux faces (même forme, centres différents).
+ */
+export function rectRing(c, sh, inset, dir) {
+  const P = shapeOutline(c, sh, inset);
+  const d = dir === 'x+' ? [1, 0] : dir === 'x-' ? [-1, 0] : [0, 1];
+  let best = null;
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length];
+    const ex = q.x - p.x, ey = q.y - p.y;
+    const den = d[0] * ey - d[1] * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const t = ((p.x - c.x) * ey - (p.y - c.y) * ex) / den;   // distance le long de la fente
+    const s = ((p.x - c.x) * d[1] - (p.y - c.y) * d[0]) / den; // position sur le côté
+    if (t > 0 && s >= -1e-9 && s <= 1 + 1e-9 && (!best || t < best.t)) best = { i, t };
+  }
+  const X = { x: c.x + d[0] * best.t, y: c.y + d[1] * best.t };
+  const ring = [X];
+  for (let k = 1; k <= P.length; k++) ring.push(P[(best.i + k) % P.length]);
+  ring.push({ ...X });
+  return ring;
 }
 
 /** Points du cercle de coupe (rayon rho) en partant de l'angle d'arrivée de la fente. */

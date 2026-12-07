@@ -292,11 +292,20 @@ export class Viewer {
       const A = new THREE.Vector3(...t.a), B = new THREE.Vector3(...t.b);
       const len = A.distanceTo(B);
       if (len < 1e-6) continue;
+      const Y = B.clone().sub(A).normalize();
+      // Clé carrée / rectangulaire : boîte de largeur w et de hauteur h (direction `up`) ; sinon cylindre de rayon r
+      const up = t.up ? new THREE.Vector3(...t.up) : null;
+      const Z = up ? up.sub(Y.clone().multiplyScalar(up.dot(Y))) : null;
+      const rect = t.w && t.h && Z && Z.lengthSq() > 1e-9;
       const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(t.r, t.r, len, 28, 1),
+        rect ? new THREE.BoxGeometry(t.w, len, t.h) : new THREE.CylinderGeometry(t.r, t.r, len, 28, 1),
         new THREE.MeshStandardMaterial({ color: t.color, roughness: 0.4, metalness: 0.3, transparent: true, opacity: t.opacity ?? 0.85, depthTest: false }));
       mesh.position.copy(A).add(B).multiplyScalar(0.5);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+      if (rect) {
+        Z.normalize();
+        const X = new THREE.Vector3().crossVectors(Y, Z);
+        mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+      } else mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), Y);
       mesh.renderOrder = 8;
       this.tubes.add(mesh);
     }

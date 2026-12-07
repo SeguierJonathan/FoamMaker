@@ -5,6 +5,8 @@
 // Le JSON décrit le projet ; les maillages (Float64 / Uint32) sont stockés en binaire brut,
 // référencés par { offset, length } (en nombre d'éléments) depuis le JSON.
 
+import { numberSpars } from '../cut/spars.js';
+
 export const PROJECT_EXT = '.foam';
 const MAGIC = 'FMKP';
 const VERSION = 1;
@@ -93,7 +95,7 @@ export async function decodeProject(buffer) {
     data: json.data || {},
     savedAt: json.savedAt,
     groups: (json.groups || []).map((g) => ({ id: g.id, name: g.name, color: g.color })),
-    pieces: (json.pieces || []).map((p) => ({
+    pieces: numberSpars((json.pieces || []).map((p) => ({
       name: p.name,
       color: p.color,
       source: p.source ?? p.group ?? '', // « group » : ancien nom du champ
@@ -102,6 +104,6 @@ export async function decodeProject(buffer) {
       cut: p.cut || null,
       spars: Array.isArray(p.spars) ? p.spars : [],
       mesh: { positions: f64(p.positions), indices: u32(p.indices) },
-    })),
+    }))), // anciens projets : les clés reçoivent un numéro
   };
 }

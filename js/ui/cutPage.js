@@ -11,7 +11,7 @@ import { openMaterialsDialog } from './materialsDialog.js';
 import { computePath, pathSettings, formatDuration } from '../cut/path.js';
 import { current } from '../cut/current.js';
 import { cutSettings, defaultCut, layoutJob, worstLevel } from '../cut/job.js';
-import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT } from '../cut/spars.js';
+import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparTitle, sparText } from '../cut/spars.js';
 import { sparMeshes } from './sparView.js';
 
 const ACCENT = '#f26b0f';
@@ -237,7 +237,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         const acc = (c.sparAccess || {})[s.id] || 'te';
         const hole = path.holes && path.holes.find((x) => x.index === i);
         return h('div', { class: 'op-row' },
-          h('b', {}, `Clé d’aile ${i + 1} · Ø ${fmt(s.d)} mm`),
+          h('b', {}, `${sparTitle(s, i)} · ${sparText(s)}`),
           h('p', { class: 'hint small' }, `${s.through ? 'Tube traversant' : 'Longueur définie'} : ${state[t.coverage]}.`),
           t.coverage === 'none' ? null : h('div', { class: 'field' }, h('span', {}, 'Fente d’accès'),
             segmented(SPAR_ACCESS, acc, (v) => update((cc) => { cc.sparAccess = { ...(cc.sparAccess || {}), [s.id]: v }; }, 'Fente de la clé d’aile'))),
@@ -247,7 +247,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       const list = p.spars || [];
       toolsEl.append(sec('Clé d’aile (tube de carbone)', 'cursor',
         list.length
-          ? h('p', { class: 'hint small' }, 'Le fil entre par une fente, fait le tour du trou et ressort par la même fente : on la rebouche à la colle, tube en place. Les trous sont coupés avant le contour. Position, diamètre et étendue se règlent dans Préparation.')
+          ? h('p', { class: 'hint small' }, 'Le fil entre par une fente, fait le tour du trou et ressort par la même fente : on la rebouche à la colle, clé en place. Les trous sont coupés avant le contour. Position, forme, taille et étendue se règlent dans Préparation.')
           : h('p', { class: 'hint small' }, 'Aucune clé d’aile sur cette pièce. Pour percer un trou pour un tube de carbone, sélectionne la pièce (ou tous les morceaux de l’aile) dans Préparation et utilise l’outil « Clé d’aile ».'),
         ...list.map(row)));
     }

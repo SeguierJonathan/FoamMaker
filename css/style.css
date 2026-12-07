@@ -608,6 +608,10 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .ops-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
 .op-row { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .op-row.static { flex-direction: row; gap: 8px; font-size: 12.5px; padding: 6px 8px; }
+.op-row.spar-row .grow { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.op-row.spar-row.on { border-color: var(--accent); }
+.op-row.spar-row .btn { padding: 3px 8px; font-size: 12px; }
+.spar-more { border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .op-head { display: flex; align-items: center; gap: 6px; }
 .op-head b { flex: 1; }
 .row.wrap { flex-wrap: wrap; gap: 6px; }

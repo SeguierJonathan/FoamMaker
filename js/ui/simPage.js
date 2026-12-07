@@ -14,6 +14,7 @@ import { layoutJob, worstLevel } from '../cut/job.js';
 import { current } from '../cut/current.js';
 import { cssVar } from './theme.js';
 import { sparMeshes } from './sparView.js';
+import { shapeOutline } from '../cut/spars.js';
 
 const CUT = '#ff3b1f';     // fil chaud / tracé coupé
 const KERF = '#8f2a17';    // surface de la saignée dans la mousse
@@ -94,7 +95,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
           h('div', { class: 'sim-facts' },
             fact('Matériau', mat.name),
             fact('Mode', path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette'),
-            path.holes && path.holes.length ? fact('Clé d’aile', path.holes.map((x) => `Ø ${fmt(x.d)}`).join(' · ')) : null,
+            path.holes && path.holes.length ? fact('Clé d’aile', path.holes.map((x) => x.text || `Ø ${fmt(x.d)}`).join(' · ')) : null,
             fact('Coupe', `${fmt(path.length)} mm`),
             fact('Vitesse', `${path.feed} mm/min`),
             fact('Saignée', `${path.kerf} mm`),
@@ -413,7 +414,10 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
         const c = hl[side === 'a' ? 'A' : 'B'];
         const cut = k >= runs[hl.cycle][1];
         ctx.beginPath();
-        ctx.arc(X(c.x), Y(c.y), hl.r * s, 0, Math.PI * 2);
+        if (hl.shape && hl.shape.kind === 'rect') {
+          shapeOutline(c, hl.shape).forEach((q, i) => (i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y))));
+          ctx.closePath();
+        } else ctx.arc(X(c.x), Y(c.y), hl.r * s, 0, Math.PI * 2);
         ctx.fillStyle = cut ? 'rgba(20,22,26,0.85)' : 'rgba(20,22,26,0.12)';
         ctx.fill();
         ctx.strokeStyle = '#2b2f36';

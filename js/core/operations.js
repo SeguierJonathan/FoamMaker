@@ -139,12 +139,13 @@ export function mirrorCopies(pieces, axis) {
   const shift = [0, 0, 0];
   shift[AXIS_INDEX[axis]] = b.size[AXIS_INDEX[axis]] + Math.max(20, b.size[AXIS_INDEX[axis]] * 0.1);
   const t = translationMatrix(shift);
+  const ids = new Map(); // une même clé sur plusieurs morceaux reste une seule clé (nouvel identifiant commun)
   return pieces.map((p) => makePiece({
     name: `${p.name} (miroir)`,
     mesh: transformMesh(transformMesh(p.mesh, m), t),
     color: nextColor(),
     source: p.source,
     groupId: p.groupId,
-    spars: transformSpars(transformSpars(p.spars, m, true), t), // le miroir de la clé suit le miroir de l'aile
+    spars: transformSpars(transformSpars(p.spars, m, ids), t), // le miroir de la clé suit le miroir de l'aile
   }));
 }

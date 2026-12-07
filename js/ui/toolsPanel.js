@@ -6,7 +6,7 @@ import { meshToStl, downloadBlob, safeFileName } from '../io/stl.js';
 import { newGroupFromSelection } from './piecesPanel.js';
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
 import { sectionLoops, outerLoop } from '../geometry/section.js';
-import { makeSpar, sparPoint, sparCenter, sparFrame, fromSparFrame, clipToBounds, ORDER, OTHER_NAMES, THROUGH_EXTRA } from '../cut/spars.js';
+import { makeSpar, sparPoint, sparCenter, sparFrame, fromSparFrame, clipToBounds, segmentHitsBox, numberSpars, nextSparNumber, sparText, sparTitle, sparSize, SPAR_SHAPES, ORDER, OTHER_NAMES, THROUGH_EXTRA } from '../cut/spars.js';
 
 const AXIS_I = { x: 0, y: 1, z: 2 };
 
@@ -14,7 +14,8 @@ const AXIS_I = { x: 0, y: 1, z: 2 };
 const params = {
   open: 'cut',
   // clé d'aile : axe du tube, position (u, v) sur les deux autres axes, étendue, calage sur la corde
-  spar: { key: '', axis: null, d: 8.2, pu: null, pv: null, mode: 'through', from: null, to: null, pct: 30, vert: 50, end: 'min' },
+  // forme : rond (d), carré (w), rectangle (w le long de la corde, h dans l'épaisseur, tilt = inclinaison autour du tube)
+  spar: { key: '', axis: null, shape: 'round', d: 8.2, w: 10.2, h: 4.2, tilt: 0, pu: null, pv: null, mode: 'through', from: null, to: null, pct: 30, vert: 50, end: 'min' },
   cut: { axis: 'x', pos: null, tiltA: 0, tiltB: 0 },
   divide: { axis: 'x', mode: 'max', count: 2, maxLen: parseFloat(localStorage.getItem('fm.maxLen')) || 1000 },
 };
@@ -162,8 +163,36 @@ export function createToolsPanel(root, viewer) {
     const through = sp.mode === 'through';
     const lo = through ? b.min[k] - THROUGH_EXTRA : b.min[k] + sp.from;
     const hi = through ? b.max[k] + THROUGH_EXTRA : b.min[k] + sp.to;
-    return { d: sp.d, a: sparPoint(sp.axis, lo, sp.pu, sp.pv), b: sparPoint(sp.axis, hi, sp.pu, sp.pv), through };
+    const t = (sp.tilt * Math.PI) / 180;
+    const up = fromSparFrame(sp.axis, [Math.sin(t), 0, Math.cos(t)]); // hauteur de la clé : dans l'épaisseur du profil
+    return { shape: sp.shape, d: sp.d, w: sp.w, h: sp.h, up, a: sparPoint(sp.axis, lo, sp.pu, sp.pv), b: sparPoint(sp.axis, hi, sp.pu, sp.pv), through };
   }
+
+  /** Données d'affichage d'une clé (tube rond ou boîte). */
+  const tubeView = (s) => {
+    const { w, h } = sparSize(s);
+    return s.shape === 'square' || s.shape === 'rect' ? { r: w / 2, w, h, up: s.up } : { r: s.d / 2 };
+  };
+
+  /** Pièces visibles hors de `ids` que le segment traverse. */
+  const crossedBy = (s, ids) => store.pieces.filter((p) => p.visible && !ids.has(p.id) && segmentHitsBox(s, ops.boundsOf(p.mesh), 0.5));
+
+  /** Toutes les clés du projet : { s, pieces:[ids] } par identifiant, dans l'ordre des numéros. */
+  function projectSpars() {
+    const byId = new Map();
+    for (const p of store.pieces) for (const s of p.spars || []) {
+      if (!byId.has(s.id)) byId.set(s.id, { s, ids: new Set() });
+      byId.get(s.id).ids.add(p.id);
+    }
+    return [...byId.values()].sort((x, y) => (x.s.n || 0) - (y.s.n || 0));
+  }
+
+  const addSparTo = (spar, ids, label = 'Clé d’aile') => store.commit(label, () => {
+    store.pieces = store.pieces.map((p) => (ids.has(p.id) && !(p.spars || []).some((x) => x.id === spar.id) ? { ...p, spars: [...(p.spars || []), structuredClone(spar)] } : p));
+  });
+  const removeSparFrom = (spar, ids, label = 'Clé d’aile') => store.commit(label, () => {
+    store.pieces = store.pieces.map((p) => (ids.has(p.id) ? { ...p, spars: (p.spars || []).filter((x) => x.id !== spar.id) } : p));
+  });
 
   /** Position du tube d'après la corde : profil à l'extrémité choisie de la sélection, calculé comme à la découpe. */
   function calibrate(sel, b) {
@@ -191,7 +220,12 @@ export function createToolsPanel(root, viewer) {
   function sparBody(sel, b) {
     const sp = params.spar;
     const selKey = sel.map((p) => p.id).join(',');
-    if (sp.key !== selKey) Object.assign(sp, { key: selKey, axis: null, pu: null, pv: null, from: null, to: null }); // nouvelle sélection
+    if (sp.key !== selKey) {
+      // Autre sélection : on garde le réglage si elle reprend des morceaux de la précédente (ajout de morceaux)
+      const prev = new Set(sp.key.split(','));
+      const keep = sel.some((p) => prev.has(String(p.id)));
+      Object.assign(sp, keep ? { key: selKey, from: null, to: null } : { key: selKey, axis: null, pu: null, pv: null, from: null, to: null });
+    }
     if (!sp.axis) sp.axis = ['x', 'y', 'z'][b.size.indexOf(Math.max(...b.size))]; // le tube suit la plus grande dimension : l'envergure
     const k = AXIS_I[sp.axis], [iu, iv] = ORDER[sp.axis], names = OTHER_NAMES[sp.axis];
     if (sp.pu === null) { sp.pu = round(b.center[iu]); sp.pv = round(b.center[iv]); }
@@ -204,11 +238,24 @@ export function createToolsPanel(root, viewer) {
     };
     const rebuild = () => { lastKey = ''; render(); };
 
+    const sizeFields = sp.shape === 'round'
+      ? [field('Diamètre du trou', sp.d, (v) => { sp.d = Math.max(0.5, v); }, { step: 0.1, hint: 'Tube + un peu de jeu (ex. tube Ø 8 → 8,2 mm)' })]
+      : sp.shape === 'square'
+        ? [field('Côté du trou', sp.w, (v) => { sp.w = Math.max(0.5, v); }, { step: 0.1, hint: 'Clé + un peu de jeu (ex. clé de 10 mm → 10,2 mm)' })]
+        : [h('div', { class: 'grid2' },
+          field('Largeur (corde)', sp.w, (v) => { sp.w = Math.max(0.5, v); }, { step: 0.1, hint: 'Le long de la corde du profil, jeu compris' }),
+          field('Hauteur (épaisseur)', sp.h, (v) => { sp.h = Math.max(0.5, v); }, { step: 0.1, hint: 'Dans l’épaisseur du profil, jeu compris' }))];
+    if (sp.shape !== 'round') {
+      sizeFields.push(field('Inclinaison de la clé', sp.tilt, (v) => { sp.tilt = Math.max(-45, Math.min(45, v)); }, { unit: '°', step: 1, hint: 'Rotation de la section autour de l’axe du tube (0° = côtés alignés sur la corde et l’épaisseur)' }));
+    }
+
     const items = [
-      h('p', { class: 'hint small' }, 'Un tube droit, parallèle à l’axe choisi (en général le long de l’aile). Définis-le ici une fois pour tous les morceaux sélectionnés : ils auront des trous alignés, même sur une aile en V ou en flèche. Chaque morceau cuit ensuite son trou page Découpe, avec une fente d’accès.'),
-      h('div', { class: 'field' }, h('span', {}, 'Axe du tube'),
+      h('p', { class: 'hint small' }, 'Une clé droite, parallèle à l’axe choisi (en général le long de l’aile). Sélectionne tous les morceaux de l’aile (Ctrl + clic) : une seule clé les traverse tous, trous alignés, même sur une aile en V ou en flèche. Chaque morceau découpe ensuite son trou page Découpe, avec une fente d’accès.'),
+      h('div', { class: 'field' }, h('span', {}, 'Axe de la clé'),
         segmented([['x', 'X'], ['y', 'Y'], ['z', 'Z']], sp.axis, (a) => { sp.axis = a; sp.pu = null; sp.from = null; rebuild(); })),
-      field('Diamètre du trou', sp.d, (v) => { sp.d = Math.max(0.5, v); }, { step: 0.1, hint: 'Tube + un peu de jeu (ex. tube Ø 8 → 8,2 mm)' }),
+      h('div', { class: 'field' }, h('span', {}, 'Forme'),
+        segmented(SPAR_SHAPES, sp.shape, (v) => { sp.shape = v; rebuild(); })),
+      ...sizeFields,
       h('div', { class: 'grid2' },
         field(`Position ${names[0]}`, sp.pu, (v) => { sp.pu = v; }, { hint: `Coordonnée ${names[0]} de l’axe du tube (repère de la vue 3D)` }),
         field(`Position ${names[1]}`, sp.pv, (v) => { sp.pv = v; }, { hint: `Coordonnée ${names[1]} de l’axe du tube (repère de la vue 3D)` })),
@@ -236,28 +283,45 @@ export function createToolsPanel(root, viewer) {
       items.push(h('p', { class: 'hint small' }, 'Le tube passe dans tous les morceaux sélectionnés, d’un bout à l’autre.'));
     }
 
+    const selIds = new Set(sel.map((p) => p.id));
+    // Morceaux non sélectionnés que la nouvelle clé traverse aussi : on propose de les inclure
+    const draft = draftSpar(b);
+    const others = draft ? crossedBy(draft, selIds) : [];
+    if (others.length) {
+      items.push(h('div', { class: 'spar-more' },
+        h('p', { class: 'hint small' }, `La clé traverse aussi ${others.length} autre${others.length > 1 ? 's' : ''} pièce${others.length > 1 ? 's' : ''} non sélectionnée${others.length > 1 ? 's' : ''} (${others.map((p) => p.name).join(', ')}).`),
+        h('button', { class: 'btn block', onclick: () => { store.select([...selIds, ...others.map((p) => p.id)], 'replace'); } },
+          icon('plus'), `Les inclure dans la sélection`)));
+    }
+
     items.push(h('button', { class: 'btn primary block', onclick: () => {
       const d = draftSpar(b);
       if (!d) return;
-      const ids = new Set(sel.map((p) => p.id));
-      const spar = makeSpar(d);
-      store.commit('Clé d’aile', () => { store.pieces = store.pieces.map((p) => (ids.has(p.id) ? { ...p, spars: [...(p.spars || []), spar] } : p)); });
-      toast(`Clé d’aile ajoutée à ${sel.length} pièce${sel.length > 1 ? 's' : ''}. Règle la fente d’accès page Découpe.`);
-    } }, icon('plus'), `Ajouter à ${sel.length > 1 ? `les ${sel.length} pièces` : 'la pièce'}`));
+      const spar = makeSpar({ ...d, n: nextSparNumber(store.pieces) });
+      addSparTo(spar, selIds);
+      toast(`${sparTitle(spar)} (${sparText(spar)}) créée sur ${sel.length} pièce${sel.length > 1 ? 's' : ''}. Règle la fente d’accès page Découpe.`);
+    } }, icon('plus'), sel.length > 1 ? `Créer une clé sur les ${sel.length} pièces` : 'Créer la clé sur la pièce'));
 
-    // Tubes déjà définis sur la sélection
-    const seen = new Map();
-    for (const p of sel) for (const s of p.spars || []) if (!seen.has(s.id)) seen.set(s.id, { s, n: 0 });
-    for (const p of sel) for (const s of p.spars || []) seen.get(s.id).n++;
-    if (seen.size) {
-      items.push(h('div', { class: 'ops-list' }, ...[...seen.values()].map(({ s, n }, i) => {
+    // Toutes les clés du projet : une clé = un seul tube, partagé par plusieurs morceaux
+    const all = projectSpars();
+    if (all.length) {
+      items.push(h('div', { class: 'field' }, h('span', {}, 'Clés d’aile du projet')));
+      items.push(h('div', { class: 'ops-list' }, ...all.map(({ s, ids }, i) => {
         const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]);
-        return h('div', { class: 'op-row static' }, h('b', {}, `${i + 1}.`),
-          h('span', { class: 'grow' }, `Tube Ø ${fmt(s.d)} mm · ${s.through ? 'traverse tout' : `longueur ${fmt(L)} mm`} · ${n} pièce${n > 1 ? 's' : ''}`),
-          h('button', { class: 'icon-btn', title: 'Retirer ce tube des pièces sélectionnées', onclick: () => {
-            const ids = new Set(sel.map((p) => p.id));
-            store.commit('Clé d’aile', () => { store.pieces = store.pieces.map((p) => (ids.has(p.id) ? { ...p, spars: (p.spars || []).filter((x) => x.id !== s.id) } : p)); });
-          } }, icon('trash')));
+        const inSel = sel.filter((p) => ids.has(p.id)).length;
+        const missing = sel.filter((p) => !ids.has(p.id));
+        const crossed = crossedBy(s, ids);
+        const names = store.pieces.filter((p) => ids.has(p.id)).map((p) => p.name);
+        const btns = [];
+        if (missing.length) btns.push(h('button', { class: 'btn', title: 'Ajoute cette clé aux pièces sélectionnées qui ne l’ont pas : le trou y sera aligné', onclick: () => addSparTo(s, new Set(missing.map((p) => p.id)), 'Étendre la clé d’aile') }, `+ sélection (${missing.length})`));
+        if (crossed.length) btns.push(h('button', { class: 'btn', title: `Ajoute cette clé aux pièces qu’elle traverse : ${crossed.map((p) => p.name).join(', ')}`, onclick: () => addSparTo(s, new Set(crossed.map((p) => p.id)), 'Étendre la clé d’aile') }, `+ pièces traversées (${crossed.length})`));
+        btns.push(h('button', { class: 'btn', title: 'Sélectionne les pièces qui portent cette clé', onclick: () => store.select([...ids], 'replace') }, 'Sélectionner'));
+        if (inSel) btns.push(h('button', { class: 'icon-btn', title: 'Retirer cette clé des pièces sélectionnées', onclick: () => removeSparFrom(s, selIds) }, icon('trash')));
+        return h('div', { class: 'op-row static spar-row' + (inSel ? ' on' : '') },
+          h('div', { class: 'grow' },
+            h('b', {}, `${sparTitle(s, i)} · ${sparText(s)}`),
+            h('div', { class: 'hint small', title: names.join(', ') }, `${s.through ? 'traverse tout' : `longueur ${fmt(L)} mm`} · ${ids.size} pièce${ids.size > 1 ? 's' : ''}${inSel ? ` (dont ${inSel} sélectionnée${inSel > 1 ? 's' : ''})` : ''}`),
+            h('div', { class: 'btn-row' }, ...btns)));
       })));
     }
     return items;
@@ -278,14 +342,14 @@ export function createToolsPanel(root, viewer) {
     for (const { s, bounds } of byId.values()) {
       const bb = { min: [0, 1, 2].map((i) => Math.min(...bounds.map((x) => x.min[i]))), max: [0, 1, 2].map((i) => Math.max(...bounds.map((x) => x.max[i]))) };
       const seg = clipToBounds(s, bb);
-      if (seg) list.push({ ...seg, r: s.d / 2, color: '#1f2227', opacity: 0.85 });
+      if (seg) list.push({ ...seg, ...tubeView(s), color: '#1f2227', opacity: 0.85 });
     }
     const sel = store.selected();
     if (params.open === 'spar' && sel.length) {
       const b = ops.selectionBounds(sel);
       const d = draftSpar(b);
       const seg = d && clipToBounds(d, b, d.through ? 10 : 0);
-      if (seg) list.push({ ...seg, r: d.d / 2, color: '#f26b0f', opacity: 0.75 });
+      if (seg) list.push({ ...seg, ...tubeView(d), color: '#f26b0f', opacity: 0.75 });
     }
     viewer.setTubes(list);
   }
@@ -313,7 +377,7 @@ export function createToolsPanel(root, viewer) {
         class: 'btn',
         onclick: () => run('Miroir', async () => {
           const copies = ops.mirrorCopies(sel, a);
-          store.commit('Miroir', () => { store.pieces.push(...copies); store.selection = new Set(copies.map((p) => p.id)); });
+          store.commit('Miroir', () => { store.pieces = numberSpars([...store.pieces, ...copies]); store.selection = new Set(copies.map((p) => p.id)); });
         }),
       }, `Miroir ${a.toUpperCase()}`))));
     return [...rows, ground, mirror];

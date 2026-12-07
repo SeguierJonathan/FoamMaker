@@ -12,7 +12,7 @@
 import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, distanceToLoop } from '../geometry/section.js';
 import { prepareProfiles } from '../geometry/loft.js';
 import { materials } from './materials.js';
-import { planHoles, holeRing, ringSegments, resolveTubes } from './spars.js';
+import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spars.js';
 
 export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front' };
 
@@ -200,8 +200,13 @@ function build(job, machine, mat, ps) {
       if (side === 'top') return { x: c.x, y: safeY };
       return { x: sign > 0 ? blk.max[0] + ps.lead : blk.min[0] - ps.lead, y: c.y };
     };
-    const n = ringSegments(hl.rho);
-    const ringA = holeRing(hl.A, hl.rho, hl.dir, n), ringB = holeRing(hl.B, hl.rho, hl.dir, n);
+    let ringA, ringB;
+    if (hl.shape.kind === 'rect') {
+      ringA = rectRing(hl.A, hl.shape, hl.inset, hl.dir); ringB = rectRing(hl.B, hl.shape, hl.inset, hl.dir);
+    } else {
+      const n = ringSegments(hl.rho);
+      ringA = holeRing(hl.A, hl.rho, hl.dir, n); ringB = holeRing(hl.B, hl.rho, hl.dir, n);
+    }
     const st = { a: startOf(hl.A), b: startOf(hl.B), side };
     if (side === 'top' && safeY < blk.max[2] + 2) {
       checks.push({ level: 'error', text: `Clé d’aile ${hl.index + 1} : le fil ne peut pas entrer par le dessus (course Y trop courte).` });
@@ -209,7 +214,7 @@ function build(job, machine, mat, ps) {
     const pts = ringA.map((p, k) => [p, ringB[k]]);
     pts.unshift([ringA[0], ringB[0]]);   // arrive au trou par la fente
     pts.push([st.a, st.b]);              // ressort par la même fente
-    cycle(st, pts, `cle d'aile ${hl.index + 1} : trou diam. ${hl.d} mm`);
+    cycle(st, pts, `cle d'aile ${hl.n} : ${hl.code}`);
     holeOut.push({ ...hl, cycle: cuts.length - 1, side });
   }
 
