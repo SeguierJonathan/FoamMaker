@@ -460,19 +460,25 @@ export class Viewer {
     // Dessus / dessous en mode machine : texte tourné pour être lisible avec la face avant en bas de l'écran
     const rot = machine ? [0, 0, -Math.PI / 2, Math.PI / 2, 0, 0] : [0, 0, 0, 0, 0, 0];
     const dark = this.theme === THEMES.dark;
-    const mats = faces.map((txt, i) => new THREE.MeshBasicMaterial({ map: cubeFaceTexture(txt, dark, rot[i]) }));
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mats);
+    const mats = faces.map((txt, i) => new THREE.MeshLambertMaterial({ map: cubeFaceTexture(txt, dark, rot[i]) }));
+    // Cube aux arêtes arrondies : les arrondis prennent la lumière et dessinent le contour
+    const cube = new THREE.Mesh(roundedBoxGeometry(CUBE_ROUND, 40), mats);
     cube.rotation.x = Math.PI / 2;
     this.cubeScene.add(cube);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry), new THREE.LineBasicMaterial({ color: dark ? 0x5b6472 : 0x8a929e }));
-    edges.rotation.x = Math.PI / 2;
-    this.cubeScene.add(edges);
+    // Éclairage doux venant de la caméra du cube
+    if (!this.cubeCamera) {
+      this.cubeCamera = new THREE.OrthographicCamera(-0.8, 0.8, 0.8, -0.8, 0.1, 10);
+      const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+      sun.position.set(-0.4, 0.6, 1);
+      this.cubeCamera.add(sun);
+    }
+    this.cubeScene.add(this.cubeCamera);
+    this.cubeScene.add(new THREE.AmbientLight(0xffffff, 1.9));
     // Repère de survol : petit disque sur la zone visée (face, arête ou coin)
-    this.cubeHover = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: ACCENT, depthTest: false, transparent: true, opacity: 0.9 }));
+    this.cubeHover = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), new THREE.MeshBasicMaterial({ color: ACCENT, depthTest: false, transparent: true, opacity: 0.9 }));
     this.cubeHover.visible = false;
     this.cubeScene.add(this.cubeHover);
     this.cube = cube;
-    this.cubeCamera = this.cubeCamera || new THREE.OrthographicCamera(-0.8, 0.8, 0.8, -0.8, 0.1, 10);
   }
 
   /** Zone du cube dans le canevas (pixels CSS, origine en haut à gauche). */
@@ -494,7 +500,9 @@ export class Viewer {
     if (!hit) return { inside: true, dir: null };
     const p = hit.point;
     const dir = [p.x, p.y, p.z].map((c) => (Math.abs(c) > 0.3 ? Math.sign(c) : 0));
-    return { inside: true, dir, point: dir.map((c, i) => (c ? c * 0.5 : 0)) };
+    // Repère posé sur la surface arrondie (centre de face, milieu d'arête ou coin)
+    const n = Math.hypot(...dir) || 1;
+    return { inside: true, dir, point: dir.map((c) => c * (0.5 - CUBE_ROUND) + (c / n) * CUBE_ROUND) };
   }
 
   // ------------------------------------------------------------------ sélection
@@ -511,6 +519,13 @@ export class Viewer {
       if (on) this.cubeHover.position.set(...pick.point);
       el.style.cursor = on ? 'pointer' : '';
     });
+    // Double-clic sur le cube : vue opposée à celle cliquée (le cube a tourné entre les deux clics : on garde le premier)
+    el.addEventListener('dblclick', () => {
+      const c = this.lastCube;
+      if (!c || performance.now() - c.t > 600) return;
+      this.lastCube = null;
+      this.orientTo(c.dir.map((v) => -v));
+    });
     el.addEventListener('pointerleave', () => { if (this.cubeHover) this.cubeHover.visible = false; el.style.cursor = ''; });
     el.addEventListener('pointerup', (e) => {
       if (!down || down.button !== 0) return;
@@ -519,7 +534,7 @@ export class Viewer {
       if (moved > 4) return;
       // Clic sur le cube : vue correspondante (face, arête ou coin)
       const pick = this.cubePick(e.clientX, e.clientY);
-      if (pick) { if (pick.dir) this.orientTo(pick.dir); return; }
+      if (pick) { if (pick.dir) { this.orientTo(pick.dir); this.lastCube = { dir: pick.dir, t: performance.now() }; } return; }
       if (!this.onPick) return;
       const rect = el.getBoundingClientRect();
       const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
@@ -535,6 +550,26 @@ function niceStep(x) {
   const p = Math.pow(10, Math.floor(Math.log10(x)));
   const m = x / p;
   return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+
+const CUBE_ROUND = 0.14; // rayon des arrondis du cube de vues (cube de côté 1)
+
+/**
+ * Cube de côté 1 aux arêtes arrondies (rayon r), mêmes faces, groupes et coordonnées de texture que BoxGeometry.
+ * Chaque sommet est ramené dans le cube intérieur (demi-côté 0,5 - r) puis repoussé de r : arêtes et coins en quart de cylindre / de sphère.
+ */
+function roundedBoxGeometry(r, seg) {
+  const g = new THREE.BoxGeometry(1, 1, 1, seg, seg, seg);
+  const pos = g.attributes.position, nor = g.attributes.normal;
+  const h = 0.5 - r, p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    q.set(THREE.MathUtils.clamp(p.x, -h, h), THREE.MathUtils.clamp(p.y, -h, h), THREE.MathUtils.clamp(p.z, -h, h));
+    const n = p.clone().sub(q).normalize();
+    pos.setXYZ(i, q.x + n.x * r, q.y + n.y * r, q.z + n.z * r);
+    nor.setXYZ(i, n.x, n.y, n.z);
+  }
+  return g;
 }
 
 /** Face du cube de vues : fond clair, libellé centré (rot : rotation du texte en radians, sens horaire). */

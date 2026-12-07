@@ -134,6 +134,21 @@ document.querySelectorAll('[data-sim-show]').forEach((b) => b.addEventListener('
 document.querySelectorAll('#steps .step').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) showSection(b.dataset.step); }));
 document.querySelectorAll('[data-cut-view]').forEach((b) => b.addEventListener('click', () => cutPage.setView(b.dataset.cutView)));
 document.querySelectorAll('[data-machine-view]').forEach((b) => b.addEventListener('click', () => machinePage.setView(b.dataset.machineView)));
+// Double-clic sur Face / Dessus / Droite : vue opposée (Arrière / Dessous / Gauche), le bouton garde son nom
+const OPPOSITE_VIEW = { face: 'arriere', dessus: 'dessous', droite: 'gauche' };
+function bindOppositeView(key, apply) {
+  document.querySelectorAll(`[data-${key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}]`).forEach((b) => {
+    const opp = OPPOSITE_VIEW[b.dataset[key]];
+    if (!opp) return;
+    b.title = `${b.title ? b.title + ' · ' : ''}Double-clic : vue opposée`;
+    b.addEventListener('dblclick', () => apply(opp));
+  });
+}
+bindOppositeView('toolsView', (n) => toolsPage.setView(n));
+bindOppositeView('ctlView', (n) => controlPage.setView(n));
+bindOppositeView('simView', (n) => simPage.setView(n));
+bindOppositeView('cutView', (n) => cutPage.setView(n));
+bindOppositeView('machineView', (n) => machinePage.setView(n));
 
 // Perspective / parallèle : un seul réglage pour toutes les vues, mémorisé
 function setProjection(mode) {
@@ -196,6 +211,7 @@ $('btn-loft').addEventListener('click', () => openLoftDialog());
 
 // ------------------------------------------------------------ barre de vue
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => viewer.setView(b.dataset.view, focusBounds())));
+bindOppositeView('view', (n) => viewer.setView(n, focusBounds()));
 $('btn-fit').addEventListener('click', () => viewer.fit(focusBounds()));
 const wire = $('btn-wire');
 wire.addEventListener('click', () => { wire.classList.toggle('on'); viewer.setWireframe(wire.classList.contains('on')); });
