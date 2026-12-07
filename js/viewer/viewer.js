@@ -58,6 +58,8 @@ export class Viewer {
     this.scene.add(this.tubes);
     this.buildGrid(2000);
     this.buildAxesGizmo();
+    this.viewMode = 'piece';
+    this.buildViewCube();
     settings.addEventListener('change', (e) => { if (e.detail.key === 'floorGrid' && this.grid) this.grid.visible = !!e.detail.value; });
 
     this.raycaster = new THREE.Raycaster();
@@ -70,6 +72,7 @@ export class Viewer {
     const loop = () => {
       // Vue masquée (autre page) : rien à dessiner
       if (this.container.offsetParent) {
+        this.stepAnimation();
         this.controls.update();
         this.render();
       }
@@ -181,6 +184,17 @@ export class Viewer {
     this.gizmoCamera.position.copy(dir.multiplyScalar(5));
     this.gizmoCamera.quaternion.copy(this.camera.quaternion);
     r.render(this.gizmoScene, this.gizmoCamera);
+    // Cube de vues en haut à droite (repère WebGL : origine en bas à gauche)
+    if (this.cube) {
+      const c = this.cubeRect(), y = h - c.y - c.s;
+      r.clearDepth();
+      r.setScissor(c.x, y, c.s, c.s);
+      r.setViewport(c.x, y, c.s, c.s);
+      const d = new THREE.Vector3().subVectors(this.camera.position, this.controls.target).normalize();
+      this.cubeCamera.position.copy(d.multiplyScalar(5));
+      this.cubeCamera.quaternion.copy(this.camera.quaternion);
+      r.render(this.cubeScene, this.cubeCamera);
+    }
     r.setScissorTest(false);
   }
 
@@ -257,6 +271,7 @@ export class Viewer {
     this.buildGrid(this.gridSize || 2000);
     if (g) this.grid.position.copy(g.position);
     for (const it of this.items.values()) this.applySelectionStyle(it, it.selected);
+    this.buildViewCube();
   }
 
   setWireframe(on) {
@@ -363,27 +378,149 @@ export class Viewer {
     this.controls.update();
   }
 
+  /**
+   * 'piece' (Préparation) : face = côté -Y de la pièce, droite = +X.
+   * 'machine' : face = devant la machine (côté +X, on voit les deux tours, tour droite à droite), droite = côté de la tour droite (+Y).
+   */
+  setViewMode(mode) {
+    this.viewMode = mode;
+    this.buildViewCube();
+  }
+
+  /** Direction (depuis la cible vers la caméra) d'une vue nommée. */
+  viewDir(name) {
+    const m = this.viewMode === 'machine';
+    const dirs = m
+      ? { iso: [1, -1.4, 0.9], face: [1, 0, 0], arriere: [-1, 0, 0], droite: [0, 1, 0], gauche: [0, -1, 0], dessus: [0, 0, 1], dessous: [0, 0, -1] }
+      : { iso: [1, -1.4, 0.9], face: [0, -1, 0], arriere: [0, 1, 0], droite: [1, 0, 0], gauche: [-1, 0, 0], dessus: [0, 0, 1], dessous: [0, 0, -1] };
+    return this.tiltVertical(dirs[name] || dirs.iso);
+  }
+
+  /** Vue de dessus / dessous : très légère inclinaison vers la face, pour que la face soit en bas de l'écran. */
+  tiltVertical(d) {
+    if (Math.abs(d[0]) > 1e-9 || Math.abs(d[1]) > 1e-9) return d;
+    const f = this.viewMode === 'machine' ? [1, 0] : [0, -1];
+    return [f[0] * 1e-3, f[1] * 1e-3, d[2]];
+  }
+
   setView(name, bounds, gridBounds = bounds) {
-    const dirs = {
-      iso: [1, -1.4, 0.9], face: [0, -1, 0], dessus: [0, 0, 1], dessous: [0, 0, -1], droite: [1, 0, 0], arriere: [0, 1, 0], gauche: [-1, 0, 0],
-    };
-    const vertical = name === 'dessus' || name === 'dessous';
-    if (vertical) this.camera.up.set(0, 1, 0); else this.camera.up.set(0, 0, 1);
-    this.fit(bounds, dirs[name] || dirs.iso, gridBounds);
-    // Retour à Z vers le haut pour les rotations suivantes
-    if (vertical) { this.controls.update(); this.camera.up.set(0, 0, 1); }
+    this.anim = null;
+    this.camera.up.set(0, 0, 1);
+    this.fit(bounds, this.viewDir(name), gridBounds);
+  }
+
+  /** Tourne la caméra autour de la cible jusqu'à la direction `dir` (animation courte), sans changer le zoom. */
+  orientTo(dir) {
+    const t = this.controls.target;
+    const from = new THREE.Vector3().subVectors(this.camera.position, t);
+    const dist = from.length();
+    const to = new THREE.Vector3(...this.tiltVertical(dir)).normalize();
+    this.anim = { from: from.normalize(), to, dist, start: performance.now(), dur: 350 };
+  }
+
+  stepAnimation() {
+    const a = this.anim;
+    if (!a) return;
+    let k = Math.min(1, (performance.now() - a.start) / a.dur);
+    k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    // Interpolation sphérique entre les deux directions
+    const dot = THREE.MathUtils.clamp(a.from.dot(a.to), -1, 1);
+    const ang = Math.acos(dot);
+    let v;
+    if (ang < 1e-6) v = a.to.clone();
+    else if (Math.PI - ang < 1e-3) {
+      // Directions opposées : on passe par le dessus
+      const mid = new THREE.Vector3(0, 0, 1);
+      if (Math.abs(a.from.z) > 0.9) mid.set(this.viewMode === 'machine' ? 1 : 0, this.viewMode === 'machine' ? 0 : -1, 0);
+      v = k < 0.5 ? a.from.clone().lerp(mid, k * 2) : mid.clone().lerp(a.to, (k - 0.5) * 2);
+    } else {
+      const s = Math.sin(ang);
+      v = a.from.clone().multiplyScalar(Math.sin((1 - k) * ang) / s).add(a.to.clone().multiplyScalar(Math.sin(k * ang) / s));
+    }
+    v.normalize();
+    // Évite la verticale exacte pendant le mouvement (orientation indéfinie autour de Z)
+    if (Math.hypot(v.x, v.y) < 1e-3) { const tv = this.tiltVertical([0, 0, Math.sign(v.z) || 1]); v.set(...tv).normalize(); }
+    this.camera.position.copy(this.controls.target).add(v.multiplyScalar(a.dist));
+    if (k >= 1) this.anim = null;
+  }
+
+  // ------------------------------------------------------------------ cube de vues (en haut à droite)
+  buildViewCube() {
+    if (this.cube) { for (const m of this.cube.material) { m.map.dispose(); m.dispose(); } this.cube.geometry.dispose(); }
+    this.cubeScene = this.cubeScene || new THREE.Scene();
+    this.cubeScene.clear();
+    const machine = this.viewMode === 'machine';
+    // Libellés des faces du monde : +X, -X, +Y, -Y, +Z, -Z
+    const L = machine
+      ? { px: 'FACE', nx: 'ARRIÈRE', py: 'DROITE', ny: 'GAUCHE', pz: 'DESSUS', nz: 'DESSOUS' }
+      : { px: 'DROITE', nx: 'GAUCHE', py: 'ARRIÈRE', ny: 'FACE', pz: 'DESSUS', nz: 'DESSOUS' };
+    // Ordre des matériaux de BoxGeometry : +x, -x, +y, -y, +z, -z (géométrie). Le cube est tourné de 90° autour de X
+    // pour que le haut des textes suive Z : géométrie +y -> monde +Z, +z -> monde -Y, -z -> monde +Y, -y -> monde -Z.
+    const faces = [L.px, L.nx, L.pz, L.nz, L.ny, L.py];
+    // Dessus / dessous en mode machine : texte tourné pour être lisible avec la face avant en bas de l'écran
+    const rot = machine ? [0, 0, -Math.PI / 2, Math.PI / 2, 0, 0] : [0, 0, 0, 0, 0, 0];
+    const dark = this.theme === THEMES.dark;
+    const mats = faces.map((txt, i) => new THREE.MeshBasicMaterial({ map: cubeFaceTexture(txt, dark, rot[i]) }));
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mats);
+    cube.rotation.x = Math.PI / 2;
+    this.cubeScene.add(cube);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry), new THREE.LineBasicMaterial({ color: dark ? 0x5b6472 : 0x8a929e }));
+    edges.rotation.x = Math.PI / 2;
+    this.cubeScene.add(edges);
+    // Repère de survol : petit disque sur la zone visée (face, arête ou coin)
+    this.cubeHover = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: ACCENT, depthTest: false, transparent: true, opacity: 0.9 }));
+    this.cubeHover.visible = false;
+    this.cubeScene.add(this.cubeHover);
+    this.cube = cube;
+    this.cubeCamera = this.cubeCamera || new THREE.OrthographicCamera(-0.8, 0.8, 0.8, -0.8, 0.1, 10);
+  }
+
+  /** Zone du cube dans le canevas (pixels CSS, origine en haut à gauche). */
+  cubeRect() {
+    const s = 120, w = this.container.clientWidth;
+    return { x: w - s - 12, y: 58, s };
+  }
+
+  /** Direction visée sur le cube sous la souris (face, arête ou coin), ou null. */
+  cubePick(clientX, clientY) {
+    if (!this.cube) return null;
+    const el = this.renderer.domElement.getBoundingClientRect();
+    const r = this.cubeRect();
+    const px = clientX - el.left - r.x, py = clientY - el.top - r.y;
+    if (px < 0 || py < 0 || px > r.s || py > r.s) return null;
+    const ndc = new THREE.Vector2((px / r.s) * 2 - 1, -(py / r.s) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.cubeCamera);
+    const hit = this.raycaster.intersectObject(this.cube, false)[0];
+    if (!hit) return { inside: true, dir: null };
+    const p = hit.point;
+    const dir = [p.x, p.y, p.z].map((c) => (Math.abs(c) > 0.3 ? Math.sign(c) : 0));
+    return { inside: true, dir, point: dir.map((c, i) => (c ? c * 0.5 : 0)) };
   }
 
   // ------------------------------------------------------------------ sélection
   bindPointer() {
     const el = this.renderer.domElement;
     let down = null;
-    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, button: e.button }; });
+    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, button: e.button }; this.anim = null; });
+    // Survol du cube de vues : repère sur la face, l'arête ou le coin visé
+    el.addEventListener('pointermove', (e) => {
+      if (!this.cubeHover) return;
+      const pick = this.cubePick(e.clientX, e.clientY);
+      const on = !!(pick && pick.dir);
+      this.cubeHover.visible = on;
+      if (on) this.cubeHover.position.set(...pick.point);
+      el.style.cursor = on ? 'pointer' : '';
+    });
+    el.addEventListener('pointerleave', () => { if (this.cubeHover) this.cubeHover.visible = false; el.style.cursor = ''; });
     el.addEventListener('pointerup', (e) => {
       if (!down || down.button !== 0) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       down = null;
-      if (moved > 4 || !this.onPick) return;
+      if (moved > 4) return;
+      // Clic sur le cube : vue correspondante (face, arête ou coin)
+      const pick = this.cubePick(e.clientX, e.clientY);
+      if (pick) { if (pick.dir) this.orientTo(pick.dir); return; }
+      if (!this.onPick) return;
       const rect = el.getBoundingClientRect();
       const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       this.raycaster.setFromCamera(ndc, this.camera);
@@ -398,6 +535,27 @@ function niceStep(x) {
   const p = Math.pow(10, Math.floor(Math.log10(x)));
   const m = x / p;
   return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+
+/** Face du cube de vues : fond clair, libellé centré (rot : rotation du texte en radians, sens horaire). */
+function cubeFaceTexture(text, dark, rot = 0) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = dark ? '#252a33' : '#f4f6f9';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.translate(64, 64);
+  ctx.rotate(rot);
+  ctx.fillStyle = dark ? '#d5dae3' : '#3a414d';
+  const size = text.length > 6 ? 19 : 23;
+  ctx.font = `600 ${size}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 0, 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
 function makeLabel(text, color) {
