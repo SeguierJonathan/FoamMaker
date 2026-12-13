@@ -12,13 +12,13 @@ import { materials, materialSummary } from '../cut/materials.js';
 import { openMaterialsDialog } from './materialsDialog.js';
 import { computePath, pathSettings, formatDuration } from '../cut/path.js';
 import { current } from '../cut/current.js';
-import { cutSettings, defaultCut, layoutJob, worstLevel, rotaryAxisOf } from '../cut/job.js';
+import { cutSettings, defaultCut, layoutJob, worstLevel, rotaryAxisOf, blockMembers } from '../cut/job.js';
 import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparTitle, sparText } from '../cut/spars.js';
 import { sparMeshes } from './sparView.js';
 
 const ACCENT = '#f26b0f';
 
-export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMachines, onSimulate }) {
+export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMachines, onSimulate, onEditBlock }) {
   const viewer = new Viewer(viewEl);
   let model = null;
   let modelFor = null;   // identifiant + date de la machine affichée
@@ -196,75 +196,28 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       toolsEl.append(sec('Broche rotative', 'rotate', ...body));
     }
 
-    // Orientation
-    if (!rot) toolsEl.append(sec('Orientation', 'rotate',
-      h('div', { class: 'field' }, h('span', {}, 'Axe de la pièce le long du fil'),
-        segmented([['x', 'X'], ['y', 'Y'], ['z', 'Z']], c.wireAxis, (v) => update((cc) => { cc.wireAxis = v; cc.place = { x: null, w: null }; }, 'Orientation'))),
-      h('div', { class: 'field' }, h('span', {}, 'Rotation autour du fil'),
-        segmented([[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']].map(([v, l]) => [String(v), l]), String(c.rotation), (v) => update((cc) => { cc.rotation = +v; }, 'Orientation'))),
-      h('label', { class: 'check' }, (() => {
-        const cb = h('input', { type: 'checkbox', checked: c.flip });
-        cb.addEventListener('change', () => update((cc) => { cc.flip = cb.checked; }, 'Orientation'));
-        return cb;
-      })(), 'Retourner (inverser gauche / droite)'),
-    ));
-    // Bloc
-    const blockBody = [segmented([['auto', 'Automatique'], ['manual', 'Manuel']], B.mode, (v) => update((cc) => {
-      cc.block.mode = v;
-      if (v === 'manual' && !cc.block.size) cc.block.size = { x: round(job.block.size[0]), w: round(job.block.size[1]), y: round(job.block.size[2]) };
-    }, 'Mode du bloc'))];
-    if (B.mode === 'manual') {
-      blockBody.push(
-        h('p', { class: 'hint small' }, 'Dimensions du bloc de mousse dont tu disposes.'),
-        h('div', { class: 'grid3' },
-          num('Profondeur (X)', job.block.size[0], (v) => update((cc) => { cc.block.size.x = v; }, 'Bloc', 'bx'), { step: 5 }),
-          num('Longueur (fil)', job.block.size[1], (v) => update((cc) => { cc.block.size.w = v; }, 'Bloc', 'bw'), { step: 5 }),
-          num('Hauteur', job.block.size[2], (v) => update((cc) => { cc.block.size.y = v; }, 'Bloc', 'by'), { step: 5 })),
-        h('p', { class: 'hint small' }, 'Position de la pièce dans le bloc (centrée par défaut) :'),
-        h('div', { class: 'grid3' },
-          num('Décalage X', B.offset.x, (v) => update((cc) => { cc.block.offset.x = v; }, 'Bloc', 'ox')),
-          num('Le long du fil', B.offset.w, (v) => update((cc) => { cc.block.offset.w = v; }, 'Bloc', 'ow')),
-          num('Hauteur', B.offset.y, (v) => update((cc) => { cc.block.offset.y = v; }, 'Bloc', 'oy'))),
-        num('Marge sous la pièce', B.marginBottom, (v) => update((cc) => { cc.block.marginBottom = v; }, 'Bloc', 'mb')),
-      );
-    } else {
-      blockBody.push(
-        h('p', { class: 'hint small' }, 'Le bloc est calculé à partir de la pièce et des marges.'),
-        h('div', { class: 'grid2' },
-          num('Marge avant / arrière (X)', B.margin, (v) => update((cc) => { cc.block.margin = v; }, 'Bloc', 'm')),
-          num('Marge aux extrémités', B.marginEnds, (v) => update((cc) => { cc.block.marginEnds = v; }, 'Bloc', 'me')),
-          num('Marge dessus', B.marginTop, (v) => update((cc) => { cc.block.marginTop = v; }, 'Bloc', 'mt')),
-          num('Marge dessous', B.marginBottom, (v) => update((cc) => { cc.block.marginBottom = v; }, 'Bloc', 'mb'))),
-      );
-      if (g && store.piecesOfGroup(g.id).length > 1) {
-        // Tronçons d'aile : mêmes blocs pour tout le groupe, dépouilles qui se raccordent au collage
-        const cb = h('input', { type: 'checkbox', checked: !!B.alignGroup });
-        cb.addEventListener('change', () => {
-          const src = cutSettings(p);
-          const ids = store.piecesOfGroup(g.id).map((x) => x.id);
-          store.setCut(ids, (x) => {
-            const cx = cutSettings(x);
-            const block = cb.checked
-              ? { ...cx.block, mode: 'auto', alignGroup: true, margin: src.block.margin, marginTop: src.block.marginTop, marginBottom: src.block.marginBottom }
-              : { ...cx.block, alignGroup: false };
-            // même orientation pour tous, sinon les positions relatives n'ont pas de sens
-            return cb.checked ? { ...cx, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block } : { ...cx, block };
-          }, cb.checked ? `Blocs alignés pour « ${g.name} »` : 'Blocs indépendants');
-          if (cb.checked) toast(`Les ${ids.length} pièces de « ${g.name} » ont maintenant des blocs de même hauteur et même profondeur.`);
-        });
-        blockBody.push(h('label', { class: 'check', title: 'Pour coller les tronçons d’une aile dans leurs dépouilles' }, cb, `Même bloc pour tout « ${g.name} » (dépouilles alignées)`));
-        if (B.alignGroup) blockBody.push(h('p', { class: 'hint small' }, 'Tous les blocs du groupe ont la même profondeur et la même hauteur, et chaque tronçon garde sa position réelle (flèche, dièdre) : posées bout à bout, les dépouilles se raccordent pour le collage. Les marges s’appliquent autour de l’ensemble du groupe.'));
-      }
-    }
-    blockBody.push(h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[0])} × ${fmt(job.block.size[1])} × ${fmt(job.block.size[2])} mm`)));
+    // Bloc de mousse : sens du fil, bloc commun ou par pièce et marges se règlent dans Préparation
+    const blockSize = h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[1])} × ${fmt(job.block.size[0])} × ${fmt(job.block.size[2])} mm`),
+      h('div', { class: 'hint small' }, 'longueur le long du fil × profondeur × hauteur'));
     if (rot) {
       toolsEl.append(sec('Bloc de mousse', 'layers',
         h('p', { class: 'hint small' }, 'En mode broche, le bloc est un barreau de section carrée centré sur l’axe, qui part de la face du mandrin : sa longueur comprend la partie serrée dans les mors.'),
         num('Marge autour de la pièce', B.margin, (v) => update((cc) => { cc.block.margin = v; }, 'Bloc', 'm')),
         num('Marge en bout', B.marginEnds, (v) => update((cc) => { cc.block.marginEnds = v; }, 'Bloc', 'me')),
-        h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[0])} × ${fmt(job.block.size[1])} × ${fmt(job.block.size[2])} mm`)),
+        blockSize,
       ));
-    } else toolsEl.append(sec('Bloc de mousse', 'layers', ...blockBody));
+    } else {
+      const members = blockMembers(p);
+      const axisName = { x: 'X', y: 'Y', z: 'Z' }[c.wireAxis];
+      const desc = B.mode === 'manual' ? 'bloc saisi à la main'
+        : members.length > 1 ? `bloc commun avec ${members.length - 1} autre${members.length > 2 ? 's' : ''} pièce${members.length > 2 ? 's' : ''}`
+          : 'bloc minimal autour de la pièce';
+      toolsEl.append(sec('Bloc de mousse', 'layers',
+        blockSize,
+        h('p', { class: 'hint small', style: { margin: 0 } }, `Axe ${axisName} le long du fil · ${desc}.`),
+        h('button', { class: 'btn block', onclick: () => onEditBlock && onEditBlock(p.id) }, 'Régler dans Préparation'),
+      ));
+    }
 
     // Placement
     const t = m.table;

@@ -113,8 +113,10 @@ class Store extends EventTarget {
   }
 
   /** Remplace des pièces par d'autres, à la même position dans la liste. */
-  replacePieces(oldIds, newPieces, label) {
+  /** newGroups : groupes créés par l'opération (ex. tronçons d'une pièce qui n'avait pas de groupe). */
+  replacePieces(oldIds, newPieces, label, newGroups = []) {
     this.commit(label, () => {
+      if (newGroups.length) this.groups = [...this.groups, ...newGroups];
       const first = this.pieces.findIndex((p) => oldIds.includes(p.id));
       const rest = this.pieces.filter((p) => !oldIds.includes(p.id));
       const at = first < 0 ? rest.length : Math.min(first, rest.length);
@@ -136,10 +138,10 @@ class Store extends EventTarget {
   }
 
   /** Applique les mêmes réglages de découpe à plusieurs pièces. */
-  setCut(ids, makeCut, label = 'Réglages de découpe') {
+  setCut(ids, makeCut, label = 'Réglages de découpe', coalesceKey = null) {
     this.commit(label, () => {
       this.pieces = this.pieces.map((p) => (ids.includes(p.id) ? { ...p, cut: makeCut(p) } : p));
-    });
+    }, coalesceKey);
   }
 
   setVisible(ids, visible) {

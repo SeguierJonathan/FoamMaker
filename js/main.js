@@ -70,7 +70,7 @@ createPiecesPanel({
   list: $('piece-list'), count: $('piece-count'), filter: $('piece-filter'),
   selectAll: $('btn-select-all'), selectNone: $('btn-select-none'), newGroupBtn: $('btn-new-group'),
 });
-createToolsPanel($('tools'), viewer);
+const toolsPanel = createToolsPanel($('tools'), viewer);
 
 // ------------------------------------------------------------ thème
 const themeButtons = [...document.querySelectorAll('#theme-switch button')];
@@ -119,6 +119,8 @@ const cutPage = createCutPage({
   machineEl: $('cut-machine'), listEl: $('cut-list'), toolsEl: $('cut-tools'), viewEl: $('cut-view'),
   onManageMachines: () => showSection('machine'),
   onSimulate: () => showSection('sim'),
+  // Bloc de mousse : réglé dans Préparation (outil « Bloc de matière » sur la pièce)
+  onEditBlock: (id) => { store.select([id], 'replace'); toolsPanel.openTool('block'); showSection('prep'); },
 });
 const simPage = createSimPage({
   listEl: $('sim-list'), infoEl: $('sim-info'), viewEl: $('sim-view'), sideEl: $('sim-side'),

@@ -360,6 +360,34 @@ export class Viewer {
     }
   }
 
+  /**
+   * Blocs de mousse (aperçu dans Préparation), ajoutés aux plans affichés (effacés par clearPlanes) :
+   * [{ min, max, wireAxis: 'x'|'y'|'z', active }] — boîte transparente, arêtes, et le sens du fil (pointillés).
+   */
+  showBlocks(list) {
+    for (const b of list) {
+      const size = b.max.map((v, k) => Math.max(v - b.min[k], 0.01));
+      const center = b.max.map((v, k) => (v + b.min[k]) / 2);
+      const geo = new THREE.BoxGeometry(...size);
+      const color = b.active ? ACCENT : 0x8a94a6;
+      const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: b.active ? 0.12 : 0.07, side: THREE.DoubleSide, depthWrite: false }));
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color, transparent: true, opacity: b.active ? 0.95 : 0.6 }));
+      for (const o of [fill, edge]) { o.position.set(...center); o.renderOrder = 9; this.planes.add(o); }
+      // sens du fil : ligne pointillée qui traverse le bloc et dépasse de chaque côté
+      const k = { x: 0, y: 1, z: 2 }[b.wireAxis];
+      if (k !== undefined && b.active) {
+        const ext = size[k] / 2 + Math.max(20, size[k] * 0.08);
+        const a = [...center], c = [...center];
+        a[k] -= ext; c[k] += ext;
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...c)]),
+          new THREE.LineDashedMaterial({ color: ACCENT, dashSize: 8, gapSize: 5, transparent: true, opacity: 0.9 }));
+        line.computeLineDistances();
+        line.renderOrder = 9;
+        this.planes.add(line);
+      }
+    }
+  }
+
   /** Cylindres visibles à travers les pièces : [{ a, b, r, color, opacity }] (extrémités en mm). */
   setTubes(list) {
     for (const o of [...this.tubes.children]) { this.tubes.remove(o); o.geometry.dispose(); o.material.dispose(); }

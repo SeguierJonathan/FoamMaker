@@ -2,6 +2,16 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.3.0 — 13 décembre 2026
+
+### Préparation
+- Nouvel outil **Bloc de matière** : axe de la pièce le long du fil, et pour plusieurs pièces sélectionnées le choix **Un bloc par pièce** ou **Bloc commun**. Avec le bloc commun, tous les tronçons d'une aile ont des blocs de même profondeur et même hauteur, et chacun garde sa position réelle (flèche, dièdre) : posés bout à bout, les dépouilles se raccordent pour le collage. Marges, ou bloc manuel aux dimensions de ta mousse pour une pièce seule.
+- Les blocs sont montrés en transparence dans la vue 3D (orange pour la sélection), avec le sens du fil en pointillés.
+- Après une coupe ou une division, les tronçons d'une pièce sans groupe sont rangés automatiquement dans un groupe « … (tronçons) ».
+
+### Découpe
+- Page allégée : l'orientation et le bloc se règlent maintenant dans Préparation. Une carte rappelle les dimensions du bloc et le sens du fil, avec un bouton « Régler dans Préparation ».
+
 ## 1.2.6 — 13 décembre 2026
 
 ### Préparation

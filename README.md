@@ -24,7 +24,7 @@ Les projets, machines et matériaux de l’app sont séparés de ceux de la vers
 | # | Section | État |
 |---|---------|------|
 | 1 | **Préparation** : import, découpe du modèle en pièces | ✅ disponible |
-| 2 | **Découpe** : matériau, orientation, bloc de mousse, placement, trajectoire du fil | ✅ disponible |
+| 2 | **Découpe** : matériau, placement sur la table, trajectoire du fil | ✅ disponible |
 | 3 | **Simulation & G-code** : lecture sur la machine, G-code synchronisé, pas à pas, export | ✅ disponible |
 | 4 | **Commande** : piloter la machine FluidNC en WiFi, envoyer et lancer les fichiers | ✅ disponible |
 | ⚒ | **Outils** : dresser un bloc, essai de vitesse, calcul de la chauffe, correction de la saignée | ✅ disponible |
@@ -41,11 +41,13 @@ Les projets, machines et matériaux de l’app sont séparés de ceux de la vers
 **Profils → 3D** (DXF / DWG / DAT / COR)
 - Choix d'un profil A (emplanture) et d'un profil B (saumon), dans le même fichier ou deux fichiers différents ; un fichier peut être glissé directement sur le profil voulu.
 - **Corde en mm** de chaque profil (emplanture et saumon), longueur, flèche, dièdre, vrillage, ou extrusion simple.
+- Profils alignés sur le **bord d'attaque**, le **bord de fuite** ou comme dans le fichier : la flèche et le dièdre se mesurent à partir du bord choisi.
 - Les deux profils sont mis en correspondance bord d'attaque / bord de fuite, et les angles vifs sont conservés.
 
 **Outils sur la sélection**
 - Couper par un plan (axe X / Y / Z, position, inclinaison), avec aperçu du plan en direct.
 - Diviser en tronçons : par nombre, ou selon la longueur max (largeur utile de la machine).
+- **Bloc de matière** : axe de la pièce le long du fil (rotation, retournement), **un bloc par pièce** ou **bloc commun** à plusieurs pièces (tronçons d'une aile : même profondeur et même hauteur pour tous, chaque tronçon gardant sa position réelle, flèche et dièdre, pour que les dépouilles se raccordent au collage), marges, ou bloc **manuel** (dimensions du bloc dont tu disposes, position de la pièce dedans). Les blocs sont montrés en transparence dans la vue 3D, avec le sens du fil.
 - **Clé d’aile (tube ou clé de carbone)** : une clé définie **une seule fois pour toute l’aile** (une pièce, ou tous ses morceaux sélectionnés), de section **ronde, carrée ou rectangulaire** (diamètre, côté, ou largeur le long de la corde × hauteur dans l’épaisseur, jeu compris, avec une inclinaison possible autour de son axe). Une clé est **une seule clé partagée par plusieurs morceaux** : la liste des clés du projet indique combien de pièces chacune traverse et permet de l’étendre aux pièces sélectionnées ou à toutes les pièces qu’elle traverse, de sélectionner ses pièces ou de la retirer ; si la clé en préparation traverse des pièces non sélectionnées, l’outil propose de les inclure. La clé est **droite** : axe, taille du trou, position en mm sur les deux autres axes, avec une aide pour le caler à x % de la corde et y % de l’épaisseur sur le profil de l’emplanture ou du bout. Comme il est défini dans le repère d’origine de l’aile, il reste droit sur une aile **en V ou en flèche** (il ne suit pas la corde), et les trous de tous les morceaux sont **alignés** : découper l’aile avant ou après (coupe, tronçons, miroir, rotation, fusion) garde le tube. Étendue : **traverse tout** ou **longueur définie** (début et fin en mm). Le tube est visible en 3D, à travers les pièces.
 - Séparer les parties disjointes, fusionner des pièces.
 - Rotation par 90°, pose sur la grille, copie en miroir (aile gauche → droite).
@@ -61,15 +63,13 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - Clic sur un groupe : sélectionne toutes ses pièces ; double-clic : renommer ; glisser un groupe sur un autre : changer l'ordre.
 - **Grouper selon le fichier** : un groupe par sous-ensemble du STEP (ex. AILE, FUSELAGE).
 - **Couleur par groupe** (G) dans la vue 3D.
-- Les pièces issues d'une coupe ou d'une division restent dans leur groupe. Les groupes sont enregistrés dans le projet.
+- Les pièces issues d'une coupe ou d'une division restent dans leur groupe ; celles d'une pièce sans groupe sont rangées dans un nouveau groupe « … (tronçons) ». Les groupes sont enregistrés dans le projet.
 
 ### 2. Découpe
 
 - Choix de la pièce (rangée par groupes), une pièce par bloc.
 - **Matériau** choisi dans une bibliothèque (EPS, XPS, EPP… modifiables, et les tiens) : vitesse de coupe, saignée (la trajectoire sera décalée de la moitié), chauffe du fil en %, temps de chauffe avant départ, notes. Bibliothèque gardée dans le navigateur ; les matériaux utilisés sont copiés dans le projet.
-- Orientation : quel axe de la pièce passe le long du fil, rotation autour du fil, retournement.
-- Bloc de mousse **automatique** (pièce + marges) ou **manuel** (dimensions du bloc dont tu disposes, position de la pièce dedans).
-- **Même bloc pour tout un groupe** (tronçons d'une aile) : même profondeur et même hauteur pour tous, chaque tronçon gardant sa position réelle (flèche, dièdre) : les dépouilles se raccordent pour le collage.
+- Bloc de mousse : rappel des dimensions et du sens du fil ; il se règle dans Préparation (bouton « Régler dans Préparation »).
 - **Saignée selon la vitesse** (4 axes) : avec une deuxième mesure de saignée à vitesse lente dans le matériau, la saignée de chaque côté est calculée d'après la vitesse réelle de son chariot (le saumon d'une aile effilée va moins vite et brûle plus de mousse).
 - Placement sur la table : croix Avant / Gauche / Centre / Droite / Arrière (bloc contre un bord, combinables pour un coin), ou cotes précises.
 - Vérifications : le bloc tient entre les chariots, sur la table, et la pièce reste dans les courses X / Y.

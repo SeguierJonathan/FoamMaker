@@ -28,9 +28,11 @@ export function defaultCut(piece) {
       marginTop: 10,
       marginBottom: 10,  // laisse le fil passer sous la pièce (saignée, prolongement vers les chariots)
       marginEnds: 0,     // à chaque extrémité le long du fil (en général aucune)
-      // Tronçons d'une aile : bloc de même profondeur et même hauteur pour toutes les pièces du groupe,
-      // chaque pièce gardant sa position réelle (avant / arrière, hauteur) : les dépouilles se raccordent.
-      alignGroup: false,
+      // Bloc commun (réglé dans Préparation) : les pièces qui portent le même identifiant partagent la
+      // profondeur et la hauteur du bloc, chacune gardant sa position réelle (avant / arrière, hauteur) :
+      // les dépouilles des tronçons d'une aile se raccordent au collage. null : bloc minimal de la pièce.
+      shared: null,
+      alignGroup: false, // ancienne version (bloc commun à tout le groupe), lue comme shared = groupe
       size: null,        // mode manuel : { x, w, y }
       offset: { x: 0, w: 0, y: 0 }, // mode manuel : décalage de la pièce dans le bloc
     },
@@ -95,29 +97,7 @@ function layoutJobNow(piece, machine) {
   if (machine && machine.type === '5axes' && cut.spindle.on) return layoutRotary(piece, machine, cut);
   const orient = orientMatrix(cut);
   const local = orientedBounds(piece.mesh, orient);
-  const B = cut.block;
-  const P = local.size; // [x, w, y]
-
-  let size, inner; // inner : position du min de la pièce dans le bloc
-  if (B.mode === 'manual' && B.size) {
-    size = [B.size.x, B.size.w, B.size.y];
-    inner = [
-      (size[0] - P[0]) / 2 + (B.offset.x || 0),
-      (size[1] - P[1]) / 2 + (B.offset.w || 0),
-      B.marginBottom + (B.offset.y || 0),
-    ];
-  } else {
-    size = [P[0] + 2 * B.margin, P[1] + 2 * B.marginEnds, P[2] + B.marginTop + B.marginBottom];
-    inner = [B.margin, B.marginEnds, B.marginBottom];
-    const U = B.alignGroup ? groupBounds(piece, orient) : null;
-    if (U) {
-      // Profondeur et hauteur de l'ensemble du groupe ; la pièce garde sa place dans l'ensemble
-      size[0] = U.size[0] + 2 * B.margin;
-      size[2] = U.size[2] + B.marginTop + B.marginBottom;
-      inner[0] = B.margin + (local.min[0] - U.min[0]);
-      inner[2] = B.marginBottom + (local.min[2] - U.min[2]);
-    }
-  }
+  const { size, inner } = blockFrame(piece, cut, orient, local);
 
   const t = machine.table;
   const bx = cut.place.x ?? t.offsetX + (t.depth - size[0]) / 2;
@@ -135,6 +115,56 @@ function layoutJobNow(piece, machine) {
   return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
 }
 
+/**
+ * Bloc de mousse de la pièce dans son propre repère (celui de Préparation), sans machine :
+ * { min, max, size (x, y, z du modèle), sizeCut: [profondeur, longueur le long du fil, hauteur], wireAxis }.
+ * L'orientation ne fait que des quarts de tour : le bloc reste aligné sur les axes du modèle.
+ */
+export function blockBox(piece) {
+  const cut = cutSettings(piece);
+  const orient = orientMatrix(cut);
+  const local = orientedBounds(piece.mesh, orient);
+  const { size, inner } = blockFrame(piece, cut, orient, local);
+  // coins du bloc dans le repère orienté, ramenés dans le repère du modèle (inverse d'une rotation = transposée)
+  const o = local.min.map((v, k) => v - inner[k]);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < 8; i++) {
+    const q = [0, 1, 2].map((k) => o[k] + ((i >> k) & 1 ? size[k] : 0));
+    for (let r = 0; r < 3; r++) {
+      const v = orient[r * 4] * q[0] + orient[r * 4 + 1] * q[1] + orient[r * 4 + 2] * q[2];
+      min[r] = Math.min(min[r], v); max[r] = Math.max(max[r], v);
+    }
+  }
+  return { min, max, size: max.map((v, k) => v - min[k]), sizeCut: size, wireAxis: cut.wireAxis };
+}
+
+/** Taille du bloc [x, w, y] (repère orienté) et position du min de la pièce dans le bloc. */
+function blockFrame(piece, cut, orient, local) {
+  const B = cut.block;
+  const P = local.size; // [x, w, y]
+  let size, inner; // inner : position du min de la pièce dans le bloc
+  if (B.mode === 'manual' && B.size) {
+    size = [B.size.x, B.size.w, B.size.y];
+    inner = [
+      (size[0] - P[0]) / 2 + (B.offset.x || 0),
+      (size[1] - P[1]) / 2 + (B.offset.w || 0),
+      B.marginBottom + (B.offset.y || 0),
+    ];
+  } else {
+    size = [P[0] + 2 * B.margin, P[1] + 2 * B.marginEnds, P[2] + B.marginTop + B.marginBottom];
+    inner = [B.margin, B.marginEnds, B.marginBottom];
+    const U = sharedBounds(piece, orient);
+    if (U) {
+      // Profondeur et hauteur de l'ensemble du groupe ; la pièce garde sa place dans l'ensemble
+      size[0] = U.size[0] + 2 * B.margin;
+      size[2] = U.size[2] + B.marginTop + B.marginBottom;
+      inner[0] = B.margin + (local.min[0] - U.min[0]);
+      inner[2] = B.marginBottom + (local.min[2] - U.min[2]);
+    }
+  }
+  return { size, inner };
+}
+
 // Encombrement des pièces orientées, gardé par maillage (la liste des pièces recalcule souvent)
 const orientedCache = new WeakMap();
 function orientedBounds(mesh, orient) {
@@ -145,13 +175,28 @@ function orientedBounds(mesh, orient) {
   return m.get(key);
 }
 
+/** Identifiant du bloc commun de la pièce (null : bloc à elle seule). */
+export function sharedKey(piece) {
+  const B = (piece.cut && piece.cut.block) || {}; // lu tel quel (cutSettings recalcule l'encombrement : trop lent ici)
+  if (B.mode === 'manual') return null;
+  if (B.shared) return B.shared;
+  return B.alignGroup && piece.groupId != null ? 'g:' + piece.groupId : null;
+}
+
+/** Pièces qui partagent le bloc de `piece` (elle comprise), ou [piece] seule. */
+export function blockMembers(piece) {
+  const k = sharedKey(piece);
+  if (!k) return [piece];
+  const list = store.pieces.filter((p) => p.id === piece.id || sharedKey(p) === k);
+  return list.length ? list : [piece];
+}
+
 /**
- * Encombrement de toutes les pièces du groupe de `piece`, avec l'orientation de `piece`
- * (les pièces gardent leurs positions relatives d'origine). null si la pièce n'a pas de groupe.
+ * Encombrement de toutes les pièces du bloc commun de `piece`, avec l'orientation de `piece`
+ * (les pièces gardent leurs positions relatives d'origine). null si la pièce a son propre bloc.
  */
-function groupBounds(piece, orient) {
-  if (piece.groupId == null) return null;
-  const list = store.piecesOfGroup(piece.groupId);
+function sharedBounds(piece, orient) {
+  const list = blockMembers(piece);
   if (list.length < 2) return null;
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (const p of list) {

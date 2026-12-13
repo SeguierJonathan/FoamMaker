@@ -1,11 +1,12 @@
 // Panneau de droite : outils de préparation appliqués à la sélection.
 import { h, icon, toast, busy, fmt, dimsText, numberInput, segmented } from './dom.js';
-import { store } from '../core/store.js';
+import { store, makeGroup } from '../core/store.js';
 import * as ops from '../core/operations.js';
 import { meshToStl, downloadBlob, safeFileName } from '../io/stl.js';
 import { newGroupFromSelection } from './piecesPanel.js';
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
 import { sectionLoops, outerLoop } from '../geometry/section.js';
+import { cutSettings, blockBox, blockMembers, sharedKey } from '../cut/job.js';
 import { makeSpar, sparPoint, sparCenter, sparFrame, fromSparFrame, clipToBounds, segmentHitsBox, numberSpars, nextSparNumber, sparText, sparTitle, sparSize, SPAR_SHAPES, ORDER, OTHER_NAMES, THROUGH_EXTRA } from '../cut/spars.js';
 
 const AXIS_I = { x: 0, y: 1, z: 2 };
@@ -28,6 +29,18 @@ export function createToolsPanel(root, viewer) {
     const key = sel.map((p) => p.id + ':' + p.mesh.positions.length).join(',');
     if (key === lastKey && root.childElementCount) return updatePreview();
     lastKey = key;
+    // Le panneau est reconstruit à chaque modification : on garde le champ en cours de saisie (focus, texte exact)
+    const active = document.activeElement;
+    const keep = active && active.tagName === 'INPUT' && root.contains(active)
+      ? { idx: [...root.querySelectorAll('input')].indexOf(active), type: active.type, value: active.value } : null;
+    build(sel);
+    if (keep) {
+      const el = root.querySelectorAll('input')[keep.idx];
+      if (el && el.type === keep.type) { el.focus(); if (el.type !== 'checkbox') { el.value = ''; el.value = keep.value; } }
+    }
+  }
+
+  function build(sel) {
     root.innerHTML = '';
     viewer.clearPlanes();
 
@@ -58,6 +71,7 @@ export function createToolsPanel(root, viewer) {
       tool('cut', 'slice', 'Couper par un plan', cutBody(sel, b)),
       tool('divide', 'split', 'Diviser en tronçons', divideBody(sel, b)),
       tool('spar', 'wing', 'Clé d’aile (tube de carbone)', sparBody(sel, b)),
+      tool('block', 'box', 'Bloc de matière', blockBody(sel)),
       tool('arrange', 'rotate', 'Orientation', arrangeBody(sel, b)),
       tool('organize', 'layers', 'Organiser', organizeBody(sel)),
     );
@@ -107,9 +121,10 @@ export function createToolsPanel(root, viewer) {
     go.addEventListener('click', () => run('Coupe', async () => {
       const n = ops.planeNormal(c.axis, c.tiltA, c.tiltB);
       const p = ops.planePoint(b, c.axis, c.pos);
-      const r = ops.cutPieces(sel, n, p);
+      const g = pendingGroups(sel);
+      const r = ops.cutPieces(g.pieces, n, p);
       if (r.created.length === sel.length) return toast('Le plan ne traverse aucune pièce sélectionnée.', 'warn');
-      store.replacePieces(sel.map((x) => x.id), r.created, 'Coupe');
+      store.replacePieces(sel.map((x) => x.id), r.created, 'Coupe', g.keep(r.created));
       report(r.capped, `Coupe effectuée : ${r.created.length} pièces.`);
     }));
 
@@ -141,8 +156,9 @@ export function createToolsPanel(root, viewer) {
     go.addEventListener('click', () => run('Division', async () => {
       const r = ops.divisionCuts(b, d.axis, d.mode, d.mode === 'count' ? d.count : d.maxLen);
       if (!r.cuts.length) return toast('Rien à diviser : la pièce tient déjà en un seul tronçon.', 'warn');
-      const res = ops.slicePieces(sel, d.axis, r.cuts);
-      store.replacePieces(sel.map((x) => x.id), res.created, 'Division');
+      const g = pendingGroups(sel);
+      const res = ops.slicePieces(g.pieces, d.axis, r.cuts);
+      store.replacePieces(sel.map((x) => x.id), res.created, 'Division', g.keep(res.created));
       report(res.capped, `Division effectuée : ${res.created.length} pièces.`);
     }));
 
@@ -367,6 +383,104 @@ export function createToolsPanel(root, viewer) {
     viewer.setTubes(list);
   }
 
+  // ---------------------------------------------------------------- bloc de matière
+  // Sens du fil, bloc minimal par pièce ou bloc commun (tronçons d'aile), marges ou bloc à la main.
+  // Les réglages s'appliquent aux pièces sélectionnées et à celles qui partagent leur bloc.
+  function blockBody(sel) {
+    const first = sel[0];
+    const c = cutSettings(first);
+    const B = c.block;
+    const targets = [...new Map(sel.flatMap((p) => blockMembers(p)).map((p) => [p.id, p])).values()];
+    const tids = targets.map((p) => p.id);
+    const keys = new Set(sel.map(sharedKey));
+    const common = keys.size === 1 && !keys.has(null) && targets.length > 1;
+    const setAll = (fn, label, key) => store.setCut(tids, (x) => { const cx = structuredClone(cutSettings(x)); fn(cx); return cx; }, label, key ? `block:${tids.join(',')}:${key}` : null);
+    const num = (label, value, set, key, opts = {}) => {
+      const n = numberInput({ value: round(value), step: opts.step || 1, unit: 'mm', min: opts.min, onInput: (v) => setAll((cx) => set(cx, v), 'Bloc de matière', key) });
+      return h('label', { class: 'field', title: opts.hint || '' }, h('span', {}, label), n.wrap);
+    };
+    const items = [];
+
+    // Sens du fil (orientation de la pièce dans le bloc)
+    items.push(
+      h('div', { class: 'field' }, h('span', {}, 'Axe le long du fil'),
+        segmented([['x', 'X'], ['y', 'Y'], ['z', 'Z']], c.wireAxis, (v) => setAll((cx) => { cx.wireAxis = v; cx.place = { x: null, w: null }; }, 'Sens du fil'))),
+      h('div', { class: 'field' }, h('span', {}, 'Rotation autour du fil'),
+        segmented([0, 90, 180, 270].map((v) => [String(v), `${v}°`]), String(c.rotation), (v) => setAll((cx) => { cx.rotation = +v; }, 'Sens du fil'))),
+      h('label', { class: 'check' }, (() => {
+        const cb = h('input', { type: 'checkbox', checked: !!c.flip });
+        cb.addEventListener('change', () => setAll((cx) => { cx.flip = cb.checked; }, 'Sens du fil'));
+        return cb;
+      })(), 'Retourner (inverser gauche / droite)'),
+    );
+
+    // Bloc commun ou un bloc par pièce
+    if (sel.length > 1) {
+      items.push(h('div', { class: 'field' }, h('span', {}, 'Blocs'),
+        segmented([['own', 'Un bloc par pièce'], ['common', 'Bloc commun']], common ? 'common' : 'own', (v) => {
+          if (v === 'common') {
+            const id = 'b' + Date.now().toString(36);
+            const src = cutSettings(first);
+            store.setCut(sel.map((p) => p.id), (x) => {
+              const cx = cutSettings(x);
+              // même sens du fil et mêmes marges pour tous : sinon les positions relatives n'ont pas de sens
+              return { ...cx, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip,
+                block: { ...cx.block, mode: 'auto', shared: id, alignGroup: false, margin: src.block.margin, marginTop: src.block.marginTop, marginBottom: src.block.marginBottom } };
+            }, 'Bloc commun');
+            toast(`Les ${sel.length} pièces partagent maintenant un bloc de même profondeur et même hauteur.`);
+          } else {
+            store.setCut(tids, (x) => { const cx = cutSettings(x); return { ...cx, block: { ...cx.block, shared: null, alignGroup: false } }; }, 'Un bloc par pièce');
+          }
+        })));
+    } else if (common) {
+      items.push(h('div', { class: 'row gap' },
+        h('p', { class: 'hint small grow', style: { margin: 0 } }, `Bloc commun avec ${targets.length - 1} autre${targets.length > 2 ? 's' : ''} pièce${targets.length > 2 ? 's' : ''}.`),
+        h('button', { class: 'btn small', onclick: () => store.setCut([first.id], (x) => { const cx = cutSettings(x); return { ...cx, block: { ...cx.block, shared: null, alignGroup: false } }; }, 'Bloc à part') }, 'Bloc à part')));
+    }
+    if (common) items.push(h('p', { class: 'hint small' }, 'Tous les blocs ont la même profondeur et la même hauteur ; chaque tronçon garde sa position réelle (flèche, dièdre). Posés bout à bout, les blocs et leurs dépouilles se raccordent pour le collage. Les marges s’appliquent autour de l’ensemble.'));
+
+    // Automatique (marges) ou manuel (bloc dont on dispose) : manuel pour une pièce seule
+    const manualOk = sel.length === 1 && !common;
+    if (manualOk) {
+      items.push(segmented([['auto', 'Automatique'], ['manual', 'Manuel']], B.mode, (v) => setAll((cx) => {
+        cx.block.mode = v;
+        if (v === 'manual' && !cx.block.size) { const s = blockBox(first).sizeCut; cx.block.size = { x: round(s[0]), w: round(s[1]), y: round(s[2]) }; }
+      }, 'Mode du bloc')));
+    }
+    if (manualOk && B.mode === 'manual') {
+      const s = blockBox(first).sizeCut;
+      items.push(
+        h('p', { class: 'hint small' }, 'Dimensions du bloc de mousse dont tu disposes.'),
+        h('div', { class: 'grid3' },
+          num('Profondeur', s[0], (cx, v) => { cx.block.size.x = v; }, 'bx', { step: 5 }),
+          num('Longueur (fil)', s[1], (cx, v) => { cx.block.size.w = v; }, 'bw', { step: 5 }),
+          num('Hauteur', s[2], (cx, v) => { cx.block.size.y = v; }, 'by', { step: 5 })),
+        h('p', { class: 'hint small' }, 'Position de la pièce dans le bloc (centrée par défaut) :'),
+        h('div', { class: 'grid3' },
+          num('Décalage prof.', B.offset.x, (cx, v) => { cx.block.offset.x = v; }, 'ox'),
+          num('Le long du fil', B.offset.w, (cx, v) => { cx.block.offset.w = v; }, 'ow'),
+          num('Hauteur', B.offset.y, (cx, v) => { cx.block.offset.y = v; }, 'oy')),
+        num('Marge sous la pièce', B.marginBottom, (cx, v) => { cx.block.marginBottom = v; }, 'mb'),
+      );
+    } else {
+      items.push(h('div', { class: 'grid2' },
+        num('Marge avant / arrière', B.margin, (cx, v) => { cx.block.margin = v; }, 'm'),
+        num('Marge aux extrémités', B.marginEnds, (cx, v) => { cx.block.marginEnds = v; }, 'me', { hint: 'À chaque bout, le long du fil' }),
+        num('Marge dessus', B.marginTop, (cx, v) => { cx.block.marginTop = v; }, 'mt'),
+        num('Marge dessous', B.marginBottom, (cx, v) => { cx.block.marginBottom = v; }, 'mb', { hint: 'Laisse le fil passer sous la pièce' })));
+    }
+
+    // Dimensions : longueur le long du fil × profondeur × hauteur
+    const sizes = sel.slice(0, 8).map((p) => {
+      const s = blockBox(p).sizeCut;
+      return h('div', {}, sel.length > 1 ? `${p.name} : ` : 'Bloc : ', h('b', {}, `${fmt(s[1])} × ${fmt(s[0])} × ${fmt(s[2])} mm`));
+    });
+    items.push(h('div', { class: 'block-size' }, ...sizes,
+      sel.length > 8 ? h('div', {}, `… et ${sel.length - 8} autres`) : null,
+      h('div', { class: 'hint small' }, 'longueur le long du fil × profondeur × hauteur')));
+    return items;
+  }
+
   // ---------------------------------------------------------------- orientation
   function arrangeBody(sel, b) {
     const rot = (axis, deg) => () => run('Rotation', async () => {
@@ -456,7 +570,34 @@ export function createToolsPanel(root, viewer) {
       const d = params.divide;
       const r = ops.divisionCuts(b, d.axis, d.mode, d.mode === 'count' ? d.count : d.maxLen);
       viewer.showPlanes(r.cuts.map((x) => ({ normal: ops.AXES[d.axis], point: ops.planePoint(b, d.axis, x), size })));
+    } else if (params.open === 'block') {
+      // blocs des pièces sélectionnées (orange) et de celles qui partagent leur bloc (gris)
+      const selIds = new Set(sel.map((p) => p.id));
+      const all = [...new Map(sel.flatMap((p) => blockMembers(p)).map((p) => [p.id, p])).values()].filter((p) => p.visible);
+      viewer.showBlocks(all.slice(0, 60).map((p) => ({ ...blockBox(p), active: selIds.has(p.id) })));
     }
+  }
+
+  /**
+   * Coupe / division : les tronçons d'une pièce sans groupe sont rangés dans un nouveau groupe
+   * « nom (tronçons) » (pour leur donner un bloc commun, les retrouver…). Les pièces sources reçoivent
+   * un groupe provisoire ; keep(créées) retourne les groupes à créer (ceux qui ont au moins 2 tronçons)
+   * et sort de leur groupe provisoire les pièces restées seules.
+   */
+  function pendingGroups(sel) {
+    const fresh = [];
+    const pieces = sel.map((p) => {
+      if (p.groupId !== null) return p;
+      const g = makeGroup({ name: `${p.name} (tronçons)` }, [...store.groups, ...fresh]);
+      fresh.push(g);
+      return { ...p, groupId: g.id };
+    });
+    const keep = (created) => {
+      const used = fresh.filter((g) => created.filter((c) => c.groupId === g.id).length > 1);
+      for (const c of created) if (fresh.some((g) => g.id === c.groupId) && !used.some((g) => g.id === c.groupId)) c.groupId = null;
+      return used;
+    };
+    return { pieces, keep };
   }
 
   async function run(label, fn) {
@@ -470,7 +611,9 @@ export function createToolsPanel(root, viewer) {
   store.addEventListener('change', () => { lastKey = ''; render(); });
   store.addEventListener('selection', () => render());
   render();
-  return { render };
+  /** Ouvre un outil (ex. « block » depuis la page Découpe). */
+  function openTool(id) { params.open = id; lastKey = ''; render(); }
+  return { render, openTool };
 }
 
 /** Sélecteur « Groupe » de la sélection : ranger, retirer, ou créer un nouveau groupe. */
