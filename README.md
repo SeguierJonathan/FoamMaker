@@ -215,7 +215,7 @@ vendor/                 bibliothèques tierces (copiées, aucune installation)
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-Les exécutables Windows (installateur et version portable) sont fabriqués uniquement par GitHub Actions à partir du code public de ce dépôt ([`release.yml`](.github/workflows/release.yml)), à chaque tag de version. Chaque demande de signature est approuvée à la main.
+Le programme `FoamMaker.exe` est fabriqué uniquement par GitHub Actions à partir du code public de ce dépôt ([`release.yml`](.github/workflows/release.yml)), à chaque tag de version, signé, puis emballé sans modification dans l'installateur et dans la version portable. Chaque demande de signature est approuvée à la main.
 
 Équipe :
 - Auteurs (committers) : [@SeguierJonathan](https://github.com/SeguierJonathan)
