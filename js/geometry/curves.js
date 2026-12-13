@@ -14,11 +14,16 @@ const TAU = Math.PI * 2;
 /** Pas angulaire de discrétisation des arcs (radians). */
 const ARC_STEP = (2 * Math.PI) / 180;
 
+/**
+ * Convertit une entité en polyligne.
+ * @returns {{pts: Array<{x:number, y:number}>, closed: boolean}|null}  null si le type est inconnu
+ */
 export function entityToPolyline(e) {
   switch (e.type) {
     case 'line': return { pts: [e.a, e.b], closed: false };
     case 'arc': {
-      let a0 = e.start, a1 = e.end;
+      const a0 = e.start;
+      let a1 = e.end;
       while (a1 <= a0) a1 += TAU;
       return { pts: arcPoints(e.center, e.radius, a0, a1), closed: false };
     }
@@ -27,28 +32,35 @@ export function entityToPolyline(e) {
       pts.pop();
       return { pts, closed: true };
     }
-    case 'ellipse': {
-      let a0 = e.start ?? 0, a1 = e.end ?? TAU;
-      while (a1 <= a0) a1 += TAU;
-      const full = Math.abs(a1 - a0 - TAU) < 1e-9;
-      const R = Math.hypot(e.major.x, e.major.y);
-      const rot = Math.atan2(e.major.y, e.major.x);
-      const steps = Math.max(8, Math.ceil((a1 - a0) / ARC_STEP));
-      const pts = [];
-      for (let i = 0; i <= steps; i++) {
-        const t = a0 + ((a1 - a0) * i) / steps;
-        const x = R * Math.cos(t), y = R * e.ratio * Math.sin(t);
-        pts.push({ x: e.center.x + x * Math.cos(rot) - y * Math.sin(rot), y: e.center.y + x * Math.sin(rot) + y * Math.cos(rot) });
-      }
-      if (full) pts.pop();
-      return { pts, closed: full };
-    }
+    case 'ellipse': return ellipsePolyline(e);
     case 'poly': return polyWithBulges(e.vertices, e.closed);
     case 'spline': return splinePolyline(e);
     default: return null;
   }
 }
 
+function ellipsePolyline(e) {
+  const a0 = e.start ?? 0;
+  let a1 = e.end ?? TAU;
+  while (a1 <= a0) a1 += TAU;
+  const full = Math.abs(a1 - a0 - TAU) < 1e-9;
+  const R = Math.hypot(e.major.x, e.major.y); // demi-grand axe
+  const rot = Math.atan2(e.major.y, e.major.x); // inclinaison du grand axe
+  const steps = Math.max(8, Math.ceil((a1 - a0) / ARC_STEP));
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = a0 + ((a1 - a0) * i) / steps;
+    const x = R * Math.cos(t), y = R * e.ratio * Math.sin(t);
+    pts.push({
+      x: e.center.x + x * Math.cos(rot) - y * Math.sin(rot),
+      y: e.center.y + x * Math.sin(rot) + y * Math.cos(rot),
+    });
+  }
+  if (full) pts.pop();
+  return { pts, closed: full };
+}
+
+/** Points d'un arc de cercle, de l'angle a0 à l'angle a1 compris. */
 function arcPoints(c, r, a0, a1) {
   const steps = Math.max(2, Math.ceil((a1 - a0) / ARC_STEP));
   const pts = [];
@@ -59,6 +71,7 @@ function arcPoints(c, r, a0, a1) {
   return pts;
 }
 
+/** Polyligne DXF : chaque sommet peut porter une flèche (bulge) qui courbe le segment suivant en arc. */
 function polyWithBulges(vs, closed) {
   const pts = [];
   const n = vs.length;
@@ -91,6 +104,7 @@ function polyWithBulges(vs, closed) {
   return { pts, closed: !!closed };
 }
 
+/** Spline : évaluée d'après ses points de contrôle si possible, sinon réduite à ses points de passage. */
 function splinePolyline(e) {
   const cps = e.controlPoints || [];
   if (cps.length >= 2 && e.knots && e.knots.length >= cps.length + 1) {
@@ -113,7 +127,11 @@ function splinePolyline(e) {
   return null;
 }
 
-/** Évaluation NURBS (algorithme de De Boor, avec poids optionnels). */
+/**
+ * Évaluation NURBS (algorithme de De Boor, avec poids optionnels).
+ * p : degré, U : nœuds, P : points de contrôle, W : poids ou null, u : paramètre.
+ * atEnd : évaluation au dernier nœud (l'intervalle de nœuds y est fermé à droite).
+ */
 function deBoor(p, U, P, W, u, atEnd = false) {
   const n = P.length - 1;
   let k;
@@ -150,8 +168,13 @@ function deBoor(p, U, P, W, u, atEnd = false) {
 }
 
 /**
- * Assemble les entités en contours.
- * Retourne { loops:[{pts, autoClosed, gap, layer}], openChains, bounds }.
+ * Assemble les entités en contours fermés.
+ * @param {object[]} entities
+ * @param {{autoCloseRatio?: number}} [options]  une chaîne ouverte est refermée d'office si l'écart
+ *   entre ses bouts est plus petit que cette fraction de sa taille
+ * @returns {{loops: object[], openChains: object[], bounds: object}}
+ *   loops : [{ pts, autoClosed, gap, layer, area }] du plus grand au plus petit ;
+ *   openChains : [{ pts, layer }] chaînes restées ouvertes ; bounds : { minX, minY, maxX, maxY }
  */
 export function buildLoops(entities, { autoCloseRatio = 0.05 } = {}) {
   const polylines = [];
@@ -161,28 +184,55 @@ export function buildLoops(entities, { autoCloseRatio = 0.05 } = {}) {
     pl.layer = e.layer;
     polylines.push(pl);
   }
-  // Taille globale pour la tolérance
+  // Taille globale du dessin, pour la tolérance de raccord
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const pl of polylines) for (const p of pl.pts) {
-    if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
-    if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+  for (const pl of polylines) {
+    for (const p of pl.pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
   }
   const diag = Math.hypot(maxX - minX, maxY - minY) || 1;
   const tol = Math.max(1e-6, diag * 1e-6, 1e-3);
 
+  // Polylignes déjà fermées d'un côté, morceaux ouverts de l'autre
   const loops = [];
   const open = [];
   for (const pl of polylines) {
     let pts = dedupe(pl.pts, tol);
-    if (pl.closed || (pts.length > 2 && dist(pts[0], pts[pts.length - 1]) <= tol)) {
-      if (dist(pts[0], pts[pts.length - 1]) <= tol) pts = pts.slice(0, -1);
+    const endsMeet = dist(pts[0], pts[pts.length - 1]) <= tol;
+    if (pl.closed || (pts.length > 2 && endsMeet)) {
+      if (endsMeet) pts = pts.slice(0, -1);
       if (pts.length >= 3) loops.push({ pts, autoClosed: false, gap: 0, layer: pl.layer });
     } else {
       open.push({ pts, layer: pl.layer });
     }
   }
 
-  // Chaînage des morceaux ouverts par leurs extrémités
+  const openChains = [];
+  for (const chain of chainByEnds(open, tol)) {
+    const pts = chain.pts;
+    const gap = dist(pts[0], pts[pts.length - 1]);
+    if (gap <= tol) {
+      if (pts.length > 3) loops.push({ pts: pts.slice(0, -1), autoClosed: false, gap: 0, layer: chain.layer });
+      continue;
+    }
+    if (pts.length >= 3 && gap <= polyDiag(pts) * autoCloseRatio) {
+      loops.push({ pts, autoClosed: true, gap, layer: chain.layer });
+    } else {
+      openChains.push(chain);
+    }
+  }
+
+  for (const loop of loops) loop.area = Math.abs(signedArea(loop.pts));
+  loops.sort((a, b) => b.area - a.area);
+  return { loops, openChains, bounds: { minX, minY, maxX, maxY } };
+}
+
+/** Met bout à bout les morceaux ouverts dont les extrémités se touchent (à `tol` près). */
+function chainByEnds(open, tol) {
   const used = new Array(open.length).fill(false);
   const chains = [];
   for (let i = 0; i < open.length; i++) {
@@ -193,9 +243,10 @@ export function buildLoops(entities, { autoCloseRatio = 0.05 } = {}) {
     while (grown) {
       grown = false;
       const head = chain[0], tail = chain[chain.length - 1];
-      if (dist(head, tail) <= tol && chain.length > 2) break;
+      if (dist(head, tail) <= tol && chain.length > 2) break; // la chaîne s'est refermée
       for (let j = 0; j < open.length; j++) {
         if (used[j]) continue;
+        // Le morceau j se raccorde-t-il à un bout de la chaîne, dans un sens ou dans l'autre ?
         const s = open[j].pts, a = s[0], b = s[s.length - 1];
         if (dist(tail, a) <= tol) chain = chain.concat(s.slice(1));
         else if (dist(tail, b) <= tol) chain = chain.concat(s.slice(0, -1).reverse());
@@ -209,41 +260,39 @@ export function buildLoops(entities, { autoCloseRatio = 0.05 } = {}) {
     }
     chains.push({ pts: chain, layer: open[i].layer });
   }
-
-  const openChains = [];
-  for (const c of chains) {
-    const pts = c.pts;
-    const gap = dist(pts[0], pts[pts.length - 1]);
-    if (gap <= tol) {
-      if (pts.length > 3) loops.push({ pts: pts.slice(0, -1), autoClosed: false, gap: 0, layer: c.layer });
-      continue;
-    }
-    const size = polyDiag(pts);
-    if (pts.length >= 3 && gap <= size * autoCloseRatio) {
-      loops.push({ pts, autoClosed: true, gap, layer: c.layer });
-    } else {
-      openChains.push(c);
-    }
-  }
-
-  for (const l of loops) l.area = Math.abs(signedArea(l.pts));
-  loops.sort((a, b) => b.area - a.area);
-  return { loops, openChains, bounds: { minX, minY, maxX, maxY } };
+  return chains;
 }
 
+/** Retire les points confondus avec le précédent. */
 function dedupe(pts, tol) {
   const out = [pts[0]];
-  for (let i = 1; i < pts.length; i++) if (dist(pts[i], out[out.length - 1]) > tol) out.push(pts[i]);
+  for (let i = 1; i < pts.length; i++) {
+    if (dist(pts[i], out[out.length - 1]) > tol) out.push(pts[i]);
+  }
   return out;
 }
-function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/** Diagonale de la boîte englobante d'une polyligne. */
 function polyDiag(pts) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+  for (const p of pts) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
   return Math.hypot(maxX - minX, maxY - minY);
 }
+
+/** Aire signée d'un contour fermé : positive dans le sens trigonométrique. */
 export function signedArea(pts) {
-  let a = 0;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j].x - pts[i].x) * (pts[j].y + pts[i].y);
-  return a / 2;
+  let area = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    area += (pts[j].x - pts[i].x) * (pts[j].y + pts[i].y);
+  }
+  return area / 2;
 }

@@ -1,6 +1,8 @@
 // Utilitaires de maillage triangulaire indexé.
 // Format interne : { positions: Float64Array (x,y,z...), indices: Uint32Array (a,b,c...) }
+// Une boîte englobante est { min, max, size, center }, chacun un tableau [x, y, z].
 
+/** Maillage à partir de tableaux quelconques (convertis en tableaux typés si besoin). */
 export function createMesh(positions, indices) {
   return {
     positions: positions instanceof Float64Array ? positions : Float64Array.from(positions),
@@ -8,15 +10,20 @@ export function createMesh(positions, indices) {
   };
 }
 
-export function vertexCount(mesh) { return mesh.positions.length / 3; }
-export function triangleCount(mesh) { return mesh.indices.length / 3; }
+export function vertexCount(mesh) {
+  return mesh.positions.length / 3;
+}
+
+export function triangleCount(mesh) {
+  return mesh.indices.length / 3;
+}
 
 /** Fusionne les sommets confondus (tolérance absolue en mm) et supprime les triangles dégénérés. */
 export function weldMesh(mesh, tolerance = 1e-4) {
   const { positions, indices } = mesh;
   const inv = 1 / tolerance;
-  const map = new Map();
-  const remap = new Uint32Array(positions.length / 3);
+  const map = new Map(); // position arrondie -> nouvel indice du sommet
+  const remap = new Uint32Array(positions.length / 3); // ancien indice -> nouvel indice
   const out = [];
   for (let i = 0; i < positions.length / 3; i++) {
     const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
@@ -39,11 +46,14 @@ export function weldMesh(mesh, tolerance = 1e-4) {
 
 /** Concatène plusieurs maillages en un seul. */
 export function mergeMeshes(meshes) {
-  let nv = 0, ni = 0;
-  for (const m of meshes) { nv += m.positions.length; ni += m.indices.length; }
-  const positions = new Float64Array(nv);
-  const indices = new Uint32Array(ni);
-  let pv = 0, pi = 0;
+  let positionCount = 0, indexCount = 0;
+  for (const m of meshes) {
+    positionCount += m.positions.length;
+    indexCount += m.indices.length;
+  }
+  const positions = new Float64Array(positionCount);
+  const indices = new Uint32Array(indexCount);
+  let pv = 0, pi = 0; // où écrire le maillage suivant
   for (const m of meshes) {
     positions.set(m.positions, pv);
     const offset = pv / 3;
@@ -54,6 +64,16 @@ export function mergeMeshes(meshes) {
   return { positions, indices };
 }
 
+function boxFrom(min, max) {
+  return {
+    min,
+    max,
+    size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
+    center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+  };
+}
+
+/** Boîte englobante d'un maillage (toute à zéro s'il est vide). */
 export function computeBounds(mesh) {
   const p = mesh.positions;
   const min = [Infinity, Infinity, Infinity];
@@ -66,26 +86,22 @@ export function computeBounds(mesh) {
     }
   }
   if (p.length === 0) return { min: [0, 0, 0], max: [0, 0, 0], size: [0, 0, 0], center: [0, 0, 0] };
-  return {
-    min, max,
-    size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
-    center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
-  };
+  return boxFrom(min, max);
 }
 
+/** Boîte englobante de plusieurs maillages, ou null si la liste est vide. */
 export function boundsOfMany(meshes) {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const m of meshes) {
     const b = computeBounds(m);
-    for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], b.min[k]); max[k] = Math.max(max[k], b.max[k]); }
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], b.min[k]);
+      max[k] = Math.max(max[k], b.max[k]);
+    }
   }
   if (!isFinite(min[0])) return null;
-  return {
-    min, max,
-    size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
-    center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
-  };
+  return boxFrom(min, max);
 }
 
 /** Volume signé (positif si les normales pointent vers l'extérieur). En mm³. */
@@ -101,9 +117,14 @@ export function signedVolume(mesh) {
   return v / 6;
 }
 
+/** Inverse le sens de tous les triangles (retourne les normales). Les sommets sont partagés avec l'original. */
 export function flipWinding(mesh) {
   const idx = Uint32Array.from(mesh.indices);
-  for (let t = 0; t < idx.length; t += 3) { const tmp = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = tmp; }
+  for (let t = 0; t < idx.length; t += 3) {
+    const second = idx[t + 1];
+    idx[t + 1] = idx[t + 2];
+    idx[t + 2] = second;
+  }
   return { positions: mesh.positions, indices: idx };
 }
 
@@ -136,7 +157,9 @@ export function transformMesh(mesh, m) {
   }
   let indices = mesh.indices;
   // Une matrice à déterminant négatif (miroir) inverse l'orientation des faces.
-  const det = m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
+  const det = m[0] * (m[5] * m[10] - m[9] * m[6])
+    - m[4] * (m[1] * m[10] - m[9] * m[2])
+    + m[8] * (m[1] * m[6] - m[5] * m[2]);
   if (det < 0) indices = flipWinding(mesh).indices;
   return { positions: out, indices };
 }
@@ -145,21 +168,35 @@ export function transformMesh(mesh, m) {
 export function splitConnected(mesh) {
   const idx = mesh.indices;
   const nv = mesh.positions.length / 3;
+  // Union-find : chaque sommet pointe vers un représentant de son morceau
   const parent = new Int32Array(nv);
   for (let i = 0; i < nv; i++) parent[i] = i;
   const find = (x) => {
-    while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]]; // raccourcit le chemin au passage
+      x = parent[x];
+    }
     return x;
   };
-  const unite = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
-  for (let t = 0; t < idx.length; t += 3) { unite(idx[t], idx[t + 1]); unite(idx[t], idx[t + 2]); }
-
-  const groups = new Map();
+  const unite = (a, b) => {
+    a = find(a);
+    b = find(b);
+    if (a !== b) parent[a] = b;
+  };
   for (let t = 0; t < idx.length; t += 3) {
-    const r = find(idx[t]);
-    let g = groups.get(r);
-    if (!g) { g = []; groups.set(r, g); }
-    g.push(idx[t], idx[t + 1], idx[t + 2]);
+    unite(idx[t], idx[t + 1]);
+    unite(idx[t], idx[t + 2]);
+  }
+
+  const groups = new Map(); // représentant -> indices des triangles du morceau
+  for (let t = 0; t < idx.length; t += 3) {
+    const root = find(idx[t]);
+    let triangles = groups.get(root);
+    if (!triangles) {
+      triangles = [];
+      groups.set(root, triangles);
+    }
+    triangles.push(idx[t], idx[t + 1], idx[t + 2]);
   }
   const result = [];
   for (const tris of groups.values()) result.push(compactMesh(mesh.positions, tris));
@@ -186,6 +223,7 @@ export function compactMesh(positions, triIndices) {
   return { positions: Float64Array.from(out), indices: idx };
 }
 
+/** Copie indépendante d'un maillage. */
 export function cloneMesh(mesh) {
   return { positions: Float64Array.from(mesh.positions), indices: Uint32Array.from(mesh.indices) };
 }

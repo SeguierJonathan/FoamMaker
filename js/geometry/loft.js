@@ -5,7 +5,11 @@ import { ShapeUtils, Vector2 } from 'three';
 import { signedArea } from './curves.js';
 import { signedVolume, flipWinding } from './mesh.js';
 
-/** Orientation trigo et découpage en deux demi-contours : bord de fuite -> bord d'attaque (dessus), puis retour (dessous). */
+/**
+ * Met le profil dans le sens trigo et le découpe en deux demi-contours : du bord de fuite au bord
+ * d'attaque (dessus), puis retour (dessous).
+ * @returns {{upper, lower, LE, TE}}  LE, TE : points du bord d'attaque et du bord de fuite
+ */
 function analyse(pts) {
   const p = pts.map((q) => ({ x: q.x, y: q.y }));
   if (signedArea(p) < 0) p.reverse();
@@ -13,7 +17,10 @@ function analyse(pts) {
   // on prend le point le plus bas : le choix ne dépend pas de l'ordre des points, donc deux
   // profils de même forme sont découpés au même endroit.
   let minX = Infinity, maxX = -Infinity;
-  for (const q of p) { minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x); }
+  for (const q of p) {
+    minX = Math.min(minX, q.x);
+    maxX = Math.max(maxX, q.x);
+  }
   const eps = 1e-6 * Math.max(1, maxX - minX);
   let le = -1, te = -1;
   for (let i = 0; i < p.length; i++) {
@@ -27,16 +34,36 @@ function analyse(pts) {
  * Prépare deux profils pour un loft : mêmes nombres de points, en correspondance.
  * Chaque demi-contour est échantillonné aux mêmes abscisses curvilignes relatives :
  * `count` points réguliers + tous les sommets d'origine des deux profils (les angles vifs sont conservés).
+ * @param {Array} ptsA
+ * @param {Array} ptsB
+ * @param {object} [options]
+ * @param {number} [options.count]  nombre de points réguliers par profil
+ * @param {'le'|'te'|'none'} [options.align]  point de chaque profil mis à l'origine (voir place)
+ * @param {boolean} [options.alignLeadingEdge]  ancienne écriture de align : true = 'le', false = 'none'
+ * @param {number} [options.scaleA]
+ * @param {number} [options.scaleB]
+ * @param {number} [options.twistB]  vrillage du profil B (°)
+ * @returns {{A: {pts, chord}, B: {pts, chord}}}
  */
-export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = true, align = alignLeadingEdge ? 'le' : 'none', scaleA = 1, scaleB = 1, twistB = 0 } = {}) {
+export function prepareProfiles(ptsA, ptsB, {
+  count = 200,
+  alignLeadingEdge = true,
+  align = alignLeadingEdge ? 'le' : 'none',
+  scaleA = 1,
+  scaleB = 1,
+  twistB = 0,
+} = {}) {
   const a = analyse(ptsA), b = analyse(ptsB);
   const half = Math.max(8, Math.round(count / 2) + 1);
+  // Les deux demi-contours sont échantillonnés aux mêmes abscisses relatives
   const sampleHalf = (ha, hb) => {
     const params = new Set();
     for (let k = 0; k < half; k++) params.add(k / (half - 1));
     for (const t of vertexParams(ha)) params.add(t);
     for (const t of vertexParams(hb)) params.add(t);
-    const ts = [...params].sort((x, y) => x - y).filter((t, i, arr) => i === 0 || t - arr[i - 1] > 1e-7);
+    const ts = [...params]
+      .sort((x, y) => x - y)
+      .filter((t, i, sorted) => i === 0 || t - sorted[i - 1] > 1e-7); // sans doublon
     return [sampleAt(ha, ts), sampleAt(hb, ts)];
   };
   const [ua, ub] = sampleHalf(a.upper, b.upper);
@@ -48,7 +75,13 @@ export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = tr
 }
 
 /** Variante pour un seul profil (rééchantillonnage régulier). */
-export function prepareProfile(pts, { count = 200, alignLeadingEdge = true, align = alignLeadingEdge ? 'le' : 'none', scale = 1, twistDeg = 0 } = {}) {
+export function prepareProfile(pts, {
+  count = 200,
+  alignLeadingEdge = true,
+  align = alignLeadingEdge ? 'le' : 'none',
+  scale = 1,
+  twistDeg = 0,
+} = {}) {
   const a = analyse(pts);
   const half = Math.max(8, Math.round(count / 2) + 1);
   const out = resample(a.upper, half).concat(resample(a.lower, half).slice(1, -1));
@@ -77,16 +110,22 @@ function place(pts, { LE, TE }, { align, scale, twistDeg }) {
   return { pts: out, chord: chord * scale };
 }
 
+/** Longueur cumulée de la polyligne à chacun de ses points. */
 function cumulative(pts) {
   const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  }
   return cum;
 }
+
+/** Abscisse curviligne relative (0..1) de chaque point. */
 function vertexParams(pts) {
   const cum = cumulative(pts);
   const total = cum[cum.length - 1] || 1;
   return cum.map((c) => c / total);
 }
+
 /** Points aux abscisses curvilignes relatives `ts` (0..1). */
 function sampleAt(pts, ts) {
   const cum = cumulative(pts);
@@ -104,6 +143,7 @@ function sampleAt(pts, ts) {
   return out;
 }
 
+/** Points du contour fermé p, de l'indice `from` à l'indice `to` compris, dans le sens du contour. */
 function walk(p, from, to) {
   const out = [];
   let i = from;
@@ -117,8 +157,7 @@ function walk(p, from, to) {
 
 /** Rééchantillonne une polyligne ouverte en `n` points équidistants (extrémités conservées). */
 export function resample(pts, n) {
-  const cum = [0];
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const cum = cumulative(pts);
   const total = cum[cum.length - 1];
   if (total === 0) return Array.from({ length: n }, () => ({ ...pts[0] }));
   const out = [];
@@ -146,6 +185,7 @@ export function loftProfiles(a, b, length, offset = { x: 0, y: 0 }) {
     positions.set([a[i].x, a[i].y, 0], i * 3);
     positions.set([b[i].x + offset.x, b[i].y + offset.y, length], (n + i) * 3);
   }
+  // Flancs : deux triangles par quadrilatère entre points voisins des deux profils
   const idx = [];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;

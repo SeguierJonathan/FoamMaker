@@ -1,29 +1,53 @@
 // État de l'application : pièces, groupes, sélection, historique (annuler / rétablir).
 // Les maillages sont traités comme immuables : un instantané = des tableaux de références.
-import { perfBegin, perfTime } from './perfLog.js';
 //
-// Pièce  : { id, name, mesh, color, visible, groupId, source, cut, spars }
+// Pièce  : { id, name, mesh, color, visible, groupId, source, cut, spars, sync }
 //           cut = réglages de découpe (orientation, bloc, placement), voir cut/job.js
 //           spars = clés d'aile (tubes de carbone) traversant la pièce, voir cut/spars.js
 //           sync  = points de synchronisation entre les deux bouts (découpe 4 axes), voir geometry/sync.js
 //          `source` = chemin d'origine dans le fichier importé (ex. "AVION / AILE"), à titre indicatif.
 // Groupe : { id, name, color } — regroupement choisi par l'utilisateur (aile, fuselage, dérive…).
+//
+// Le magasin émet deux événements : « change » (pièces ou groupes modifiés ; detail : { label, load?,
+// undo?, redo? }) et « selection ».
+import { perfBegin, perfTime } from './perfLog.js';
 
-const PALETTE = ['#7aa2f7', '#9ece6a', '#e0af68', '#bb9af7', '#7dcfff', '#f7768e', '#73daca', '#ff9e64', '#c0caf5', '#2ac3de'];
+/** Couleurs données tour à tour aux nouvelles pièces. */
+const PALETTE = [
+  '#7aa2f7', '#9ece6a', '#e0af68', '#bb9af7', '#7dcfff', '#f7768e', '#73daca', '#ff9e64', '#c0caf5', '#2ac3de',
+];
 const GROUP_PALETTE = ['#f26b0f', '#2f6fdb', '#3f9c35', '#9b59d0', '#d6364f', '#13a3a3', '#c49a00', '#e0559b'];
+
+/** Nombre d'étapes gardées pour « Annuler ». */
+const UNDO_LIMIT = 50;
+/** Délai (ms) pendant lequel les modifications d'un même réglage forment une seule étape d'annulation. */
+const COALESCE_DELAY = 1500;
 
 let nextId = 1;
 let nextGroupId = 1;
 let colorIdx = 0;
 
+/** Couleur suivante de la palette des pièces. */
 export function nextColor() {
   return PALETTE[colorIdx++ % PALETTE.length];
 }
 
-export function makePiece({ name, mesh, color, source = '', groupId = null, visible = true, cut = null, spars = [], sync = [] }) {
+/** Nouvelle pièce, avec un identifiant unique et une couleur de la palette si aucune n'est donnée. */
+export function makePiece({
+  name,
+  mesh,
+  color,
+  source = '',
+  groupId = null,
+  visible = true,
+  cut = null,
+  spars = [],
+  sync = [],
+}) {
   return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut, spars, sync };
 }
 
+/** Nouveau groupe ; sa couleur est la première de la palette que les groupes existants n'utilisent pas. */
 export function makeGroup({ name, color }, existing = []) {
   const used = new Set(existing.map((g) => g.color));
   const free = GROUP_PALETTE.find((c) => !used.has(c));
@@ -40,7 +64,9 @@ class Store extends EventTarget {
     this.redoStack = [];
   }
 
-  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+  emit(type, detail) {
+    this.dispatchEvent(new CustomEvent(type, { detail }));
+  }
 
   /** Remplace tout le contenu (ouverture / nouveau projet) : l'historique repart de zéro. */
   load(pieces, groups = []) {
@@ -52,9 +78,15 @@ class Store extends EventTarget {
     this.emit('change', { label: 'Ouverture', load: true });
   }
 
+  /** Instantané pour l'historique (les maillages, immuables, sont partagés). */
   snapshot() {
-    return { pieces: this.pieces.map((p) => ({ ...p })), groups: this.groups.map((g) => ({ ...g })), selection: [...this.selection] };
+    return {
+      pieces: this.pieces.map((p) => ({ ...p })),
+      groups: this.groups.map((g) => ({ ...g })),
+      selection: [...this.selection],
+    };
   }
+
   restore(s) {
     this.pieces = s.pieces;
     this.groups = s.groups;
@@ -62,15 +94,20 @@ class Store extends EventTarget {
     this.cleanSelection();
   }
 
-  /** Applique une modification avec possibilité d'annulation. */
+  /**
+   * Applique une modification avec possibilité d'annulation.
+   * @param {string} label  nom de l'étape (affiché par Annuler / Rétablir)
+   * @param {Function} mutate  fait la modification (remplace this.pieces, this.groups, this.selection)
+   * @param {string|null} coalesceKey  plusieurs modifications rapides avec la même clé (saisie au
+   *   clavier dans un champ) ne font qu'une seule étape d'annulation
+   */
   commit(label, mutate, coalesceKey = null) {
-    // Plusieurs modifications rapides du même réglage (saisie au clavier) = une seule étape d'annulation
     const last = this.undoStack[this.undoStack.length - 1];
     const now = Date.now();
-    if (!(coalesceKey && last && last.key === coalesceKey && now - last.time < 1500)) {
-      this.undoStack.push({ label, key: coalesceKey, time: now, ...this.snapshot() });
-    } else last.time = now;
-    if (this.undoStack.length > 50) this.undoStack.shift();
+    const sameEdit = coalesceKey && last && last.key === coalesceKey && now - last.time < COALESCE_DELAY;
+    if (sameEdit) last.time = now;
+    else this.undoStack.push({ label, key: coalesceKey, time: now, ...this.snapshot() });
+    if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
     this.redoStack = [];
     mutate();
     this.cleanSelection();
@@ -78,6 +115,7 @@ class Store extends EventTarget {
     perfTime('mise à jour des pages', () => this.emit('change', { label }));
   }
 
+  /** Annule la dernière étape. Retourne son nom, ou null s'il n'y a rien à annuler. */
   undo() {
     const s = this.undoStack.pop();
     if (!s) return null;
@@ -87,6 +125,7 @@ class Store extends EventTarget {
     return s.label;
   }
 
+  /** Rétablit la dernière étape annulée. Retourne son nom, ou null. */
   redo() {
     const s = this.redoStack.pop();
     if (!s) return null;
@@ -96,15 +135,33 @@ class Store extends EventTarget {
     return s.label;
   }
 
+  /** Retire de la sélection les pièces qui n'existent plus. */
   cleanSelection() {
     const ids = new Set(this.pieces.map((p) => p.id));
-    for (const id of [...this.selection]) if (!ids.has(id)) this.selection.delete(id);
+    for (const id of [...this.selection]) {
+      if (!ids.has(id)) this.selection.delete(id);
+    }
   }
 
-  get(id) { return this.pieces.find((p) => p.id === id); }
-  selected() { return this.pieces.filter((p) => this.selection.has(p.id)); }
-  group(id) { return this.groups.find((g) => g.id === id) || null; }
-  piecesOfGroup(id) { return this.pieces.filter((p) => p.groupId === id); }
+  // ---------------------------------------------------------------- lecture
+
+  get(id) {
+    return this.pieces.find((p) => p.id === id);
+  }
+
+  selected() {
+    return this.pieces.filter((p) => this.selection.has(p.id));
+  }
+
+  group(id) {
+    return this.groups.find((g) => g.id === id) || null;
+  }
+
+  piecesOfGroup(id) {
+    return this.pieces.filter((p) => p.groupId === id);
+  }
+
+  // ---------------------------------------------------------------- pièces
 
   addPieces(pieces, label = 'Import') {
     this.commit(label, () => {
@@ -113,8 +170,10 @@ class Store extends EventTarget {
     });
   }
 
-  /** Remplace des pièces par d'autres, à la même position dans la liste. */
-  /** newGroups : groupes créés par l'opération (ex. tronçons d'une pièce qui n'avait pas de groupe). */
+  /**
+   * Remplace des pièces par d'autres, à la même position dans la liste.
+   * newGroups : groupes créés par l'opération (ex. tronçons d'une pièce qui n'avait pas de groupe).
+   */
   replacePieces(oldIds, newPieces, label, newGroups = []) {
     this.commit(label, () => {
       if (newGroups.length) this.groups = [...this.groups, ...newGroups];
@@ -128,7 +187,9 @@ class Store extends EventTarget {
   }
 
   removePieces(ids, label = 'Suppression') {
-    this.commit(label, () => { this.pieces = this.pieces.filter((p) => !ids.includes(p.id)); });
+    this.commit(label, () => {
+      this.pieces = this.pieces.filter((p) => !ids.includes(p.id));
+    });
   }
 
   /** Modification d'attributs (nom, visibilité, couleur). */
@@ -152,6 +213,7 @@ class Store extends EventTarget {
   }
 
   // ---------------------------------------------------------------- groupes
+
   /** Crée un groupe et y range les pièces données. Retourne le groupe. */
   createGroup(name, pieceIds = []) {
     const g = makeGroup({ name }, this.groups);
@@ -171,7 +233,9 @@ class Store extends EventTarget {
   }
 
   updateGroup(id, patch, label = 'Modifier le groupe') {
-    this.commit(label, () => { this.groups = this.groups.map((g) => (g.id === id ? { ...g, ...patch } : g)); });
+    this.commit(label, () => {
+      this.groups = this.groups.map((g) => (g.id === id ? { ...g, ...patch } : g));
+    });
   }
 
   /** Supprime le groupe ; ses pièces sont conservées (sans groupe) sauf si withPieces. */
@@ -193,7 +257,10 @@ class Store extends EventTarget {
     });
   }
 
-  /** Crée des groupes d'après l'arborescence du fichier importé (pour les pièces sans groupe). */
+  /**
+   * Crée des groupes d'après l'arborescence du fichier importé (pour les pièces sans groupe).
+   * Retourne le nombre de groupes concernés.
+   */
   groupBySource(pieceIds) {
     const pieces = this.pieces.filter((p) => pieceIds.includes(p.id) && p.groupId === null);
     if (!pieces.length) return 0;
@@ -213,7 +280,10 @@ class Store extends EventTarget {
       const assign = new Map();
       for (const [name, ids] of byKey) {
         let g = groups.find((x) => x.name === name);
-        if (!g) { g = makeGroup({ name }, groups); groups.push(g); }
+        if (!g) {
+          g = makeGroup({ name }, groups);
+          groups.push(g);
+        }
         for (const id of ids) assign.set(id, g.id);
       }
       this.groups = groups;
@@ -222,10 +292,20 @@ class Store extends EventTarget {
     return byKey.size;
   }
 
+  // ---------------------------------------------------------------- sélection
+
+  /** Change la sélection. mode : 'replace' | 'toggle' | 'add'. */
   select(ids, mode = 'replace') {
-    if (mode === 'replace') this.selection = new Set(ids);
-    else if (mode === 'toggle') for (const id of ids) this.selection.has(id) ? this.selection.delete(id) : this.selection.add(id);
-    else if (mode === 'add') for (const id of ids) this.selection.add(id);
+    if (mode === 'replace') {
+      this.selection = new Set(ids);
+    } else if (mode === 'toggle') {
+      for (const id of ids) {
+        if (this.selection.has(id)) this.selection.delete(id);
+        else this.selection.add(id);
+      }
+    } else if (mode === 'add') {
+      for (const id of ids) this.selection.add(id);
+    }
     this.emit('selection');
   }
 }

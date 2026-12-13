@@ -3,15 +3,20 @@ import { createMesh, weldMesh } from '../geometry/mesh.js';
 
 const WORKER_URL = new URL('../../vendor/occt/occt-import-js-worker.js', import.meta.url);
 
+/** Finesse du maillage : écart maxi à la surface (fraction de la taille de la pièce) et angle maxi (rad). */
 const QUALITY = {
   rapide: { linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.003, angularDeflection: 0.8 },
   normal: { linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.001, angularDeflection: 0.5 },
   fin: { linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.0003, angularDeflection: 0.2 },
 };
 
+/** Noms que les logiciels de CAO donnent par défaut aux corps : sans intérêt pour l'utilisateur. */
+const GENERIC_BODY_NAME = /^(solid|body|part|corps|shape|solide)[\s_-]*\d*$/i;
+
 /**
  * Lit un fichier STEP/IGES et renvoie une liste d'éléments :
- * [{ name, group, mesh, color }]
+ * [{ name, group, mesh, color }] ; group : chemin dans l'arborescence du fichier (« AVION / AILE »).
+ * @param {'rapide'|'normal'|'fin'} quality  finesse du maillage
  */
 export async function readStep(buffer, fileName, quality = 'normal') {
   const ext = fileName.toLowerCase().split('.').pop();
@@ -20,15 +25,24 @@ export async function readStep(buffer, fileName, quality = 'normal') {
 
   const result = await new Promise((resolve, reject) => {
     const worker = new Worker(WORKER_URL);
-    worker.onmessage = (ev) => { worker.terminate(); resolve(ev.data); };
-    worker.onerror = (ev) => { worker.terminate(); reject(new Error(ev.message || 'Erreur du lecteur STEP')); };
+    worker.onmessage = (ev) => {
+      worker.terminate();
+      resolve(ev.data);
+    };
+    worker.onerror = (ev) => {
+      worker.terminate();
+      reject(new Error(ev.message || 'Erreur du lecteur STEP'));
+    };
     worker.postMessage({ format, buffer: new Uint8Array(buffer), params });
   });
 
-  if (!result || !result.success) throw new Error('Le fichier n\'a pas pu être lu (STEP invalide ou non supporté).');
+  if (!result || !result.success) {
+    throw new Error('Le fichier n\'a pas pu être lu (STEP invalide ou non supporté).');
+  }
 
   const items = [];
-  const nameCount = new Map();
+  const nameCount = new Map(); // pour numéroter les noms en double
+  // Parcourt l'arborescence ; path : noms des nœuds parents
   const visit = (node, path) => {
     const label = (node.name || '').trim();
     const here = label ? [...path, label] : path;
@@ -41,11 +55,13 @@ export async function readStep(buffer, fileName, quality = 'normal') {
       // Un nœud avec un seul corps porte le nom utile (ex. "AILE"), le corps s'appelle souvent "SOLID".
       const single = node.meshes.length === 1 && label;
       const meshName = (m.name || '').trim();
-      const generic = !meshName || /^(solid|body|part|corps|shape|solide)[\s_-]*\d*$/i.test(meshName);
-      let name = single ? label : (generic ? (label || 'Corps') : meshName);
-      const k = (nameCount.get(name) || 0) + 1;
-      nameCount.set(name, k);
-      if (k > 1) name = `${name} (${k})`;
+      const generic = !meshName || GENERIC_BODY_NAME.test(meshName);
+      let name = meshName;
+      if (single) name = label;
+      else if (generic) name = label || 'Corps';
+      const count = (nameCount.get(name) || 0) + 1;
+      nameCount.set(name, count);
+      if (count > 1) name = `${name} (${count})`;
       items.push({
         name,
         group: (single ? path : here).join(' / '),
@@ -59,6 +75,7 @@ export async function readStep(buffer, fileName, quality = 'normal') {
   return items;
 }
 
+/** Couleur [r, v, b] (0..1) → « #rrggbb ». */
 function rgbToHex(c) {
   const h = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
   return '#' + h(c[0]) + h(c[1]) + h(c[2]);

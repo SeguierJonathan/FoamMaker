@@ -4,7 +4,7 @@
 
 /** Lit une ligne de deux nombres (séparateurs : espaces, tabulation, point-virgule ; virgule décimale acceptée). */
 function pair(line) {
-  let s = line.trim();
+  const s = line.trim();
   if (!s) return null;
   // "0.5,0.03" (virgule = séparateur) ou "0,5 0,03" / "0,5;0,03" (virgule = décimale)
   let parts;
@@ -15,41 +15,68 @@ function pair(line) {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
-export function readAirfoil(text, fileName = '') {
-  const lines = text.replace(/\r/g, '').split('\n');
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Sépare le texte en nom du profil (première ligne de texte) et points, tous blocs confondus. */
+function readPoints(text) {
   let name = '';
   const blocks = [[]]; // points séparés par les lignes vides (format Lednicer)
-  for (const line of lines) {
+  for (const line of text.replace(/\r/g, '').split('\n')) {
+    const current = blocks[blocks.length - 1];
     const p = pair(line);
-    if (p) { blocks[blocks.length - 1].push(p); continue; }
-    if (!line.trim()) { if (blocks[blocks.length - 1].length) blocks.push([]); continue; }
-    if (!name && !blocks.some((b) => b.length)) name = line.trim();
+    if (p) {
+      current.push(p);
+    } else if (!line.trim()) {
+      if (current.length) blocks.push([]);
+    } else if (!name && !blocks.some((b) => b.length)) {
+      name = line.trim();
+    }
   }
-  const all = blocks.flat();
-  if (all.length < 3) throw new Error(`Aucune liste de points lisible dans ${fileName || 'le fichier'}.`);
+  return { name, points: blocks.flat() };
+}
 
-  let pts;
+/**
+ * Met les points en un seul contour continu : bord de fuite → dessus → bord d'attaque → dessous →
+ * bord de fuite (ordre du format Selig et des fichiers .cor).
+ */
+function toContour(all) {
   const first = all[0];
-  // Lednicer : première ligne = nombre de points du dessus et du dessous (ex. "61. 61.")
-  if (first.x > 1.5 && first.y > 1.5 && Number.isInteger(first.x) && Number.isInteger(first.y) && all.length >= first.x + first.y) {
-    const rest = all.slice(1);
-    const upper = rest.slice(0, first.x), lower = rest.slice(first.x, first.x + first.y);
-    // dessus et dessous vont tous deux du bord d'attaque au bord de fuite
-    pts = upper.slice().reverse().concat(lower.slice(1));
-  } else {
-    pts = all; // Selig / .cor : contour continu (bord de fuite -> dessus -> bord d'attaque -> dessous -> bord de fuite)
-  }
+  // Lednicer : la première ligne donne le nombre de points du dessus et du dessous (ex. "61. 61.")
+  const isLednicer = first.x > 1.5 && first.y > 1.5
+    && Number.isInteger(first.x) && Number.isInteger(first.y)
+    && all.length >= first.x + first.y;
+  if (!isLednicer) return all;
+  const rest = all.slice(1);
+  const upper = rest.slice(0, first.x), lower = rest.slice(first.x, first.x + first.y);
+  // Dessus et dessous vont tous deux du bord d'attaque au bord de fuite
+  return upper.slice().reverse().concat(lower.slice(1));
+}
+
+/**
+ * Lit un fichier de profil.
+ * @param {string} text  contenu du fichier
+ * @param {string} [fileName]  sert de nom au profil si le fichier n'en donne pas
+ * @returns {{airfoil: true, name: string, normalized: boolean, loops: object[], openChains: object[]}}
+ */
+export function readAirfoil(text, fileName = '') {
+  const { name, points } = readPoints(text);
+  if (points.length < 3) throw new Error(`Aucune liste de points lisible dans ${fileName || 'le fichier'}.`);
+
   // Doublons consécutifs et point de fermeture
-  pts = pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) > 1e-9);
-  while (pts.length > 3 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 1e-9) pts.pop();
+  let pts = toContour(points);
+  pts = pts.filter((p, i) => i === 0 || distance(p, pts[i - 1]) > 1e-9);
+  while (pts.length > 3 && distance(pts[0], pts[pts.length - 1]) < 1e-9) pts.pop();
   if (pts.length < 3) throw new Error('Le profil contient trop peu de points.');
 
   let minX = Infinity, maxX = -Infinity;
-  for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
+  for (const p of pts) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+  }
   const chord = maxX - minX;
   if (!(chord > 0)) throw new Error('Profil sans corde (tous les points ont le même x).');
   // Bord de fuite ouvert : écart entre le premier et le dernier point (fermé par une ligne droite)
-  const gap = Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y);
+  const gap = distance(pts[0], pts[pts.length - 1]);
   const label = name || fileName.replace(/\.[^.]+$/, '');
   return {
     airfoil: true,
@@ -60,4 +87,5 @@ export function readAirfoil(text, fileName = '') {
   };
 }
 
+/** Extensions des fichiers de profils. */
 export const AIRFOIL_EXT = ['dat', 'cor'];

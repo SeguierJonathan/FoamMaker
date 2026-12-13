@@ -9,16 +9,26 @@ const DEFAULTS = {
 class Settings extends EventTarget {
   constructor() {
     super();
-    let s = {};
-    try { s = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* valeurs par défaut */ }
-    this.values = { ...DEFAULTS, ...s };
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    } catch {
+      /* valeurs par défaut */
+    }
+    this.values = { ...DEFAULTS, ...saved };
   }
-  get(k) { return this.values[k]; }
-  set(k, v) {
-    if (this.values[k] === v) return;
-    this.values[k] = v;
+
+  get(key) {
+    return this.values[key];
+  }
+
+  /** Change un paramètre, l'enregistre et émet « change » ({ key, value }) s'il a vraiment changé. */
+  set(key, value) {
+    if (this.values[key] === value) return;
+    this.values[key] = value;
     localStorage.setItem(KEY, JSON.stringify(this.values));
-    this.dispatchEvent(new CustomEvent('change', { detail: { key: k, value: v } }));
+    this.dispatchEvent(new CustomEvent('change', { detail: { key, value } }));
   }
 }
+
 export const settings = new Settings();

@@ -21,6 +21,7 @@ function open() {
   return dbPromise;
 }
 
+/** Exécute `fn(objectStore)` dans une transaction et retourne le résultat de sa requête. */
 async function tx(store, mode, fn) {
   const db = await open();
   return new Promise((resolve, reject) => {
@@ -40,6 +41,7 @@ export const db = {
   delete: (store, id) => tx(store, 'readwrite', (s) => s.delete(id)),
 };
 
+/** Identifiant unique. */
 export function uid() {
-  return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  return crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 }

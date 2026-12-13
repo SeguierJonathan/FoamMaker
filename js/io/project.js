@@ -10,23 +10,37 @@ import { numberSpars } from '../cut/spars.js';
 export const PROJECT_EXT = '.foam';
 const MAGIC = 'FMKP';
 const VERSION = 1;
+/** Taille de l'en-tête fixe : marque (4 octets) + version (4) + longueur du JSON (4). */
+const HEADER_SIZE = 12;
+
+/** Octets à ajouter après `length` octets pour retomber sur un multiple de 8. */
+const paddingTo8 = (length) => (8 - (length % 8)) % 8;
+
+const isGzip = (bytes) => bytes[0] === 0x1f && bytes[1] === 0x8b;
 
 /**
+ * Écrit un projet. Retourne un Blob (compressé si le navigateur le permet).
  * project : { name, groups:[{id,name,color}], pieces:[{name,color,source,groupId,visible,mesh}], view, data }
  * `data` est libre : chaque section y range ses réglages (découpe, G-code, machine…).
  */
 export async function encodeProject(project) {
   const blobs = [];
   let offset = 0; // en octets, dans la zone binaire
+  // Range un tableau typé dans la zone binaire et retourne sa référence pour le JSON
   const addArray = (arr) => {
     const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
     const at = offset;
     blobs.push(bytes);
     offset += bytes.byteLength;
-    const pad = (8 - (offset % 8)) % 8;
-    if (pad) { blobs.push(new Uint8Array(pad)); offset += pad; }
+    const pad = paddingTo8(offset);
+    if (pad) {
+      blobs.push(new Uint8Array(pad));
+      offset += pad;
+    }
     return { offset: at, length: arr.length };
   };
+  const asFloat64 = (a) => (a instanceof Float64Array ? a : Float64Array.from(a));
+  const asUint32 = (a) => (a instanceof Uint32Array ? a : Uint32Array.from(a));
 
   const json = {
     format: 'foammaker-project',
@@ -45,20 +59,19 @@ export async function encodeProject(project) {
       cut: p.cut || null,
       spars: p.spars || [],
       sync: p.sync || [],
-      positions: addArray(p.mesh.positions instanceof Float64Array ? p.mesh.positions : Float64Array.from(p.mesh.positions)),
-      indices: addArray(p.mesh.indices instanceof Uint32Array ? p.mesh.indices : Uint32Array.from(p.mesh.indices)),
+      positions: addArray(asFloat64(p.mesh.positions)),
+      indices: addArray(asUint32(p.mesh.indices)),
     })),
   };
 
   const text = new TextEncoder().encode(JSON.stringify(json));
-  const headLen = 12 + text.byteLength;
-  const pad = (8 - (headLen % 8)) % 8;
-  const head = new Uint8Array(headLen + pad);
+  const headLen = HEADER_SIZE + text.byteLength;
+  const head = new Uint8Array(headLen + paddingTo8(headLen));
   head.set(new TextEncoder().encode(MAGIC), 0);
   const dv = new DataView(head.buffer);
   dv.setUint32(4, VERSION, true);
   dv.setUint32(8, text.byteLength, true);
-  head.set(text, 12);
+  head.set(text, HEADER_SIZE);
 
   const raw = new Blob([head, ...blobs]);
   if (typeof CompressionStream === 'undefined') return raw;
@@ -71,24 +84,42 @@ export async function encodeProject(project) {
  */
 export async function decodeProject(buffer) {
   let bytes = new Uint8Array(buffer);
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    if (typeof DecompressionStream === 'undefined') throw new Error('Ce navigateur ne sait pas décompresser le projet.');
-    const out = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    bytes = new Uint8Array(out);
+  if (isGzip(bytes)) {
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('Ce navigateur ne sait pas décompresser le projet.');
+    }
+    const unzipped = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes = new Uint8Array(await new Response(unzipped).arrayBuffer());
   }
-  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== MAGIC) throw new Error('Ce fichier n\'est pas un projet FoamMaker.');
+  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== MAGIC) {
+    throw new Error('Ce fichier n\'est pas un projet FoamMaker.');
+  }
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const version = dv.getUint32(4, true);
-  if (version > VERSION) throw new Error(`Projet créé avec une version plus récente de FoamMaker (format ${version}).`);
+  if (version > VERSION) {
+    throw new Error(`Projet créé avec une version plus récente de FoamMaker (format ${version}).`);
+  }
   const jsonLen = dv.getUint32(8, true);
-  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + jsonLen)));
-  const headLen = 12 + jsonLen;
-  const base = headLen + ((8 - (headLen % 8)) % 8);
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(HEADER_SIZE, HEADER_SIZE + jsonLen)));
+  const headLen = HEADER_SIZE + jsonLen;
+  const base = headLen + paddingTo8(headLen); // début de la zone binaire
 
   // Copie dans un tampon aligné pour pouvoir créer les vues typées
   const bin = bytes.slice(base);
   const f64 = (r) => new Float64Array(bin.buffer, r.offset, r.length).slice();
   const u32 = (r) => new Uint32Array(bin.buffer, r.offset, r.length).slice();
+
+  const pieces = (json.pieces || []).map((p) => ({
+    name: p.name,
+    color: p.color,
+    source: p.source ?? p.group ?? '', // « group » : ancien nom du champ
+    groupId: p.groupId ?? null,
+    visible: p.visible !== false,
+    cut: p.cut || null,
+    spars: Array.isArray(p.spars) ? p.spars : [],
+    sync: Array.isArray(p.sync) ? p.sync : [],
+    mesh: { positions: f64(p.positions), indices: u32(p.indices) },
+  }));
 
   return {
     name: json.name || 'Projet',
@@ -96,16 +127,6 @@ export async function decodeProject(buffer) {
     data: json.data || {},
     savedAt: json.savedAt,
     groups: (json.groups || []).map((g) => ({ id: g.id, name: g.name, color: g.color })),
-    pieces: numberSpars((json.pieces || []).map((p) => ({
-      name: p.name,
-      color: p.color,
-      source: p.source ?? p.group ?? '', // « group » : ancien nom du champ
-      groupId: p.groupId ?? null,
-      visible: p.visible !== false,
-      cut: p.cut || null,
-      spars: Array.isArray(p.spars) ? p.spars : [],
-      sync: Array.isArray(p.sync) ? p.sync : [],
-      mesh: { positions: f64(p.positions), indices: u32(p.indices) },
-    }))), // anciens projets : les clés reçoivent un numéro
+    pieces: numberSpars(pieces), // anciens projets : les clés d'aile reçoivent un numéro
   };
 }

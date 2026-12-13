@@ -1,6 +1,9 @@
 // Lecture de maillages simples (STL binaire/ASCII, OBJ) pour les modèles 3D de machine.
 // Retourne { positions: Float32Array, indices: Uint32Array }.
 
+const STL_HEADER_SIZE = 84; // 80 octets de titre + nombre de triangles (u32)
+const STL_TRIANGLE_SIZE = 50;
+
 export function readMeshFile(buffer, fileName) {
   const ext = fileName.toLowerCase().split('.').pop();
   if (ext === 'stl') return readStl(buffer);
@@ -9,21 +12,25 @@ export function readMeshFile(buffer, fileName) {
 }
 
 function readStl(buffer) {
+  // Binaire si la taille du fichier correspond exactement au nombre de triangles annoncé
   const dv = new DataView(buffer);
-  if (buffer.byteLength >= 84) {
+  if (buffer.byteLength >= STL_HEADER_SIZE) {
     const n = dv.getUint32(80, true);
-    if (84 + n * 50 === buffer.byteLength) return readStlBinary(dv, n);
+    if (STL_HEADER_SIZE + n * STL_TRIANGLE_SIZE === buffer.byteLength) return readStlBinary(dv, n);
   }
   return readStlAscii(new TextDecoder().decode(buffer));
 }
 
 function readStlBinary(dv, n) {
   const positions = new Float32Array(n * 9);
-  let o = 84;
+  let o = STL_HEADER_SIZE;
   for (let t = 0; t < n; t++) {
     o += 12; // normale ignorée
-    for (let k = 0; k < 9; k++) { positions[t * 9 + k] = dv.getFloat32(o, true); o += 4; }
-    o += 2;
+    for (let k = 0; k < 9; k++) {
+      positions[t * 9 + k] = dv.getFloat32(o, true);
+      o += 4;
+    }
+    o += 2; // attributs ignorés
   }
   return sequential(positions);
 }
@@ -46,8 +53,9 @@ function readObj(text) {
     else if (p[0] === 'f') {
       const f = p.slice(1).map((s) => {
         const i = parseInt(s.split('/')[0], 10);
-        return i < 0 ? verts.length / 3 + i : i - 1;
+        return i < 0 ? verts.length / 3 + i : i - 1; // indice négatif : compté depuis la fin
       });
+      // Face à plus de 3 sommets : découpée en éventail
       for (let k = 1; k < f.length - 1; k++) idx.push(f[0], f[k], f[k + 1]);
     }
   }
@@ -55,6 +63,7 @@ function readObj(text) {
   return { positions: Float32Array.from(verts), indices: Uint32Array.from(idx) };
 }
 
+/** Maillage sans sommets partagés : trois sommets à la suite par triangle. */
 function sequential(positions) {
   const n = positions.length / 3;
   const indices = new Uint32Array(n);
