@@ -1,0 +1,90 @@
+// Panneau de droite de la page « Simulation & G-code » : position du fil, puis, au choix (onglets),
+// le G-code qui défile ou les vues en bout.
+import { h } from './dom.js';
+import { round } from '../core/format.js';
+import { createCodeList } from './simCode.js';
+import { createFaceViews } from './simFaces.js';
+
+const TAB_STORAGE_KEY = 'fm.simTab';   // onglet choisi, retenu d'une visite à l'autre
+const TABS = [['code', 'G-code'], ['faces', 'Vues en bout']];
+
+/**
+ * Construit le panneau dans `sideEl`.
+ * @param {HTMLElement} sideEl
+ * @param {{path: object|null, job: object|null, time: number}} sim  état de la simulation (lu seulement)
+ * @param {object} page  ce que le panneau demande à la page
+ * @param {() => object} page.machine  machine courante
+ * @param {() => void} page.redraw  redessine la simulation à l'instant courant, s'il y en a une
+ * @param {(index: number) => void} page.goToLine  amène la simulation à une ligne du G-code
+ * @param {() => number} page.currentLine  indice de la ligne de G-code en cours
+ * @returns {{setCode: (gcode: object|null) => void, draw: (pose: object|null, passed?: number) => void}}
+ *   setCode : affiche un nouveau programme ; draw : met le panneau à la position `pose` du fil
+ *   (null : pas de simulation), passed étant le nombre d'images de coupe déjà passées
+ */
+export function createSidePanel(sideEl, sim, { machine, redraw, goToLine, currentLine }) {
+  const readout = h('div', { class: 'sim-readout' });
+  const codePane = h('div', { class: 'side-pane code-pane' });
+  const facesPane = h('div', { class: 'side-pane hidden' });
+  const initialTab = localStorage.getItem(TAB_STORAGE_KEY) || 'code';
+  const tabs = h('div', { class: 'segmented side-tabs' });
+
+  function setTab(name) {
+    localStorage.setItem(TAB_STORAGE_KEY, name);
+    codePane.classList.toggle('hidden', name !== 'code');
+    facesPane.classList.toggle('hidden', name !== 'faces');
+    tabs.querySelectorAll('button').forEach((button) => button.classList.toggle('on', button.dataset.v === name));
+    redraw();
+  }
+
+  for (const [name, label] of TABS) {
+    tabs.append(h('button', { 'data-v': name, onclick: () => setTab(name) }, label));
+  }
+  sideEl.append(
+    h('section', { class: 'card' }, h('h2', {}, 'Position du fil'), readout),
+    tabs,
+    codePane,
+    facesPane,
+  );
+  const codeList = createCodeList(codePane, { goToLine, currentLine });
+  const faceViews = createFaceViews(facesPane, sim, redraw);
+  setTab(initialTab);
+
+  return {
+    setCode: codeList.setCode,
+    draw(pose, passed) {
+      if (!pose) readout.textContent = 'Choisis une pièce.';
+      else renderReadout(readout, machine(), sim.path, pose, sim.time);
+      codeList.draw(pose, passed);
+      faceViews.draw(pose, passed);
+    },
+  };
+}
+
+/** Étape en cours et position des axes (lettres de la machine). */
+function renderReadout(readout, machine, path, pose, time) {
+  const letters = machine.axes;
+  const oneDecimal = (value) => round(value, 1).toFixed(1);
+  const phase = phaseLabel(path, pose, time);
+  const hasRightCarriage = machine.type !== '2axes';
+  const axis = (letter, text) => h('span', {}, h('b', {}, letter), text);
+  readout.innerHTML = '';
+  readout.append(
+    h('div', { class: 'phase ' + (phase === 'Coupe' || phase === 'Chauffe du fil' ? 'hot' : '') }, phase),
+    h('div', { class: 'axes-grid' },
+      axis(letters.x, oneDecimal(pose.L.x)),
+      axis(letters.y, oneDecimal(pose.L.y)),
+      hasRightCarriage ? axis(letters.u, oneDecimal(pose.R.x)) : null,
+      hasRightCarriage ? axis(letters.v, oneDecimal(pose.R.y)) : null,
+      path.mode === 'rotary' ? axis(machine.spindle.axis, oneDecimal(pose.r || 0) + '°') : null),
+  );
+}
+
+/** Nom de l'étape de la découpe à la position `pose`. */
+function phaseLabel(path, pose, time) {
+  if (time >= path.duration) return 'Terminé';
+  // pause de préchauffage, au point de départ d'un cycle de chauffe
+  if (path.cuts.some(([start]) => pose.index === start - 1)) return 'Chauffe du fil';
+  const next = path.frames[Math.min(pose.index + 1, path.frames.length - 1)];
+  if (next.cut) return 'Coupe';
+  return pose.index >= path.cutEnd ? 'Retour à l’origine' : 'Déplacement à vide';
+}
