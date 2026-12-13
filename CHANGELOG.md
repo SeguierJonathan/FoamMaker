@@ -2,6 +2,12 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.2.1 — 13 décembre 2026
+
+### Rapidité
+- Plus de blocage de plusieurs secondes en passant de Préparation à Découpe, ni en changeant un réglage (bloc automatique / manuel…) : les vues 3D ne recompilent plus leurs shaders à chaque mise à jour.
+- Les shaders des pages Découpe, Simulation, Machine, Outils et Commande sont préparés en arrière-plan au démarrage : le premier passage sur ces pages ne bloque plus l'écran.
+
 ## 1.2.0 — 13 décembre 2026
 
 ### Préparation

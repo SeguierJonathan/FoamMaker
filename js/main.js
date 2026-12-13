@@ -233,6 +233,16 @@ $('btn-settings').append(icon('sliders'));
 $('btn-settings').addEventListener('click', openSettingsDialog);
 $('btn-news').append(icon('gift'));
 $('btn-news').addEventListener('click', () => openNewsDialog());
+// Shaders des autres pages compilés en arrière-plan, une page après l'autre, quand l'application est au repos :
+// le premier passage sur Découpe, Simulation… ne bloque plus l'écran.
+(async () => {
+  const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 500)));
+  await idle();
+  for (const v of [cutPage.viewer, simPage.viewer, machinePage.viewer, toolsPage.viewer, controlPage.viewer]) {
+    await v.prewarm();
+    await idle();
+  }
+})();
 showNewsIfUpdated();
 const refreshHistory = () => {
   undoBtn.disabled = !store.undoStack.length;

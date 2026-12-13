@@ -375,7 +375,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
 
   // ---------------------------------------------------------------- scène : bloc + pièce
   function renderScene() {
-    for (const o of [...scene.children]) { scene.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); }
+    for (const o of [...scene.children]) { scene.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); /* pas de material.dispose() : three.js effacerait le shader et le recompilerait (plusieurs secondes sur certaines cartes) */ }); }
     const p = piece();
     const m = machine();
     if (!m) return;

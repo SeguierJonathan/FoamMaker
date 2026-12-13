@@ -59,7 +59,7 @@ export function createControlPage({ leftEl, viewEl, rightEl, onMachine }) {
   }
 
   function renderScene() {
-    for (const o of [...scene.children]) { scene.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); }
+    for (const o of [...scene.children]) { scene.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); /* pas de material.dispose() : three.js effacerait le shader et le recompilerait (plusieurs secondes sur certaines cartes) */ }); }
     const p = piece(), m = machine();
     program = null;
     if (p && m) {

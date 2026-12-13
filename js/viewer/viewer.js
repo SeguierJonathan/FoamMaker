@@ -21,6 +21,9 @@ export class Viewer {
     this.wireframe = false;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    // Pas de lecture des erreurs de shader : elle oblige la carte graphique à finir chaque compilation
+    // avant de continuer (blocage de plusieurs secondes avec Direct3D sous Windows).
+    this.renderer.debug.checkShaderErrors = false;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.theme = THEMES[document.documentElement.dataset.theme] || THEMES.light;
     this.renderer.setClearColor(this.theme.bg);
@@ -165,6 +168,61 @@ export class Viewer {
     this.controls.object = next;
     this.updateProjection();
     this.controls.update();
+  }
+
+  /**
+   * Compile en arrière-plan les shaders des matériaux courants (opaque, transparent, double face, lignes,
+   * textures), pour que le premier affichage de la page ne bloque pas. Les matériaux modèles ne sont jamais
+   * libérés : three.js garde donc les shaders compilés.
+   */
+  async prewarm() {
+    if (this.prewarmed) return;
+    this.prewarmed = true;
+    const r = this.renderer;
+    if (!r.compileAsync) return;
+    // Le shader dépend aussi de la géométrie (normales, couleurs par sommet) : les deux variantes sont préparées
+    const tri = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+    const plain = new THREE.BufferGeometry();
+    plain.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+    const withNormals = plain.clone();
+    withNormals.computeVertexNormals();
+    const colored = plain.clone();
+    colored.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    const geos = [plain, withNormals];
+    const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    tex.needsUpdate = true;
+    const D = THREE.DoubleSide;
+    const meshMats = [
+      new THREE.MeshStandardMaterial(),
+      new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false }),
+      new THREE.MeshStandardMaterial({ side: D }),
+      new THREE.MeshStandardMaterial({ side: D, transparent: true }),
+      new THREE.MeshBasicMaterial(),
+      new THREE.MeshBasicMaterial({ transparent: true, side: D, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: D, depthWrite: false }),
+      new THREE.MeshLambertMaterial({ map: tex }),
+    ];
+    const lineMats = [
+      new THREE.LineBasicMaterial(),
+      new THREE.LineBasicMaterial({ transparent: true }),
+      new THREE.LineDashedMaterial({ transparent: true }),
+    ];
+    const g = new THREE.Group();
+    for (const geo of geos) {
+      for (const m of meshMats) g.add(new THREE.Mesh(geo, m));
+      for (const m of lineMats) { g.add(new THREE.Line(geo, m)); g.add(new THREE.LineSegments(geo, m)); }
+    }
+    g.add(new THREE.LineSegments(colored, new THREE.LineBasicMaterial({ vertexColors: true }))); // grille au sol
+    g.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })));
+    this.prewarmGroup = g; // gardé : les matériaux restent en vie, donc leurs shaders aussi
+    g.visible = true;
+    this.scene.add(g);
+    try {
+      await r.compileAsync(this.scene, this.camera);
+      if (this.gizmoScene) await r.compileAsync(this.gizmoScene, this.gizmoCamera);
+      if (this.cubeScene) await r.compileAsync(this.cubeScene, this.cubeCamera);
+    } catch (e) { console.warn('Préparation des shaders :', e); }
+    this.scene.remove(g);
   }
 
   render() {

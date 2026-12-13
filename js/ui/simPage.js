@@ -145,7 +145,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   function clearScene() {
     for (const o of [...scene.children]) {
       scene.remove(o);
-      o.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); });
+      o.traverse((x) => { if (x.geometry) x.geometry.dispose(); /* pas de material.dispose() : three.js effacerait le shader et le recompilerait (plusieurs secondes sur certaines cartes) */ });
     }
   }
 
