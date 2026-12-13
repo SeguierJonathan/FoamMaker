@@ -15,6 +15,14 @@ export function perfAdd(name, ms) {
   p.ms += ms; p.n++;
 }
 
+/** Ajoute une ligne de détail au passage en cours. */
+export function perfNote(text) {
+  if (current && current.notes.length < 40) current.notes.push(text);
+}
+
+/** Vrai si un passage est en cours de mesure. */
+export const perfActive = () => !!current;
+
 /** Mesure une fonction et ne garde que son appel le plus long (images 3D successives). */
 export function perfTimeMax(name, fn) {
   if (!current) return fn();
@@ -59,7 +67,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => r(now())));
  */
 export function perfBegin(label) {
   if (current) finish(); // un passage chasse le précédent
-  const e = { label, t0: now(), parts: {}, firstFrame: null, end: null, blocks: [] };
+  const e = { label, t0: now(), parts: {}, notes: [], firstFrame: null, end: null, blocks: [] };
   current = e;
   (async () => {
     // deux images : la première contient le travail de la page, la seconde prouve qu'elle est affichée
@@ -99,6 +107,7 @@ function format(e) {
   if (e.blocks.length) lines.push(`  blocages : ${e.blocks.length} (le plus long ${ms(Math.max(...e.blocks))}, total ${ms(e.blocks.reduce((a, b) => a + b, 0))})`);
   const parts = Object.entries(e.parts).sort((a, b) => b[1].ms - a[1].ms).filter(([, p]) => p.ms >= 1);
   for (const [name, p] of parts) lines.push(`  - ${name} : ${ms(p.ms)}${p.max ? '' : p.n > 1 ? ` (${p.n} fois)` : ''}`);
+  for (const n of e.notes) lines.push(`    · ${n}`);
   return lines.join('\n');
 }
 

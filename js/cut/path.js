@@ -9,11 +9,12 @@
 // Repère : x = X machine, w = le long du fil, y = hauteur (Y machine).
 // Les profils sont calculés sur les faces de la pièce (w = wA et w = wB) puis prolongés
 // jusqu'aux points d'attache du fil (w = 0 : chariot XY, w = span : chariot UV).
-import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, distanceToLoop } from '../geometry/section.js';
+import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, loopDistance } from '../geometry/section.js';
 import { prepareProfiles } from '../geometry/loft.js';
 import { materials, hasSlowKerf, kerfAt } from './materials.js';
 import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spars.js';
-import { perfTime } from '../core/perfLog.js';
+import { perfActive, perfNote, perfAdd } from '../core/perfLog.js';
+const perfAddTotal = (ms) => perfAdd('calcul des trajectoires', ms);
 
 export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front' };
 
@@ -35,12 +36,25 @@ export function computePath(job, machine, owner = job.mesh) {
   const key = JSON.stringify([job.cut, job.block, job.shift, job.spars, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table, machine.spindle]);
   const hit = cache.get(owner);
   if (hit && hit.key === key) return hit.result;
-  const result = perfTime('calcul des trajectoires', () => build(job, machine, mat, ps));
+  // Journal de rapidité : durée de chaque étape du calcul, par pièce
+  const T = perfActive() ? {} : null;
+  const t0 = performance.now();
+  const result = build(job, machine, mat, ps, T);
+  if (T) {
+    const total = performance.now() - t0;
+    const tris = owner && owner.indices ? owner.indices.length / 3 : job.mesh.indices.length / 3;
+    const steps = Object.entries(T).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)} ms`).join(', ');
+    const pts = result.profiles && result.profiles.A ? result.profiles.A.length : 0;
+    perfNote(`trajectoire d'une pièce : ${Math.round(total)} ms, ${Math.round(tris)} triangles, mode ${result.mode || '?'}, ${pts} points — ${steps || 'rien de notable'}`);
+    perfAddTotal(total);
+  }
   cache.set(owner, { key, result });
   return result;
 }
 
-function build(job, machine, mat, ps) {
+function build(job, machine, mat, ps, T = null) {
+  // mesure d'une étape (journal de rapidité)
+  const timed = (name, fn) => { if (!T) return fn(); const a = performance.now(); try { return fn(); } finally { T[name] = (T[name] || 0) + performance.now() - a; } };
   if (job.rotary) return buildRotary(job, machine, mat);
   const mesh = job.mesh;
   const pb = job.piece;
@@ -52,19 +66,22 @@ function build(job, machine, mat, ps) {
   const inset = Math.min(0.05, len * 0.001);
   const wA = pb.min[1], wB = pb.max[1];
   let ruled = null;
-  const endA = outerLoop(sectionLoops(mesh, wA + inset));
-  const endB = outerLoop(sectionLoops(mesh, wB - inset));
+  const endA = timed('coupes aux bouts', () => outerLoop(sectionLoops(mesh, wA + inset)));
+  const endB = timed('coupes aux bouts', () => outerLoop(sectionLoops(mesh, wB - inset)));
   if (endA && endB) {
-    const prep = prepareProfiles(endA, endB, { count: 240, alignLeadingEdge: false });
+    const prep = timed('rééchantillonnage des profils', () => prepareProfiles(endA, endB, { count: 240, alignLeadingEdge: false }));
     const A = prep.A.pts, B = prep.B.pts;
     // Réglée si la coupe au milieu correspond à l'interpolation des deux extrémités
     let dev = 0;
     for (const f of [0.25, 0.5, 0.75]) {
-      const mid = outerLoop(sectionLoops(mesh, wA + (wB - wA) * f));
+      const mid = timed('coupes au milieu', () => outerLoop(sectionLoops(mesh, wA + (wB - wA) * f)));
       if (!mid) { dev = Infinity; break; }
-      for (let i = 0; i < A.length; i += 2) {
+      const distMid = timed('comparaison au milieu', () => loopDistance(mid));
+      // ~200 points répartis sur le profil suffisent (avant : un point sur deux, soit un calcul en
+      // n² qui prenait plusieurs secondes sur un profil de plusieurs milliers de points)
+      for (let i = 0, stride = Math.max(1, Math.ceil(A.length / 200)); i < A.length; i += stride) {
         const p = { x: A[i].x + (B[i].x - A[i].x) * f, y: A[i].y + (B[i].y - A[i].y) * f };
-        dev = Math.max(dev, distanceToLoop(p, mid));
+        dev = Math.max(dev, timed('comparaison au milieu', () => distMid(p)));
       }
     }
     let diff = 0; // différence entre les deux profils (2 axes : doivent être identiques)
@@ -87,7 +104,7 @@ function build(job, machine, mat, ps) {
     }
     A = ruled.A; B = ruled.B;
   } else {
-    const s = silhouetteLoop(mesh);
+    const s = timed('silhouette', () => silhouetteLoop(mesh));
     if (!s) return fail('Impossible de calculer la silhouette de la pièce.', mode, autoMode, reason);
     A = s.loop; B = s.loop;
   }
@@ -98,21 +115,21 @@ function build(job, machine, mat, ps) {
   // clés d'aile (trous coupés avant le contour) : où passe chaque tube dans cette pièce ?
   const resolved = resolveTubes(job);
   checks.push(...resolved.notes);
-  const holes = planHoles(resolved.tubes, profiles, kerf, checks);
+  const holes = timed('clés d’aile', () => planHoles(resolved.tubes, profiles, kerf, checks));
   let kerfRange = null;
   if (mode !== 'silhouette' && hasSlowKerf(mat)) {
     // Saignée de chaque côté d'après sa vitesse : le côté le plus rapide va à la vitesse de coupe
     const kr = kerfBySpeed(A, B, mat);
-    A = offsetLoop(A, kr.A.map((k) => k / 2));
-    B = offsetLoop(B, kr.B.map((k) => k / 2));
+    A = timed('saignée', () => offsetLoop(A, kr.A.map((k) => k / 2)));
+    B = timed('saignée', () => offsetLoop(B, kr.B.map((k) => k / 2)));
     kerfRange = kr.range;
     const r2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
     if (kr.range.max - kr.range.min > 0.01) {
       checks.push({ level: 'ok', text: `Saignée selon la vitesse des chariots : de ${r2(kr.range.min)} à ${r2(kr.range.max)} mm (côté emplanture en moyenne ${r2(kr.meanA)} mm, saumon ${r2(kr.meanB)} mm).` });
     }
   } else {
-    A = offsetLoop(A, kerf / 2);
-    B = mode === 'silhouette' ? A : offsetLoop(B, kerf / 2);
+    A = timed('saignée', () => offsetLoop(A, kerf / 2));
+    B = mode === 'silhouette' ? A : timed('saignée', () => offsetLoop(B, kerf / 2));
   }
 
   // Point d'entrée : le plus en avant (ou en arrière) ; parcours depuis ce point

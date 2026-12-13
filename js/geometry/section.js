@@ -257,6 +257,62 @@ export function distanceToLoop(p, loop) {
   return best;
 }
 
+/**
+ * Distance rapide à un contour fermé, pour de nombreux points : les segments sont rangés dans une grille,
+ * on ne regarde que les cases proches du point (anneaux de cases de plus en plus larges).
+ * Retourne une fonction p -> distance (même résultat que distanceToLoop).
+ */
+export function loopDistance(loop) {
+  const n = loop.length;
+  if (n < 64) return (p) => distanceToLoop(p, loop);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of loop) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+  const w = Math.max(maxX - minX, 1e-6), hh = Math.max(maxY - minY, 1e-6);
+  const cell = Math.max(Math.sqrt((w * hh) / n) * 2, Math.max(w, hh) / 512, 1e-6);
+  const nx = Math.ceil(w / cell) + 1, ny = Math.ceil(hh / cell) + 1;
+  const cells = new Map();
+  const cx = (x) => Math.min(nx - 1, Math.max(0, Math.floor((x - minX) / cell)));
+  const cy = (y) => Math.min(ny - 1, Math.max(0, Math.floor((y - minY) / cell)));
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const a = loop[j], b = loop[i];
+    for (let gy = cy(Math.min(a.y, b.y)); gy <= cy(Math.max(a.y, b.y)); gy++) {
+      for (let gx = cx(Math.min(a.x, b.x)); gx <= cx(Math.max(a.x, b.x)); gx++) {
+        const k = gy * nx + gx;
+        let l = cells.get(k);
+        if (!l) cells.set(k, (l = []));
+        l.push(j);
+      }
+    }
+  }
+  const segDist = (p, j) => {
+    const a = loop[j], b = loop[(j + 1) % n];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
+  };
+  return (p) => {
+    // case du point, même hors de la grille (pas de ramenage au bord : la borne d'arrêt reste exacte)
+    const px = Math.floor((p.x - minX) / cell), py = Math.floor((p.y - minY) / cell);
+    const rMax = Math.max(Math.abs(px), Math.abs(nx - 1 - px), Math.abs(py), Math.abs(ny - 1 - py));
+    let best = Infinity;
+    for (let r = 0; r <= rMax; r++) {
+      for (let gy = Math.max(0, py - r); gy <= Math.min(ny - 1, py + r); gy++) {
+        const edge = gy === py - r || gy === py + r;
+        for (let gx = px - r; gx <= px + r; gx += edge || r === 0 ? 1 : 2 * r) {
+          if (gx < 0 || gx >= nx) continue;
+          const l = cells.get(gy * nx + gx);
+          if (l) for (const j of l) best = Math.min(best, segDist(p, j));
+        }
+      }
+      // le point est dans sa case : toute case pas encore vue est à plus de r × case
+      if (best <= r * cell) break;
+    }
+    return best;
+  };
+}
+
 function dedupe(loop) {
   const out = [];
   for (const p of loop) {

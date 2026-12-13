@@ -2,6 +2,12 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.2.4 — 13 décembre 2026
+
+### Rapidité
+- Calcul de la trajectoire jusqu'à 80 fois plus rapide sur les profils détaillés (plusieurs milliers de points) : le passage vers Découpe ou Simulation ne bloque plus plusieurs secondes. La vérification « pièce réglée ou non » comparait chaque point du profil à chaque point de la coupe au milieu ; elle utilise maintenant un index et environ 200 points répartis sur le profil, avec le même résultat.
+- Journal de rapidité plus détaillé : durée de chaque étape du calcul de trajectoire, pièce par pièce.
+
 ## 1.2.3 — 13 décembre 2026
 
 ### Outils
