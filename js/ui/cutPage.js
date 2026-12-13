@@ -66,13 +66,15 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       onclick: onManageMachines,
       title: 'Créer ou modifier une machine',
     }, 'Gérer');
-    machineEl.append(
-      h('h2', {}, 'Machine'),
-      currentMachine ? h('div', { class: 'row gap' }, h('div', { class: 'grow' }, select), manageButton) : null,
-      currentMachine
-        ? h('div', { class: 'p-sub' }, machineSummary(currentMachine))
-        : h('button', { class: 'btn primary block', onclick: onManageMachines }, 'Créer ma machine'),
-    );
+    machineEl.append(h('h2', {}, 'Machine'));
+    if (currentMachine) {
+      machineEl.append(
+        h('div', { class: 'row gap' }, h('div', { class: 'grow' }, select), manageButton),
+        h('div', { class: 'p-sub' }, machineSummary(currentMachine)),
+      );
+    } else {
+      machineEl.append(h('button', { class: 'btn primary block', onclick: onManageMachines }, 'Créer ma machine'));
+    }
   }
 
   /** Remplace le modèle 3D de la machine quand la machine courante a changé (ou a été modifiée). */

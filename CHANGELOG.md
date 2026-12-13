@@ -2,6 +2,16 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.5.2 — 13 décembre 2026
+
+### Corrections
+- **Pilotage, « Aller à l'origine »** : si le contrôleur ne rapporte pas la position d'un axe, la commande envoyée ne contient plus de valeur invalide (« NaN ») ; l'axe est pris à 0.
+- **Pilotage, « Arrêter »** : l'arrêt d'un envoi ne peut plus interrompre un nouvel envoi lancé juste après.
+- **Outils** : on peut de nouveau taper tranquillement un nombre à virgule (« 0.3 ») dans le diamètre du fil, la hauteur finie ou une coupe en biais ; le champ n'est plus remis à « 0 » au milieu de la saisie.
+- **Préparation** : l'outil ouvert (Bloc de matière…) ne se referme plus tout seul quand on tape vite dans un champ ou qu'on revient de la page Découpe par « Régler dans Préparation ».
+- **Machine** : une partie du modèle 3D masquée reste masquée quand on importe la machine depuis un fichier.
+- **Découpe** : sans machine créée, le mot « null » ne s'affiche plus sous le titre « Machine ».
+
 ## 1.5.1 — 13 décembre 2026
 
 ### Sous le capot

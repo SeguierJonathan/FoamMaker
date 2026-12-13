@@ -237,16 +237,39 @@ export function createToolsPage({ leftEl, viewEl, rightEl }) {
 
   // ---------------------------------------------------------------- formulaires (gauche)
   let changeTimer = null;
-  /** Une valeur a changé : on recalcule (la saisie garde le focus, le formulaire n'est pas reconstruit). */
+  let rebuildPending = false; // le formulaire de gauche est à reconstruire au prochain recalcul
+
+  /**
+   * Une valeur a changé : on recalcule un peu plus tard (la saisie garde le focus).
+   * rebuild : le formulaire de gauche dépend de cette valeur et doit être reconstruit.
+   */
   function changed(rebuild = false) {
     save();
+    rebuildPending = rebuildPending || rebuild;
     clearTimeout(changeTimer);
     changeTimer = setTimeout(() => {
-      if (rebuild) renderLeft();
+      // Reconstruire pendant une saisie inachevée (« 0. » avant « 0.3 ») effacerait ce qui est tapé :
+      // on attend la frappe suivante, ou la sortie du champ.
+      if (rebuildPending && !isTypingNumber()) {
+        rebuildPending = false;
+        renderLeft();
+      }
       renderScene();
       renderRight();
     }, RECOMPUTE_DELAY_MS);
   }
+
+  /** Vrai si le champ numérique en cours de saisie contient un texte que sa valeur ne redonnerait pas. */
+  function isTypingNumber() {
+    const el = document.activeElement;
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'number' || !leftEl.contains(el)) return false;
+    return String(parseFloat(el.value)) !== el.value;
+  }
+
+  // Sortie d'un champ (ou Entrée) : la reconstruction en attente peut se faire
+  leftEl.addEventListener('change', () => {
+    if (rebuildPending) changed();
+  });
 
   /**
    * À appeler juste avant de reconstruire le formulaire : note le champ qui a le focus et le lui rend

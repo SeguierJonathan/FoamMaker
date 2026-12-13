@@ -1,7 +1,7 @@
 {
   "name": "foammaker",
   "productName": "FoamMaker",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Générateur de G-code pour découpe de mousse au fil chaud (4 axes)",
   "license": "GPL-3.0-or-later",
   "author": "SeguierJonathan",

@@ -62,8 +62,10 @@ export function setZero(machine) {
 export function goZero(machine) {
   const status = fluidnc.status;
   const fourAxes = hasRightCarriage(machine);
-  const y = status?.wpos ? status.wpos[axisIndex(machine.axes.y)] : 0;
-  const v = fourAxes && status?.wpos ? status.wpos[axisIndex(machine.axes.v)] : y;
+  // Un axe absent de la position rapportée par le contrôleur compte pour 0 (sinon « NaN » dans le G-code)
+  const reported = (letter) => status?.wpos?.[axisIndex(letter)] ?? 0;
+  const y = reported(machine.axes.y);
+  const v = fourAxes ? reported(machine.axes.v) : y;
   const height = (value) => Math.max(0, value).toFixed(3);
   (async () => {
     await send(`G90 G0 ${axesWord(machine, { x: 0, y: height(y), u: 0, v: height(v) })}`);

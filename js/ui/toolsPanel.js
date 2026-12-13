@@ -102,6 +102,9 @@ export function createToolsPanel(root, viewer) {
       h('summary', {}, icon(iconName), label),
       h('div', { class: 'tool-body' }, body));
     details.addEventListener('toggle', () => {
+      // L'événement arrive en différé : si le panneau a été reconstruit entre-temps, ce volet n'est
+      // plus affiché et ne doit pas refermer ceux du nouveau panneau.
+      if (!details.isConnected) return;
       if (details.open) {
         params.open = id;
         root.querySelectorAll('details.tool').forEach((other) => {

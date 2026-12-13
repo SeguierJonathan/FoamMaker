@@ -403,11 +403,14 @@ export class FluidNC extends EventTarget {
 
   /** Arrêt de l'envoi : pause machine, vidage, réinitialisation. */
   stopStream() {
-    if (!this.stream) return;
+    const stopped = this.stream;
+    if (!stopped) return;
     this.realtime('hold');
     setTimeout(() => {
+      // Un autre envoi a démarré entre-temps : on ne le touche pas
+      if (this.stream && this.stream !== stopped) return;
       this.realtime('reset');
-      this._endStream('Arrêté.');
+      if (this.stream === stopped) this._endStream('Arrêté.');
     }, STOP_RESET_DELAY_MS);
   }
 }

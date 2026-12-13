@@ -148,9 +148,13 @@ class MachineStore extends EventTarget {
     const machine = normalizeMachine(data.machine);
     machine.id = uid();
     // Les fichiers 3D reçoivent de nouveaux identifiants ; une partie dont le fichier manque
-    // (ou seulement masquée) revient à sa forme par défaut.
+    // revient à sa forme par défaut, une partie seulement masquée le reste.
     const models = {};
     for (const [partId, ref] of Object.entries(machine.models)) {
+      if (ref && ref.hidden && !ref.meshId) {
+        models[partId] = { hidden: true };
+        continue;
+      }
       const source = ref && data.meshes && data.meshes[ref.meshId];
       if (!source) continue;
       const meshId = await this.putMesh({
