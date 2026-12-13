@@ -1,5 +1,5 @@
 // Fenêtre « Profils → 3D » : crée un volume à partir d'un ou deux profils (DXF / DWG, ou .dat / .cor).
-import { h, icon, toast, busy, fmt, numberInput } from './dom.js';
+import { h, icon, toast, busy, fmt, numberInput, segmented } from './dom.js';
 import { readDrawing } from '../io/cad2d.js';
 import { readAirfoil, AIRFOIL_EXT } from '../io/airfoil.js';
 import { prepareProfiles, loftProfiles } from '../geometry/loft.js';
@@ -10,7 +10,9 @@ import { cssVar } from './theme.js';
 const COLORS = { A: '#ff7a1a', B: '#7aa2f7' };
 const saved = JSON.parse(localStorage.getItem('fm.loft') || '{}');
 delete saved.scaleB; // ancienne échelle en % : remplacée par la corde de chaque profil
-const opts = Object.assign({ length: 500, sweep: 0, dihedral: 0, twist: 0, points: 200, alignLE: true, extrude: false, chord: 200 }, saved);
+if (!saved.align && 'alignLE' in saved) saved.align = saved.alignLE ? 'le' : 'none'; // ancienne case « aligner les bords d'attaque »
+delete saved.alignLE;
+const opts = Object.assign({ length: 500, sweep: 0, dihedral: 0, twist: 0, points: 200, align: 'le', extrude: false, chord: 200 }, saved);
 
 export const PROFILE_EXT = ['dxf', 'dwg', ...AIRFOIL_EXT];
 
@@ -166,12 +168,21 @@ export function openLoftDialog(initial) {
     const f = e.dataTransfer.files[0];
     if (f) loadInto(slots.A.drawing ? 'B' : 'A', f);
   };
-  const alignCheck = h('input', { type: 'checkbox', checked: opts.alignLE });
-  alignCheck.addEventListener('change', () => { opts.alignLE = alignCheck.checked; update(); });
+  // Bord de référence : la flèche et le dièdre de B se mesurent à partir de ce bord
+  const alignHint = h('p', { class: 'hint', style: { margin: 0 } });
+  const setAlignHint = () => {
+    alignHint.textContent = {
+      le: 'Flèche et dièdre mesurés au bord d\'attaque : flèche 0 = bords d\'attaque alignés (bord de fuite en flèche si les cordes diffèrent).',
+      te: 'Flèche et dièdre mesurés au bord de fuite : flèche 0 = bords de fuite alignés (bord d\'attaque en flèche si les cordes diffèrent).',
+      none: 'Les profils gardent la position de leur fichier ; flèche et dièdre s\'y ajoutent.',
+    }[opts.align];
+  };
+  const alignSeg = segmented([['le', 'Bord d\'attaque'], ['te', 'Bord de fuite'], ['none', 'Comme le fichier']], opts.align, (v) => { opts.align = v; setAlignHint(); update(); });
+  setAlignHint();
 
   const settings = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
     h('label', { class: 'check' }, extrudeCheck, 'Extrusion simple (profil B = profil A)'),
-    h('label', { class: 'check' }, alignCheck, 'Aligner les bords d\'attaque'),
+    h('div', { class: 'field' }, h('span', {}, 'Profils alignés sur le'), alignSeg, alignHint),
     h('div', { class: 'grid2' },
       field('Longueur (envergure)', 'length', 'mm', 10),
       field('Points par profil', 'points', 'pts', 10),
@@ -188,7 +199,7 @@ export function openLoftDialog(initial) {
     if (!la || !lb) return null;
     const count = Math.max(16, Math.min(2000, Math.round(opts.points)));
     const scale = (k, loop) => { const n = naturalChord(loop.pts), c = chordOf(k); return n > 0 && c > 0 ? c / n : 1; };
-    return prepareProfiles(la.pts, lb.pts, { count, alignLeadingEdge: opts.alignLE, scaleA: scale('A', la), scaleB: scale('B', lb), twistB: opts.twist });
+    return prepareProfiles(la.pts, lb.pts, { count, align: opts.align, scaleA: scale('A', la), scaleB: scale('B', lb), twistB: opts.twist });
   }
 
   function update() {

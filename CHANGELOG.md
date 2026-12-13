@@ -2,6 +2,11 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.2.6 — 13 décembre 2026
+
+### Préparation
+- Volume depuis des profils : la case « Aligner les bords d'attaque » est remplacée par un choix **Bord d'attaque / Bord de fuite / Comme le fichier**. La flèche et le dièdre se mesurent à partir du bord choisi : avec le bord de fuite, une flèche de 0 donne un bord de fuite droit et c'est le bord d'attaque qui part en flèche quand les cordes diffèrent.
+
 ## 1.2.5 — 13 décembre 2026
 
 ### Mises à jour

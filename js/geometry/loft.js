@@ -28,7 +28,7 @@ function analyse(pts) {
  * Chaque demi-contour est échantillonné aux mêmes abscisses curvilignes relatives :
  * `count` points réguliers + tous les sommets d'origine des deux profils (les angles vifs sont conservés).
  */
-export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = true, scaleA = 1, scaleB = 1, twistB = 0 } = {}) {
+export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = true, align = alignLeadingEdge ? 'le' : 'none', scaleA = 1, scaleB = 1, twistB = 0 } = {}) {
   const a = analyse(ptsA), b = analyse(ptsB);
   const half = Math.max(8, Math.round(count / 2) + 1);
   const sampleHalf = (ha, hb) => {
@@ -42,23 +42,28 @@ export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = tr
   const [ua, ub] = sampleHalf(a.upper, b.upper);
   const [la, lb] = sampleHalf(a.lower, b.lower);
   return {
-    A: place(ua.concat(la.slice(1, -1)), a, { alignLeadingEdge, scale: scaleA, twistDeg: 0 }),
-    B: place(ub.concat(lb.slice(1, -1)), b, { alignLeadingEdge, scale: scaleB, twistDeg: twistB }),
+    A: place(ua.concat(la.slice(1, -1)), a, { align, scale: scaleA, twistDeg: 0 }),
+    B: place(ub.concat(lb.slice(1, -1)), b, { align, scale: scaleB, twistDeg: twistB }),
   };
 }
 
 /** Variante pour un seul profil (rééchantillonnage régulier). */
-export function prepareProfile(pts, { count = 200, alignLeadingEdge = true, scale = 1, twistDeg = 0 } = {}) {
+export function prepareProfile(pts, { count = 200, alignLeadingEdge = true, align = alignLeadingEdge ? 'le' : 'none', scale = 1, twistDeg = 0 } = {}) {
   const a = analyse(pts);
   const half = Math.max(8, Math.round(count / 2) + 1);
   const out = resample(a.upper, half).concat(resample(a.lower, half).slice(1, -1));
-  return place(out, a, { alignLeadingEdge, scale, twistDeg });
+  return place(out, a, { align, scale, twistDeg });
 }
 
-/** Mise en place : bord d'attaque à l'origine, échelle, vrillage autour de 25 % de corde. */
-function place(pts, { LE, TE }, { alignLeadingEdge, scale, twistDeg }) {
+/**
+ * Mise en place : bord de référence à l'origine, échelle, vrillage autour de 25 % de corde.
+ * align : 'le' bord d'attaque à l'origine, 'te' bord de fuite à l'origine (la flèche et le dièdre
+ * sont alors mesurés au bord de fuite), 'none' position du fichier.
+ */
+function place(pts, { LE, TE }, { align, scale, twistDeg }) {
   const chord = TE.x - LE.x;
-  const ox = alignLeadingEdge ? LE.x : 0, oy = alignLeadingEdge ? LE.y : 0;
+  const ref = align === 'te' ? TE : align === 'le' ? LE : { x: 0, y: 0 };
+  const ox = ref.x, oy = ref.y;
   let out = pts.map((q) => ({ x: (q.x - ox) * scale, y: (q.y - oy) * scale }));
   if (twistDeg) {
     const pivot = { x: ((LE.x - ox) + chord * 0.25) * scale, y: (LE.y - oy) * scale };
