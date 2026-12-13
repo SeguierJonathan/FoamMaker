@@ -5,11 +5,10 @@ import { store, makePiece } from './core/store.js';
 import { selectionBounds } from './core/operations.js';
 import { Viewer } from './viewer/viewer.js';
 import { readStep } from './io/step.js';
-import { readDrawing } from './io/cad2d.js';
 import { h, icon, toast, busy, fmt, dimsText } from './ui/dom.js';
 import { createPiecesPanel, newGroupFromSelection } from './ui/piecesPanel.js';
 import { createToolsPanel } from './ui/toolsPanel.js';
-import { openLoftDialog } from './ui/loftDialog.js';
+import { openLoftDialog, readProfileFile, PROFILE_EXT } from './ui/loftDialog.js';
 import { createCutPage } from './ui/cutPage.js';
 import { createMachinePage } from './ui/machinePage.js';
 import { createSimPage } from './ui/simPage.js';
@@ -182,8 +181,8 @@ async function importFile(file) {
       const open = items.filter((it) => countOpenEdges(it.mesh) > 0).length;
       toast(`${file.name} : ${pieces.length} pièce(s) importée(s).`);
       if (open) toast(`${open} volume(s) ne sont pas fermés (surfaces). Les coupes risquent d'avoir des faces manquantes.`, 'warn', 7000);
-    } else if (ext === 'dxf' || ext === 'dwg') {
-      const drawing = await busy(`Lecture de ${file.name}…`, async () => readDrawing(await file.arrayBuffer(), file.name));
+    } else if (PROFILE_EXT.includes(ext)) {
+      const drawing = await busy(`Lecture de ${file.name}…`, async () => readProfileFile(file));
       if (!drawing.loops.length) {
         const extra = drawing.openChains.length ? ` (${drawing.openChains.length} tracé(s) ouvert(s) trouvés : vérifie que les profils sont bien fermés)` : '';
         return toast(`Aucun contour fermé dans ${file.name}${extra}.`, 'error', 7000);

@@ -1,6 +1,7 @@
-// Fenêtre « Profils → 3D » : crée un volume à partir d'un ou deux profils DXF / DWG.
+// Fenêtre « Profils → 3D » : crée un volume à partir d'un ou deux profils (DXF / DWG, ou .dat / .cor).
 import { h, icon, toast, busy, fmt, numberInput } from './dom.js';
 import { readDrawing } from '../io/cad2d.js';
+import { readAirfoil, AIRFOIL_EXT } from '../io/airfoil.js';
 import { prepareProfiles, loftProfiles } from '../geometry/loft.js';
 import { transformMesh } from '../geometry/mesh.js';
 import { store, makePiece } from '../core/store.js';
@@ -8,13 +9,30 @@ import { cssVar } from './theme.js';
 
 const COLORS = { A: '#ff7a1a', B: '#7aa2f7' };
 const saved = JSON.parse(localStorage.getItem('fm.loft') || '{}');
-const opts = Object.assign({ length: 500, sweep: 0, dihedral: 0, twist: 0, scaleB: 100, points: 200, alignLE: true, extrude: false }, saved);
+delete saved.scaleB; // ancienne échelle en % : remplacée par la corde de chaque profil
+const opts = Object.assign({ length: 500, sweep: 0, dihedral: 0, twist: 0, points: 200, alignLE: true, extrude: false, chord: 200 }, saved);
 
-/** drawing : résultat de readDrawing ; fileName : nom du fichier source (facultatif). */
+export const PROFILE_EXT = ['dxf', 'dwg', ...AIRFOIL_EXT];
+
+/** Lit un fichier de profil (DXF, DWG, .dat, .cor). Retourne un dessin { loops, openChains, ... }. */
+export async function readProfileFile(file) {
+  const ext = file.name.toLowerCase().split('.').pop();
+  if (AIRFOIL_EXT.includes(ext)) return readAirfoil(await file.text(), file.name);
+  return readDrawing(await file.arrayBuffer(), file.name);
+}
+
+/** Corde naturelle d'un contour (écart en x entre bord d'attaque et bord de fuite). */
+function naturalChord(pts) {
+  let lo = Infinity, hi = -Infinity;
+  for (const p of pts) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); }
+  return hi - lo;
+}
+
+/** drawing : résultat de readProfileFile ; fileName : nom du fichier source (facultatif). */
 export function openLoftDialog(initial) {
   const slots = {
-    A: { file: null, drawing: null, loop: 0 },
-    B: { file: null, drawing: null, loop: 0, sameFile: true },
+    A: { file: null, drawing: null, loop: 0, chord: null },
+    B: { file: null, drawing: null, loop: 0, chord: null, sameFile: true },
   };
   if (initial) {
     slots.A.file = initial.fileName;
@@ -42,23 +60,38 @@ export function openLoftDialog(initial) {
     return d.loops[idx] || null;
   }
 
-  async function pickFile(k) {
-    const input = h('input', { type: 'file', accept: '.dxf,.dwg' });
-    input.addEventListener('change', async () => {
-      const f = input.files[0];
-      if (!f) return;
-      try {
-        const drawing = await busy('Lecture de ' + f.name + '…', async () => readDrawing(await f.arrayBuffer(), f.name));
-        if (!drawing.loops.length) return toast('Aucun contour fermé trouvé dans ' + f.name + '.', 'error', 6000);
-        slots[k].file = f.name;
-        slots[k].drawing = drawing;
-        slots[k].loop = 0;
-        if (k === 'B') slots.B.sameFile = false;
-        if (k === 'A' && slots.B.sameFile) slots.B.loop = drawing.loops.length > 1 ? 1 : 0;
-        renderSlots();
-        update();
-      } catch (e) { toast(e.message, 'error', 7000); }
-    });
+  // Corde de chaque profil (mm) : saisie, sinon celle du dessin (DXF en mm) ou la dernière utilisée (.dat en fraction de corde)
+  function defaultChord(k) {
+    const loop = loopOf(k), d = drawingOf(k);
+    if (!loop) return null;
+    if (d && d.normalized) return k === 'B' ? chordOf('A') : opts.chord;
+    return Math.round(naturalChord(loop.pts) * 10) / 10;
+  }
+  function chordOf(k) {
+    if (k === 'B' && opts.extrude) return chordOf('A');
+    return slots[k].chord ?? defaultChord(k);
+  }
+
+  async function loadInto(k, f) {
+    const ext = f.name.toLowerCase().split('.').pop();
+    if (!PROFILE_EXT.includes(ext)) return toast(`Format non pris en charge pour un profil : .${ext} (DXF, DWG, DAT ou COR).`, 'error', 6000);
+    try {
+      const drawing = await busy('Lecture de ' + f.name + '…', async () => readProfileFile(f));
+      if (!drawing.loops.length) return toast('Aucun contour fermé trouvé dans ' + f.name + '.', 'error', 6000);
+      slots[k].file = f.name;
+      slots[k].drawing = drawing;
+      slots[k].loop = 0;
+      slots[k].chord = null;
+      if (k === 'B') { slots.B.sameFile = false; opts.extrude = false; extrudeCheck.checked = false; }
+      if (k === 'A' && slots.B.sameFile) { slots.B.loop = drawing.loops.length > 1 ? 1 : 0; slots.B.chord = null; }
+      renderSlots();
+      update();
+    } catch (e) { toast(e.message, 'error', 7000); }
+  }
+
+  function pickFile(k) {
+    const input = h('input', { type: 'file', accept: PROFILE_EXT.map((e) => '.' + e).join(',') });
+    input.addEventListener('change', () => { if (input.files[0]) loadInto(k, input.files[0]); });
     input.click();
   }
 
@@ -84,18 +117,40 @@ export function openLoftDialog(initial) {
           drawThumb(c, loop.pts);
           const item = h('div', { class: 'loop-item' + (slots[k].loop === i ? ' on' : ''), title: loop.autoClosed ? 'Contour refermé automatiquement (écart ' + fmt(loop.gap, 2) + ' mm)' : '' },
             c, `#${i + 1}${loop.autoClosed ? ' ⚠' : ''}`);
-          item.addEventListener('click', () => { slots[k].loop = i; renderSlot(k); update(); });
+          item.addEventListener('click', () => { slots[k].loop = i; slots[k].chord = null; renderSlot(k); update(); });
           list.append(item);
         });
-        box.append(list);
+        if (d.loops.length > 1 || !d.airfoil) box.append(list);
+        else box.append(h('div', { class: 'airfoil-name' }, c0(d.loops[0].pts), d.name));
       }
-      const row = h('div', { class: 'btn-row' }, h('button', { class: 'btn', onclick: () => pickFile(k) }, icon('upload'), d ? 'Autre fichier…' : 'Choisir un DXF / DWG'));
-      if (isB && !slots.B.sameFile && slots.A.drawing) row.append(h('button', { class: 'btn ghost', onclick: () => { slots.B.sameFile = true; slots.B.loop = 0; renderSlot('B'); update(); } }, 'Fichier de A'));
+      if (loopOf(k)) {
+        const n = numberInput({ value: chordOf(k), step: 1, unit: 'mm', min: 1, onInput: (v) => {
+          if (!(v > 0)) return;
+          slots[k].chord = v;
+          if (k === 'A' && (drawingOf('A') || {}).normalized) opts.chord = v; // corde proposée pour le prochain .dat
+          if (k === 'A' && slots.B.chord == null) renderSlot('B');          // B suit A tant qu'elle n'est pas saisie
+          update();
+        } });
+        box.append(h('label', { class: 'field' }, h('span', {}, isB ? 'Corde au saumon' : 'Corde à l’emplanture'), n.wrap));
+      }
+      const row = h('div', { class: 'btn-row' }, h('button', { class: 'btn', onclick: () => pickFile(k) }, icon('upload'), d ? 'Autre fichier…' : 'Choisir un fichier'));
+      if (isB && !slots.B.sameFile && slots.A.drawing) row.append(h('button', { class: 'btn ghost', onclick: () => { slots.B.sameFile = true; slots.B.loop = 0; slots.B.chord = null; renderSlot('B'); update(); } }, 'Fichier de A'));
       box.append(row);
+      if (!d) box.append(h('p', { class: 'hint small' }, 'DXF, DWG, DAT ou COR — ou glisse le fichier ici.'));
       if (d && d.openChains && d.openChains.length) box.append(h('div', { class: 'warn' }, `${d.openChains.length} tracé(s) ouvert(s) ignoré(s).`));
+      // Glisser-déposer un fichier sur ce profil (sans ouvrir une nouvelle fenêtre)
+      box.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); box.classList.add('drop-over'); });
+      box.addEventListener('dragleave', () => box.classList.remove('drop-over'));
+      box.addEventListener('drop', (e) => {
+        e.preventDefault(); e.stopPropagation(); box.classList.remove('drop-over');
+        const f = e.dataTransfer.files[0];
+        if (f) loadInto(k, f);
+      });
     }
     el.append(box);
   }
+  /** Petite vignette d'un profil seul. */
+  function c0(pts) { const c = h('canvas', { width: 140, height: 60 }); drawThumb(c, pts); return c; }
   function renderSlots() { renderSlot('A'); renderSlot('B'); }
 
   // ------------------------------------------------------------ paramètres
@@ -105,6 +160,12 @@ export function openLoftDialog(initial) {
   };
   const extrudeCheck = h('input', { type: 'checkbox', checked: opts.extrude });
   extrudeCheck.addEventListener('change', () => { opts.extrude = extrudeCheck.checked; renderSlot('B'); update(); });
+  // Fichier glissé ailleurs dans la fenêtre : profil A s'il est vide, sinon profil B (saumon)
+  const onModalDrop = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const f = e.dataTransfer.files[0];
+    if (f) loadInto(slots.A.drawing ? 'B' : 'A', f);
+  };
   const alignCheck = h('input', { type: 'checkbox', checked: opts.alignLE });
   alignCheck.addEventListener('change', () => { opts.alignLE = alignCheck.checked; update(); });
 
@@ -117,7 +178,6 @@ export function openLoftDialog(initial) {
       field('Flèche (décalage X de B)', 'sweep', 'mm'),
       field('Dièdre (décalage Z de B)', 'dihedral', 'mm'),
       field('Vrillage de B', 'twist', '°', 0.5),
-      field('Échelle de B', 'scaleB', '%', 1),
     ),
   );
 
@@ -127,7 +187,8 @@ export function openLoftDialog(initial) {
     const la = loopOf('A'), lb = loopOf('B');
     if (!la || !lb) return null;
     const count = Math.max(16, Math.min(2000, Math.round(opts.points)));
-    return prepareProfiles(la.pts, lb.pts, { count, alignLeadingEdge: opts.alignLE, scaleB: opts.scaleB / 100, twistB: opts.twist });
+    const scale = (k, loop) => { const n = naturalChord(loop.pts), c = chordOf(k); return n > 0 && c > 0 ? c / n : 1; };
+    return prepareProfiles(la.pts, lb.pts, { count, alignLeadingEdge: opts.alignLE, scaleA: scale('A', la), scaleB: scale('B', lb), twistB: opts.twist });
   }
 
   function update() {
@@ -149,7 +210,7 @@ export function openLoftDialog(initial) {
       ctx.fillStyle = cssVar('--faint');
       ctx.font = '13px system-ui';
       ctx.textAlign = 'center';
-      ctx.fillText('Choisis un fichier DXF ou DWG contenant au moins un contour fermé.', w / 2, hgt / 2);
+      ctx.fillText('Choisis ou glisse un profil : DXF, DWG (contour fermé), DAT ou COR.', w / 2, hgt / 2);
       info.textContent = '';
       return;
     }
@@ -203,7 +264,7 @@ export function openLoftDialog(initial) {
         // Profil dans le plan XZ (épaisseur vers le haut), envergure le long de +Y
         const swap = [1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
         const world = transformMesh(mesh, swap);
-        const base = (slots.A.file || 'Profil').replace(/\.[^.]+$/, '');
+        const base = (slots.A.drawing && slots.A.drawing.airfoil && slots.A.drawing.name) || (slots.A.file || 'Profil').replace(/\.[^.]+$/, '');
         store.addPieces([makePiece({ name: opts.extrude ? `${base} (extrusion)` : `${base} (A→B)`, mesh: world, source: 'Profils 2D' })], 'Volume depuis profils');
       });
       close();
@@ -232,6 +293,8 @@ export function openLoftDialog(initial) {
     ),
   );
   modal.addEventListener('mousedown', (e) => { if (e.target === modal) close(); });
+  modal.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); });
+  modal.addEventListener('drop', onModalDrop);
   root.innerHTML = '';
   root.append(modal);
   const ro = new ResizeObserver(drawPreview);

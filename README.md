@@ -32,9 +32,11 @@ Les projets, machines et matériaux de l’app sont séparés de ceux de la vers
 - **STEP / IGES** : lu par OpenCascade (WebAssembly). Chaque corps de l'assemblage devient une pièce, rangée selon l'arborescence du fichier.
 - **DXF / DWG** : les contours fermés du dessin sont détectés (lignes, arcs, cercles, polylignes avec arrondis, splines, ellipses, blocs). Les tracés presque fermés (bord de fuite ouvert) sont refermés automatiquement.
 
-**Profils → 3D** (DXF / DWG)
-- Choix d'un profil A (emplanture) et d'un profil B (saumon), dans le même fichier ou deux fichiers différents.
-- Longueur, flèche, dièdre, vrillage, échelle du saumon, ou extrusion simple.
+- **Profils .dat / .cor** : formats Selig et Lednicer (coordonnées en fraction de corde), listes de points x y (.cor, virgule ou point décimal).
+
+**Profils → 3D** (DXF / DWG / DAT / COR)
+- Choix d'un profil A (emplanture) et d'un profil B (saumon), dans le même fichier ou deux fichiers différents ; un fichier peut être glissé directement sur le profil voulu.
+- **Corde en mm** de chaque profil (emplanture et saumon), longueur, flèche, dièdre, vrillage, ou extrusion simple.
 - Les deux profils sont mis en correspondance bord d'attaque / bord de fuite, et les angles vifs sont conservés.
 
 **Outils sur la sélection**
@@ -63,6 +65,8 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - **Matériau** choisi dans une bibliothèque (EPS, XPS, EPP… modifiables, et les tiens) : vitesse de coupe, saignée (la trajectoire sera décalée de la moitié), chauffe du fil en %, temps de chauffe avant départ, notes. Bibliothèque gardée dans le navigateur ; les matériaux utilisés sont copiés dans le projet.
 - Orientation : quel axe de la pièce passe le long du fil, rotation autour du fil, retournement.
 - Bloc de mousse **automatique** (pièce + marges) ou **manuel** (dimensions du bloc dont tu disposes, position de la pièce dedans).
+- **Même bloc pour tout un groupe** (tronçons d'une aile) : même profondeur et même hauteur pour tous, chaque tronçon gardant sa position réelle (flèche, dièdre) : les dépouilles se raccordent pour le collage.
+- **Saignée selon la vitesse** (4 axes) : avec une deuxième mesure de saignée à vitesse lente dans le matériau, la saignée de chaque côté est calculée d'après la vitesse réelle de son chariot (le saumon d'une aile effilée va moins vite et brûle plus de mousse).
 - Placement sur la table : croix Avant / Gauche / Centre / Droite / Arrière (bloc contre un bord, combinables pour un coin), ou cotes précises.
 - Vérifications : le bloc tient entre les chariots, sur la table, et la pièce reste dans les courses X / Y.
 - « Appliquer à tout le groupe » pour régler toutes les pièces d'un groupe d'un coup.

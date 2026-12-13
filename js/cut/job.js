@@ -4,6 +4,7 @@
 // Repère « vue machine » : x = X machine (horizontal), y = W (le long du fil), z = Y machine (hauteur).
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
 import { materials } from './materials.js';
+import { store } from '../core/store.js';
 
 export function defaultCut(piece) {
   // Par défaut, la plus grande dimension de la pièce est mise le long du fil (ex. envergure d'une aile)
@@ -26,6 +27,9 @@ export function defaultCut(piece) {
       marginTop: 10,
       marginBottom: 10,  // laisse le fil passer sous la pièce (saignée, prolongement vers les chariots)
       marginEnds: 0,     // à chaque extrémité le long du fil (en général aucune)
+      // Tronçons d'une aile : bloc de même profondeur et même hauteur pour toutes les pièces du groupe,
+      // chaque pièce gardant sa position réelle (avant / arrière, hauteur) : les dépouilles se raccordent.
+      alignGroup: false,
       size: null,        // mode manuel : { x, w, y }
       offset: { x: 0, w: 0, y: 0 }, // mode manuel : décalage de la pièce dans le bloc
     },
@@ -85,7 +89,7 @@ export function layoutJob(piece, machine) {
   const cut = cutSettings(piece);
   if (machine && machine.type === '5axes' && cut.spindle.on) return layoutRotary(piece, machine, cut);
   const orient = orientMatrix(cut);
-  const local = computeBounds(transformMesh(piece.mesh, orient));
+  const local = orientedBounds(piece.mesh, orient);
   const B = cut.block;
   const P = local.size; // [x, w, y]
 
@@ -100,6 +104,14 @@ export function layoutJob(piece, machine) {
   } else {
     size = [P[0] + 2 * B.margin, P[1] + 2 * B.marginEnds, P[2] + B.marginTop + B.marginBottom];
     inner = [B.margin, B.marginEnds, B.marginBottom];
+    const U = B.alignGroup ? groupBounds(piece, orient) : null;
+    if (U) {
+      // Profondeur et hauteur de l'ensemble du groupe ; la pièce garde sa place dans l'ensemble
+      size[0] = U.size[0] + 2 * B.margin;
+      size[2] = U.size[2] + B.marginTop + B.marginBottom;
+      inner[0] = B.margin + (local.min[0] - U.min[0]);
+      inner[2] = B.marginBottom + (local.min[2] - U.min[2]);
+    }
   }
 
   const t = machine.table;
@@ -116,6 +128,32 @@ export function layoutJob(piece, machine) {
   const pb = computeBounds(mesh);
 
   return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
+}
+
+// Encombrement des pièces orientées, gardé par maillage (la liste des pièces recalcule souvent)
+const orientedCache = new WeakMap();
+function orientedBounds(mesh, orient) {
+  const key = orient.join(',');
+  let m = orientedCache.get(mesh);
+  if (!m) { m = new Map(); orientedCache.set(mesh, m); }
+  if (!m.has(key)) m.set(key, computeBounds(transformMesh(mesh, orient)));
+  return m.get(key);
+}
+
+/**
+ * Encombrement de toutes les pièces du groupe de `piece`, avec l'orientation de `piece`
+ * (les pièces gardent leurs positions relatives d'origine). null si la pièce n'a pas de groupe.
+ */
+function groupBounds(piece, orient) {
+  if (piece.groupId == null) return null;
+  const list = store.piecesOfGroup(piece.groupId);
+  if (list.length < 2) return null;
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const p of list) {
+    const b = orientedBounds(p.mesh, orient);
+    for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], b.min[k]); max[k] = Math.max(max[k], b.max[k]); }
+  }
+  return { min, max, size: max.map((v, k) => v - min[k]) };
 }
 
 /** Axe de la pièce mis le long de la broche (X machine) ; les deux autres suivent en ordre circulaire (fil, hauteur). */

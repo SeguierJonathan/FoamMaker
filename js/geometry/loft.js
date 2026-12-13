@@ -28,7 +28,7 @@ function analyse(pts) {
  * Chaque demi-contour est échantillonné aux mêmes abscisses curvilignes relatives :
  * `count` points réguliers + tous les sommets d'origine des deux profils (les angles vifs sont conservés).
  */
-export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = true, scaleB = 1, twistB = 0 } = {}) {
+export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = true, scaleA = 1, scaleB = 1, twistB = 0 } = {}) {
   const a = analyse(ptsA), b = analyse(ptsB);
   const half = Math.max(8, Math.round(count / 2) + 1);
   const sampleHalf = (ha, hb) => {
@@ -42,7 +42,7 @@ export function prepareProfiles(ptsA, ptsB, { count = 200, alignLeadingEdge = tr
   const [ua, ub] = sampleHalf(a.upper, b.upper);
   const [la, lb] = sampleHalf(a.lower, b.lower);
   return {
-    A: place(ua.concat(la.slice(1, -1)), a, { alignLeadingEdge, scale: 1, twistDeg: 0 }),
+    A: place(ua.concat(la.slice(1, -1)), a, { alignLeadingEdge, scale: scaleA, twistDeg: 0 }),
     B: place(ub.concat(lb.slice(1, -1)), b, { alignLeadingEdge, scale: scaleB, twistDeg: twistB }),
   };
 }

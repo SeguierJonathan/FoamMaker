@@ -11,7 +11,7 @@
 // jusqu'aux points d'attache du fil (w = 0 : chariot XY, w = span : chariot UV).
 import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, distanceToLoop } from '../geometry/section.js';
 import { prepareProfiles } from '../geometry/loft.js';
-import { materials } from './materials.js';
+import { materials, hasSlowKerf, kerfAt } from './materials.js';
 import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spars.js';
 
 export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front' };
@@ -31,7 +31,7 @@ export function computePath(job, machine, owner = job.mesh) {
   const mat = materials.resolve(job.cut.materialId);
   const ps = pathSettings(job.cut);
   // owner : objet stable (maillage d'origine de la pièce) pour garder le calcul en cache
-  const key = JSON.stringify([job.cut, job.spars, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table, machine.spindle]);
+  const key = JSON.stringify([job.cut, job.block, job.shift, job.spars, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table, machine.spindle]);
   const hit = cache.get(owner);
   if (hit && hit.key === key) return hit.result;
   const result = build(job, machine, mat, ps);
@@ -98,8 +98,21 @@ function build(job, machine, mat, ps) {
   const resolved = resolveTubes(job);
   checks.push(...resolved.notes);
   const holes = planHoles(resolved.tubes, profiles, kerf, checks);
-  A = offsetLoop(A, kerf / 2);
-  B = mode === 'silhouette' ? A : offsetLoop(B, kerf / 2);
+  let kerfRange = null;
+  if (mode !== 'silhouette' && hasSlowKerf(mat)) {
+    // Saignée de chaque côté d'après sa vitesse : le côté le plus rapide va à la vitesse de coupe
+    const kr = kerfBySpeed(A, B, mat);
+    A = offsetLoop(A, kr.A.map((k) => k / 2));
+    B = offsetLoop(B, kr.B.map((k) => k / 2));
+    kerfRange = kr.range;
+    const r2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+    if (kr.range.max - kr.range.min > 0.01) {
+      checks.push({ level: 'ok', text: `Saignée selon la vitesse des chariots : de ${r2(kr.range.min)} à ${r2(kr.range.max)} mm (côté emplanture en moyenne ${r2(kr.meanA)} mm, saumon ${r2(kr.meanB)} mm).` });
+    }
+  } else {
+    A = offsetLoop(A, kerf / 2);
+    B = mode === 'silhouette' ? A : offsetLoop(B, kerf / 2);
+  }
 
   // Point d'entrée : le plus en avant (ou en arrière) ; parcours depuis ce point
   const score = (i) => (ps.entry === 'back' ? -1 : 1) * (A[i].x + B[i].x);
@@ -244,7 +257,29 @@ function build(job, machine, mat, ps) {
   if (lim.minY < -0.01) checks.push({ level: 'error', text: `Un chariot doit descendre à Y = ${r(lim.minY)} mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table.` });
   if (lim.maxY > machine.travel.y + 0.01) checks.push({ level: 'error', text: `Un chariot doit monter à Y = ${r(lim.maxY)} mm, au-delà de la course (${machine.travel.y} mm).` });
 
-  return { mode, autoMode, reason, frames, cuts, cutStart, cutEnd, holes: holeOut, length, duration: t, feed, kerf, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span };
+  return { mode, autoMode, reason, frames, cuts, cutStart, cutEnd, holes: holeOut, length, duration: t, feed, kerf, kerfRange, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span };
+}
+
+/**
+ * Saignée en chaque point des profils A et B (mm), d'après la vitesse de chaque côté.
+ * Sur chaque segment, le côté qui parcourt le plus de chemin va à la vitesse de coupe, l'autre
+ * proportionnellement moins vite ; en un point, on prend la moyenne des deux segments voisins.
+ */
+export function kerfBySpeed(A, B, mat) {
+  const n = A.length;
+  const segA = [], segB = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const da = Math.hypot(A[j].x - A[i].x, A[j].y - A[i].y), db = Math.hypot(B[j].x - B[i].x, B[j].y - B[i].y);
+    const dm = Math.max(da, db);
+    segA.push(dm > 1e-9 ? da / dm : 1);
+    segB.push(dm > 1e-9 ? db / dm : 1);
+  }
+  const at = (seg, i) => kerfAt(mat, mat.feed * (seg[(i - 1 + n) % n] + seg[i]) / 2);
+  const kA = A.map((_, i) => at(segA, i)), kB = B.map((_, i) => at(segB, i));
+  const all = kA.concat(kB);
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  return { A: kA, B: kB, range: { min: Math.min(...all), max: Math.max(...all) }, meanA: mean(kA), meanB: mean(kB) };
 }
 
 function fail(text, mode, autoMode, reason) {

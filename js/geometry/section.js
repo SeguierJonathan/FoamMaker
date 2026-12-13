@@ -214,9 +214,11 @@ function simplifyOpen(pts, tol) {
 /**
  * Décale un contour fermé (sens trigo) vers l'extérieur de `r` mm (compensation de saignée).
  * Les points restent en correspondance un à un (indispensable pour les profils A / B).
+ * r : décalage commun, ou tableau d'un décalage par point (saignée qui varie avec la vitesse).
  */
 export function offsetLoop(pts, r) {
-  if (!r) return pts.map((p) => ({ ...p }));
+  const rAt = Array.isArray(r) ? (i) => r[i] : () => r;
+  if (Array.isArray(r) ? r.every((v) => !v) : !r) return pts.map((p) => ({ ...p }));
   const n = pts.length;
   const dir = (i, step) => {
     // première arête non nulle dans la direction `step`
@@ -237,7 +239,7 @@ export function offsetLoop(pts, r) {
     if (ml < 1e-9) { mx = nb.x; my = nb.y; } else { mx /= ml; my /= ml; }
     const cos = mx * nb.x + my * nb.y;
     const k = Math.min(3, 1 / Math.max(cos, 1e-3)); // onglet limité à 3 × r
-    return { x: p.x + mx * r * k, y: p.y + my * r * k };
+    return { x: p.x + mx * rAt(i) * k, y: p.y + my * rAt(i) * k };
   });
 }
 

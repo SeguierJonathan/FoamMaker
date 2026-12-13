@@ -41,7 +41,7 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   for (const c of [
     `FoamMaker — ${name}`,
     `Machine : ${m.name} (${ctrl}), axes ${axesTxt}`,
-    `Matériau : ${mat.name} — ${path.feed} mm/min, saignée ${path.kerf} mm, chauffe ${mat.heat} %`,
+    `Matériau : ${mat.name} — ${path.feed} mm/min, saignée ${path.kerfRange ? `${path.kerfRange.min.toFixed(2)} à ${path.kerfRange.max.toFixed(2)}` : path.kerf} mm, chauffe ${mat.heat} %`,
     `Coupe ${num(path.length, 1)} mm, durée ≈ ${formatDuration(path.duration)}`,
     'Origine : fil en X0 Y0 (prise d’origine faite avant de lancer)',
     ...(lathe ? [`Broche : bloc serre dans le mandrin (face a X${num(m.spindle.faceX, 1)}), axe le long de X a Y${num(m.spindle.axisY, 1)}, angle ${m.spindle.axis}0 au depart`] : []),

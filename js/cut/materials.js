@@ -4,10 +4,30 @@
 //
 // Matériau : { id, name, color, feed, kerf, heat, preheat, notes, builtin }
 //   feed    : vitesse de coupe (mm/min)
-//   kerf    : largeur de la saignée (mm) ; la trajectoire est décalée de kerf / 2
+//   kerf    : largeur de la saignée (mm) à la vitesse de coupe ; la trajectoire est décalée de kerf / 2
+//   kerfSlow, feedSlow : saignée mesurée à une vitesse plus lente (facultatif). Sur une machine 4 axes,
+//             le côté qui va le moins vite (saumon d'une aile effilée) brûle plus de mousse : la saignée
+//             de chaque côté est alors calculée d'après sa vitesse réelle.
 //   heat    : chauffe du fil (% de la puissance maxi)
 //   preheat : temps de chauffe avant de bouger (s)
 import { uid } from '../core/db.js';
+
+/** Vrai si le matériau a une deuxième mesure de saignée (à vitesse lente). */
+export function hasSlowKerf(m) {
+  return m.kerfSlow > 0 && m.feedSlow > 0 && m.feedSlow < m.feed;
+}
+
+/**
+ * Saignée (mm) quand le fil avance à `v` mm/min. Interpolation selon 1 / v entre les deux mesures
+ * (la mousse fond à peu près proportionnellement au temps passé par le fil) ; en dessous de la vitesse
+ * lente, l'extrapolation est limitée à un écart de plus ; au-dessus de la vitesse de coupe, saignée nominale.
+ */
+export function kerfAt(m, v) {
+  if (!hasSlowKerf(m)) return m.kerf || 0;
+  if (!(v > 0)) return m.kerf + (m.kerfSlow - m.kerf) * 2;
+  const u = (1 / v - 1 / m.feed) / (1 / m.feedSlow - 1 / m.feed);
+  return m.kerf + (m.kerfSlow - m.kerf) * Math.max(0, Math.min(2, u));
+}
 
 const KEY = 'fm.materials';
 const DEFAULT_KEY = 'fm.material.default';
@@ -21,7 +41,7 @@ export const PRESETS = [
 ];
 
 export function newMaterial(name = 'Nouveau matériau') {
-  return { id: uid(), name, color: '#cfe3ff', feed: 250, kerf: 0.8, heat: 50, preheat: 2, notes: '' };
+  return { id: uid(), name, color: '#cfe3ff', feed: 250, kerf: 0.8, feedSlow: 0, kerfSlow: 0, heat: 50, preheat: 2, notes: '' };
 }
 
 function normalize(m) {
@@ -34,13 +54,18 @@ export function checkMaterial(m) {
   if (!m.name || !m.name.trim()) return 'Donne un nom au matériau.';
   if (!(m.feed > 0)) return 'La vitesse de coupe doit être positive.';
   if (!(m.kerf >= 0)) return 'La saignée ne peut pas être négative.';
+  if (m.kerfSlow > 0 || m.feedSlow > 0) {
+    if (!(m.feedSlow > 0 && m.feedSlow < m.feed)) return 'La vitesse lente doit être plus petite que la vitesse de coupe.';
+    if (!(m.kerfSlow > 0)) return 'Indique la saignée mesurée à la vitesse lente (ou mets 0 aux deux pour une saignée constante).';
+  }
   if (!(m.heat >= 0 && m.heat <= 100)) return 'La chauffe doit être entre 0 et 100 %.';
   if (!(m.preheat >= 0)) return 'Le temps de chauffe ne peut pas être négatif.';
   return null;
 }
 
 export function materialSummary(m) {
-  return `${m.feed} mm/min · saignée ${m.kerf} mm · chauffe ${m.heat} %`;
+  const k = hasSlowKerf(m) ? `saignée ${m.kerf} mm (${m.kerfSlow} mm à ${m.feedSlow} mm/min)` : `saignée ${m.kerf} mm`;
+  return `${m.feed} mm/min · ${k} · chauffe ${m.heat} %`;
 }
 
 class MaterialStore extends EventTarget {

@@ -235,6 +235,25 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
           num('Marge dessus', B.marginTop, (v) => update((cc) => { cc.block.marginTop = v; }, 'Bloc', 'mt')),
           num('Marge dessous', B.marginBottom, (v) => update((cc) => { cc.block.marginBottom = v; }, 'Bloc', 'mb'))),
       );
+      if (g && store.piecesOfGroup(g.id).length > 1) {
+        // Tronçons d'aile : mêmes blocs pour tout le groupe, dépouilles qui se raccordent au collage
+        const cb = h('input', { type: 'checkbox', checked: !!B.alignGroup });
+        cb.addEventListener('change', () => {
+          const src = cutSettings(p);
+          const ids = store.piecesOfGroup(g.id).map((x) => x.id);
+          store.setCut(ids, (x) => {
+            const cx = cutSettings(x);
+            const block = cb.checked
+              ? { ...cx.block, mode: 'auto', alignGroup: true, margin: src.block.margin, marginTop: src.block.marginTop, marginBottom: src.block.marginBottom }
+              : { ...cx.block, alignGroup: false };
+            // même orientation pour tous, sinon les positions relatives n'ont pas de sens
+            return cb.checked ? { ...cx, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block } : { ...cx, block };
+          }, cb.checked ? `Blocs alignés pour « ${g.name} »` : 'Blocs indépendants');
+          if (cb.checked) toast(`Les ${ids.length} pièces de « ${g.name} » ont maintenant des blocs de même hauteur et même profondeur.`);
+        });
+        blockBody.push(h('label', { class: 'check', title: 'Pour coller les tronçons d’une aile dans leurs dépouilles' }, cb, `Même bloc pour tout « ${g.name} » (dépouilles alignées)`));
+        if (B.alignGroup) blockBody.push(h('p', { class: 'hint small' }, 'Tous les blocs du groupe ont la même profondeur et la même hauteur, et chaque tronçon garde sa position réelle (flèche, dièdre) : posées bout à bout, les dépouilles se raccordent pour le collage. Les marges s’appliquent autour de l’ensemble du groupe.'));
+      }
     }
     blockBody.push(h('div', { class: 'block-size' }, 'Bloc : ', h('b', {}, `${fmt(job.block.size[0])} × ${fmt(job.block.size[1])} × ${fmt(job.block.size[2])} mm`)));
     if (rot) {
