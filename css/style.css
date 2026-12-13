@@ -484,6 +484,12 @@ input[type="color"] { width: 100%; height: 32px; border: 1px solid var(--line-2)
 .news-release ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; line-height: 1.45; }
 .news-modal .modal-foot { justify-content: space-between; }
 .status-dot.pending { background: var(--line-2); }
+.perf-panel { position: fixed; right: 12px; bottom: 12px; z-index: 900; width: 440px; max-height: 50vh; display: flex; flex-direction: column;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 28px rgba(0,0,0,.25); font-size: 12px; }
+.perf-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.perf-head span { flex: 1; }
+.perf-head button { font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: inherit; cursor: pointer; }
+.perf-panel pre { margin: 0; padding: 10px; overflow: auto; white-space: pre-wrap; font: 11.5px/1.45 ui-monospace, Consolas, monospace; }
 .sub-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
 .sub-title { font-weight: 600; font-size: 12.5px; }
 .sub-card .hint { margin: 0; }

@@ -1,6 +1,7 @@
 // Vue 3D (three.js) : affichage des pièces, sélection à la souris, aperçu des plans de coupe.
 // Convention : Z vers le haut, unités en mm.
 import * as THREE from 'three';
+import { perfTimeMax } from '../core/perfLog.js';
 import { settings } from '../core/settings.js';
 import { OrbitControls } from '../../vendor/three/addons/OrbitControls.js';
 import { toCreasedNormals } from '../../vendor/three/addons/BufferGeometryUtils.js';
@@ -231,7 +232,8 @@ export class Viewer {
     r.setViewport(0, 0, w, h);
     r.setScissorTest(false);
     r.clear();
-    r.render(this.scene, this.camera);
+    // Première image d'une scène : comprend la préparation des shaders et l'envoi des maillages à la carte
+    perfTimeMax('image 3D la plus longue (shaders, envoi à la carte)', () => r.render(this.scene, this.camera));
     // Gizmo des axes en bas à gauche
     const s = 96;
     r.clearDepth();

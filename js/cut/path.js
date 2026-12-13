@@ -13,6 +13,7 @@ import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, distanceToLoop } f
 import { prepareProfiles } from '../geometry/loft.js';
 import { materials, hasSlowKerf, kerfAt } from './materials.js';
 import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spars.js';
+import { perfTime } from '../core/perfLog.js';
 
 export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front' };
 
@@ -34,7 +35,7 @@ export function computePath(job, machine, owner = job.mesh) {
   const key = JSON.stringify([job.cut, job.block, job.shift, job.spars, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table, machine.spindle]);
   const hit = cache.get(owner);
   if (hit && hit.key === key) return hit.result;
-  const result = build(job, machine, mat, ps);
+  const result = perfTime('calcul des trajectoires', () => build(job, machine, mat, ps));
   cache.set(owner, { key, result });
   return result;
 }

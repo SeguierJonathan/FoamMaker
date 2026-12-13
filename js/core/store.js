@@ -1,5 +1,6 @@
 // État de l'application : pièces, groupes, sélection, historique (annuler / rétablir).
 // Les maillages sont traités comme immuables : un instantané = des tableaux de références.
+import { perfBegin, perfTime } from './perfLog.js';
 //
 // Pièce  : { id, name, mesh, color, visible, groupId, source, cut, spars }
 //           cut = réglages de découpe (orientation, bloc, placement), voir cut/job.js
@@ -72,7 +73,8 @@ class Store extends EventTarget {
     this.redoStack = [];
     mutate();
     this.cleanSelection();
-    this.emit('change', { label });
+    perfBegin(`Modification « ${label} »`);
+    perfTime('mise à jour des pages', () => this.emit('change', { label }));
   }
 
   undo() {

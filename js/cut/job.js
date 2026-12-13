@@ -5,6 +5,7 @@
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
 import { materials } from './materials.js';
 import { store } from '../core/store.js';
+import { perfTime } from '../core/perfLog.js';
 
 export function defaultCut(piece) {
   // Par défaut, la plus grande dimension de la pièce est mise le long du fil (ex. envergure d'une aile)
@@ -86,6 +87,10 @@ export function orientMatrix(cut) {
  * Retourne { cut, matrix, mesh (pièce placée), block:{min,max,size}, piece:{min,max,size}, checks:[{level,text}] }.
  */
 export function layoutJob(piece, machine) {
+  return perfTime('placement sur la machine', () => layoutJobNow(piece, machine));
+}
+
+function layoutJobNow(piece, machine) {
   const cut = cutSettings(piece);
   if (machine && machine.type === '5axes' && cut.spindle.on) return layoutRotary(piece, machine, cut);
   const orient = orientMatrix(cut);

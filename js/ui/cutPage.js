@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { h, icon, toast, fmt, numberInput, segmented } from './dom.js';
 import { createDeferredQueue, deferredDot } from './deferred.js';
+import { perfTime } from '../core/perfLog.js';
 import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
@@ -54,7 +55,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     viewer.scene.add(model.root);
     await model.ready;
     fitted = false;
-    renderScene();
+    perfTime('scène 3D de la page', renderScene);
   }
 
   // ---------------------------------------------------------------- liste des pièces
@@ -440,7 +441,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     renderMachine();
     renderList();
     renderTools();
-    renderScene();
+    perfTime('scène 3D de la page', renderScene);
   }
 
   store.addEventListener('change', () => { if (viewEl.offsetParent) renderAll(); });

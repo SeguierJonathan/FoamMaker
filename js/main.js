@@ -1,6 +1,7 @@
 // FoamMaker — point d'entrée de la section 1 « Préparation ».
 import { getThemeMode, setThemeMode, resolvedTheme } from './ui/theme.js';
 import { createProjectMenu } from './ui/projectMenu.js';
+import { initPerfLog, perfBegin, perfTime } from './core/perfLog.js';
 import { store, makePiece } from './core/store.js';
 import { selectionBounds } from './core/operations.js';
 import { Viewer } from './viewer/viewer.js';
@@ -95,14 +96,20 @@ async function showSection(name) {
   }
   if (section === 'sim') simPage.pause(); // on quitte la simulation : lecture en pause
   if (section === 'outils') toolsPage.pause();
+  const PAGE = { prep: 'Préparation', cut: 'Découpe', sim: 'Simulation', control: 'Commande', outils: 'Outils', machine: 'Machine' };
+  perfBegin(`Passage ${PAGE[section]} → ${PAGE[name]}`);
   section = name;
-  for (const id of ['prep', 'cut', 'sim', 'control', 'outils', 'machine']) $(id).classList.toggle('hidden', id !== name);
-  document.querySelectorAll('#steps .step').forEach((b) => b.classList.toggle('active', b.dataset.step === name));
-  if (name === 'cut') cutPage.open();
-  if (name === 'machine') machinePage.open();
-  if (name === 'sim') simPage.open();
-  if (name === 'control') controlPage.open();
-  if (name === 'outils') toolsPage.open();
+  perfTime('changement de page', () => {
+    for (const id of ['prep', 'cut', 'sim', 'control', 'outils', 'machine']) $(id).classList.toggle('hidden', id !== name);
+    document.querySelectorAll('#steps .step').forEach((b) => b.classList.toggle('active', b.dataset.step === name));
+  });
+  perfTime('ouverture de la page', () => {
+    if (name === 'cut') cutPage.open();
+    if (name === 'machine') machinePage.open();
+    if (name === 'sim') simPage.open();
+    if (name === 'control') controlPage.open();
+    if (name === 'outils') toolsPage.open();
+  });
 }
 const machinePage = createMachinePage({
   listEl: $('machine-list'), formEl: $('machine-form'), viewEl: $('machine-view'), axesEl: $('machine-axes'),
@@ -233,6 +240,7 @@ $('btn-settings').append(icon('sliders'));
 $('btn-settings').addEventListener('click', openSettingsDialog);
 $('btn-news').append(icon('gift'));
 $('btn-news').addEventListener('click', () => openNewsDialog());
+initPerfLog();
 // Shaders des autres pages compilés en arrière-plan, une page après l'autre, quand l'application est au repos :
 // le premier passage sur Découpe, Simulation… ne bloque plus l'écran.
 (async () => {

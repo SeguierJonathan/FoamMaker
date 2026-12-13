@@ -2,6 +2,11 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.2.3 — 13 décembre 2026
+
+### Outils
+- Journal de rapidité : ajoute `?perf` à la fin de l'adresse (ou appuie sur Ctrl+Maj+L) pour afficher un petit panneau qui mesure chaque changement de page et chaque modification, avec le détail du temps passé. Le bouton « Copier » permet d'envoyer le résultat.
+
 ## 1.2.2 — 13 décembre 2026
 
 ### Rapidité

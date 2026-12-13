@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { h, icon, fmt, toast, segmented } from './dom.js';
 import { createDeferredQueue, deferredDot } from './deferred.js';
+import { perfTime } from '../core/perfLog.js';
 import { generateGcode, lineAt, gcodeFileName } from '../cut/gcode.js';
 import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
@@ -651,7 +652,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
 
   function renderAll() {
     if (!piece() && store.pieces.length) current.id = store.pieces[0].id;
-    renderScene();
+    perfTime('scène 3D de la page', renderScene);
     renderList();
     renderInfo();
   }
