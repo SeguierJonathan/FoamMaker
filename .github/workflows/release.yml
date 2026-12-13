@@ -35,6 +35,32 @@ jobs:
       - name: Fabrication
         run: npx electron-builder --win --publish never
 
+      # ---- Signature (SignPath Foundation) ----------------------------------------------
+      # Active seulement quand la variable SIGNPATH_ORGANIZATION_ID et le secret SIGNPATH_API_TOKEN
+      # sont définis dans GitHub (Settings → Secrets and variables → Actions). Sinon : exe non signés.
+      # Chaque demande de signature doit être approuvée sur signpath.io (environ 10 min maxi).
+      - name: Exe non signés (pour SignPath)
+        id: upload-unsigned
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: FoamMaker-unsigned
+          path: dist/*.exe
+
+      - name: Signature
+        id: sign
+        if: steps.upload-unsigned.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'FoamMaker' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
       - name: Publication
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -46,10 +72,11 @@ jobs:
             - **FoamMaker Setup ….exe** : installateur (raccourci, choix du dossier).
             - **FoamMaker-…-portable.exe** : se lance sans installation.
 
-            Les fichiers ne sont pas signés : au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » → « Informations complémentaires » → « Exécuter quand même ».
-            La version en ligne reste disponible : https://seguierjonathan.github.io/FoamMaker/
+            ${{ steps.sign.outcome == 'success' && 'Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Un exe signé récent peut encore déclencher l’alerte SmartScreen le temps que sa réputation s’établisse.' || 'Les fichiers ne sont pas signés : au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » → « Informations complémentaires » → « Exécuter quand même ».' }}
+
+            [Code signing policy](https://github.com/SeguierJonathan/FoamMaker#code-signing-policy) · version en ligne : https://seguierjonathan.github.io/FoamMaker/
           files: |
-            dist/*.exe
+            ${{ steps.sign.outcome == 'success' && 'signed/*.exe' || 'dist/*.exe' }}
 
       - name: Fichiers (lancement manuel)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}

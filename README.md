@@ -15,6 +15,8 @@ FoamMaker existe aussi en application de bureau (Electron), surtout utile pour p
 
 **Téléchargement** : page [Releases](https://github.com/SeguierJonathan/FoamMaker/releases). Pour publier une nouvelle version : `git tag v1.0.1 && git push origin v1.0.1` ; GitHub Actions fabrique les deux exe et crée la Release.
 
+Les exécutables Windows suivent la [Code signing policy](#code-signing-policy) ci-dessous.
+
 Les projets, machines et matériaux de l’app sont séparés de ceux de la version en ligne (exporte / importe les fichiers pour passer de l’un à l’autre). Les exécutables ne sont pas signés : Windows SmartScreen peut demander « Exécuter quand même ».
 
 ## Sections
@@ -208,6 +210,23 @@ vendor/                 bibliothèques tierces (copiées, aucune installation)
 | [occt-import-js](https://github.com/kovacsv/occt-import-js) (OpenCascade) | lecture STEP / IGES | LGPL-2.1 |
 | [dxf-parser](https://github.com/gdsestimating/dxf-parser) | lecture DXF | MIT |
 | [libredwg-web](https://github.com/mlightcad/libredwg-web) (LibreDWG) | lecture DWG | **GPL-3.0** |
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Les exécutables Windows (installateur et version portable) sont fabriqués uniquement par GitHub Actions à partir du code public de ce dépôt ([`release.yml`](.github/workflows/release.yml)), à chaque tag de version. Chaque demande de signature est approuvée à la main.
+
+Équipe :
+- Auteurs (committers) : [@SeguierJonathan](https://github.com/SeguierJonathan)
+- Relecteurs (reviewers) : [@SeguierJonathan](https://github.com/SeguierJonathan)
+- Approbateurs (approvers) : [@SeguierJonathan](https://github.com/SeguierJonathan)
+
+### Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+FoamMaker ne collecte aucune donnée et n’envoie rien sur Internet : pas de statistiques, pas de compte. Projets, machines et matériaux restent sur l’ordinateur. La seule liaison réseau est celle que l’utilisateur établit avec sa propre machine FluidNC, à l’adresse qu’il saisit (page Commande).
 
 ## Licence
 
