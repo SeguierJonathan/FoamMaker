@@ -2,6 +2,11 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.2.2 — 13 décembre 2026
+
+### Rapidité
+- Premier passage sur Découpe et sur Simulation beaucoup plus rapide : la page s'affiche tout de suite, et l'état de chaque pièce dans la liste (pastille verte, orange ou rouge) est vérifié juste après, sans bloquer l'écran. Avant, toutes les trajectoires étaient calculées avant d'afficher la page.
+
 ## 1.2.1 — 13 décembre 2026
 
 ### Rapidité

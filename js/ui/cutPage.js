@@ -1,6 +1,7 @@
 // Page « Découpe » : choix de la pièce, orientation, bloc de mousse et placement sur la machine.
 import * as THREE from 'three';
 import { h, icon, toast, fmt, numberInput, segmented } from './dom.js';
+import { createDeferredQueue, deferredDot } from './deferred.js';
 import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
@@ -57,19 +58,18 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
   }
 
   // ---------------------------------------------------------------- liste des pièces
+  const statusQueue = createDeferredQueue();
   function renderList() {
     listEl.innerHTML = '';
+    statusQueue.reset();
     if (!store.pieces.length) {
       listEl.append(h('li', { class: 'list-empty' }, 'Aucune pièce : prépare d\'abord ton modèle dans la section 1.'));
       return;
     }
     const m = machine();
     const row = (p, indent) => {
-      let status = '';
-      if (m) {
-        const lvl = worstLevel(layoutJob(p, m).checks);
-        status = h('span', { class: 'status-dot ' + lvl, title: lvl === 'ok' ? 'Prête' : lvl === 'warn' ? 'À vérifier' : 'Ne passe pas' });
-      }
+      // État de chaque pièce (placement sur la machine) : calculé après l'affichage de la page
+      const status = m ? deferredDot(statusQueue, h, () => worstLevel(layoutJob(p, m).checks)) : '';
       const li = h('li', { class: 'piece' + (indent ? ' indent' : '') + (p.id === current.id ? ' sel' : '') },
         h('span', { class: 'swatch', style: { background: p.color } }),
         h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, p.name), h('div', { class: 'p-sub' }, p.cut ? 'réglée' : 'réglages par défaut')),

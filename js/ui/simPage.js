@@ -3,6 +3,7 @@
 // ou, au choix, deux vues en bout montrent le travail en 2D.
 import * as THREE from 'three';
 import { h, icon, fmt, toast, segmented } from './dom.js';
+import { createDeferredQueue, deferredDot } from './deferred.js';
 import { generateGcode, lineAt, gcodeFileName } from '../cut/gcode.js';
 import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
@@ -51,21 +52,23 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   }
 
   // ---------------------------------------------------------------- liste et résumé
+  const statusQueue = createDeferredQueue();
   function renderList() {
     listEl.innerHTML = '';
+    statusQueue.reset();
     const m = machine();
     if (!store.pieces.length) { listEl.append(h('li', { class: 'list-empty' }, 'Aucune pièce à simuler.')); return; }
     const row = (p, indent) => {
-      let lvl = 'ok';
-      if (m) {
+      // État de chaque pièce (trajectoire complète) : calculé après l'affichage de la page
+      const dot = m ? deferredDot(statusQueue, h, () => {
         const job = layoutJob(p, m);
         const path = computePath(job, m, p.mesh);
-        lvl = worstLevel([...job.checks, ...path.checks]);
-      }
+        return worstLevel([...job.checks, ...path.checks]);
+      }) : h('span', { class: 'status-dot ok' });
       const li = h('li', { class: 'piece' + (indent ? ' indent' : '') + (p.id === current.id ? ' sel' : '') },
         h('span', { class: 'swatch', style: { background: p.color } }),
         h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, p.name)),
-        h('span', { class: 'status-dot ' + lvl, title: lvl === 'ok' ? 'Prête' : lvl === 'warn' ? 'À vérifier' : 'Ne passe pas' }));
+        dot);
       li.addEventListener('click', () => { current.id = p.id; renderAll(); }); // la vue ne bouge pas
       return li;
     };
