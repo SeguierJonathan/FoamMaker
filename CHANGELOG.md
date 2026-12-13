@@ -2,6 +2,12 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.3.2 — 13 décembre 2026
+
+### Découpe
+- **Clé d'aile : fente par l'intrados ou l'extrados**, coupée pendant le tour du profil. Arrivé à l'aplomb du tube, le fil entre verticalement jusqu'au trou, en fait le tour et ressort par la même fente. Le fil ne passe plus au-dessus du bloc (les poids posés dessus ne gênent plus) et les dépouilles ne sont plus entamées. Les anciennes fentes par le bord d'attaque, le bord de fuite ou le dessus du bloc sont remplacées (un ancien réglage devient « intrados », ou « extrados » s'il était « dessus »).
+- Sur une aile effilée ou en flèche, un tube droit n'est pas au même pourcentage de corde aux deux bouts : un **point de synchronisation** fait arriver les deux bouts du fil à l'aplomb du tube au même moment. Le bord d'attaque et le bord de fuite restent en correspondance, et l'écart de surface qui en résulte est affiché dans les vérifications (quelques centièmes de mm sur une aile courante).
+
 ## 1.3.1 — 13 décembre 2026
 
 ### Découpe

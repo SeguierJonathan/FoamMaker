@@ -14,6 +14,7 @@ import { prepareProfiles } from '../geometry/loft.js';
 import { materials, hasSlowKerf, kerfAt } from './materials.js';
 import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spars.js';
 import { perfActive, perfNote, perfAdd } from '../core/perfLog.js';
+import { syncProfiles, verticalHit } from '../geometry/sync.js';
 const perfAddTotal = (ms) => perfAdd('calcul des trajectoires', ms);
 
 // split : fendre le bloc au point opposé à l'entrée (bord de fuite si entrée par l'avant) : le fil sort par
@@ -185,13 +186,10 @@ function build(job, machine, mat, ps, T = null) {
     frames.push({ a, b, L: c.L, R: c.R, cut, t });
   };
   const home = { x: 0, y: 0 };
-  // Le fil passe au-dessus du bloc pour aller derrière (et revenir) ou entrer par le dessus
+  // Le fil passe au-dessus du bloc pour aller derrière (et revenir)
   const safeY = Math.min(machine.travel.y, blk.max[2] + 10);
-  const sideOf = (dir) => (dir === 'x+' ? 'back' : dir === 'x-' ? 'front' : 'top');
   if (ps.entry === 'back' && blk.max[2] + 2 > machine.travel.y) {
     checks.push({ level: 'error', text: 'Entrée par l’arrière : le fil ne peut pas passer au-dessus du bloc (course Y trop courte). Choisis l’entrée par l’avant.' });
-  } else if (holes.some((hl) => sideOf(hl.dir) !== 'front') && blk.max[2] + 2 > machine.travel.y) {
-    checks.push({ level: 'error', text: 'Clé d’aile : le fil doit passer au-dessus du bloc, mais la course Y est trop courte. Choisis la fente par le bord d’attaque ou raccourcis le bloc.' });
   }
   frames.push({ a: home, b: home, L: home, R: home, cut: false, t: 0 });
 
@@ -223,56 +221,99 @@ function build(job, machine, mat, ps, T = null) {
     const s = frames.length - 1;
     for (const [a, b] of pts) push(a, b, true);
     cuts.push(label ? [s, frames.length - 1, label] : [s, frames.length - 1]);
+    return s;
   };
 
-  // Clés d'aile : fente depuis l'extérieur, tour du trou, retour par la fente
-  const holeOut = [];
+  // ---------------------------------------------------------------- contour, clés d'aile, fente du bloc
+  // Profils dans l'ordre du parcours (le dernier point referme sur le premier)
+  let As = order.map((i) => A[i]), Bs = order.map((i) => B[i]);
+  // Clés d'aile : fente verticale depuis l'intrados ou l'extrados, coupée pendant le contour. L'aplomb du
+  // tube n'est pas au même endroit sur les deux profils (tube droit, aile effilée ou en flèche) : un point
+  // de synchronisation fait arriver les deux bouts du fil à l'aplomb du tube au même moment.
+  const slots = [];
   for (const hl of holes) {
-    const side = sideOf(hl.dir);
-    const sign = hl.dir === 'x+' ? 1 : hl.dir === 'x-' ? -1 : 0;
-    const startOf = (c) => {
-      if (side === 'top') return { x: c.x, y: safeY };
-      return { x: sign > 0 ? blk.max[0] + ps.lead : blk.min[0] - ps.lead, y: c.y };
-    };
-    let ringA, ringB;
-    if (hl.shape.kind === 'rect') {
-      ringA = rectRing(hl.A, hl.shape, hl.inset, hl.dir); ringB = rectRing(hl.B, hl.shape, hl.inset, hl.dir);
-    } else {
-      const n = ringSegments(hl.rho);
-      ringA = holeRing(hl.A, hl.rho, hl.dir, n); ringB = holeRing(hl.B, hl.rho, hl.dir, n);
+    const side = hl.dir === 'top' ? 'up' : 'down';
+    const ha = verticalHit(As, hl.A.x, side), hb = verticalHit(Bs, hl.B.x, side);
+    const name = `Clé d’aile ${hl.n}`;
+    const okA = ha && (side === 'up' ? ha.p.y > hl.A.y : ha.p.y < hl.A.y);
+    const okB = hb && (side === 'up' ? hb.p.y > hl.B.y : hb.p.y < hl.B.y);
+    if (!okA || !okB) { checks.push({ level: 'error', text: `${name} : impossible de trouver ${side === 'up' ? 'l’extrados au-dessus' : 'l’intrados au-dessous'} du tube.` }); continue; }
+    slots.push({ hl, side, a: ha.u, b: hb.u, pa: ha.p, pb: hb.p });
+  }
+  slots.sort((x, y) => x.a - y.a);
+  for (let k = 1; k < slots.length; k++) {
+    if (slots[k].b <= slots[k - 1].b + 1e-6) {
+      checks.push({ level: 'error', text: `Clés d’aile ${slots[k - 1].hl.n} et ${slots[k].hl.n} : leurs fentes ne sont pas dans le même ordre sur les deux profils. Passe l’une par l’intrados et l’autre par l’extrados.` });
+      slots.splice(k, 1); k--;
     }
-    const st = { a: startOf(hl.A), b: startOf(hl.B), side };
-    if (side === 'top' && safeY < blk.max[2] + 2) {
-      checks.push({ level: 'error', text: `Clé d’aile ${hl.index + 1} : le fil ne peut pas entrer par le dessus (course Y trop courte).` });
+  }
+  let slotAt = [];
+  if (slots.length) {
+    const before = As.map((p, i) => ({ x: (p.x + Bs[i].x) / 2, y: (p.y + Bs[i].y) / 2 }));
+    // Le point opposé à l'entrée (bord de fuite si on entre par l'avant) reste en correspondance : le
+    // décalage reste sur la face (intrados ou extrados) de la fente, là où le profil est peu courbé.
+    const sc = (i) => (ps.entry === 'back' ? -1 : 1) * (As[i].x + Bs[i].x);
+    let te = 1;
+    for (let i = 2; i < As.length - 1; i++) if (sc(i) > sc(te) + 1e-9) te = i;
+    const anchors = slots.map((s) => ({ a: s.a, b: s.b, slot: s }));
+    const clash = anchors.some((x) => (x.a - te) * (x.b - te) <= 0 || Math.abs(x.a - te) < 0.5 || Math.abs(x.b - te) < 0.5);
+    if (!clash) anchors.push({ a: te, b: te });
+    anchors.sort((x, y) => x.a - y.a);
+    const r = timed('synchronisation des clés', () => syncProfiles(As, Bs, anchors.map((x) => ({ a: x.a, b: x.b }))));
+    // les ancres des fentes sont placées exactement à l'aplomb des tubes
+    const at = new Map();
+    anchors.forEach((x, j) => { if (x.slot) at.set(x.slot, r.at[j]); });
+    slotAt = slots.map((s) => at.get(s));
+    slotAt.forEach((idx, j) => { r.A[idx] = slots[j].pa; r.B[idx] = slots[j].pb; });
+    As = r.A; Bs = r.B;
+    // Écart de la surface au milieu de l'envergure dû à la synchronisation
+    if (mode !== 'silhouette') {
+      const dist = loopDistance(before);
+      let dev = 0;
+      for (let i = 0; i < As.length; i++) dev = Math.max(dev, dist({ x: (As[i].x + Bs[i].x) / 2, y: (As[i].y + Bs[i].y) / 2 }));
+      const f2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+      checks.push(dev > 0.5
+        ? { level: 'warn', text: `Clés d’aile : la synchronisation des fentes écarte la surface de ${f2(dev)} mm au milieu de l’envergure (tubes très décalés d’un bout à l’autre).` }
+        : { level: 'ok', text: `Clés d’aile : fentes synchronisées sur les deux profils (écart de surface ${f2(dev)} mm au plus).` });
     }
-    const pts = ringA.map((p, k) => [p, ringB[k]]);
-    pts.unshift([ringA[0], ringB[0]]);   // arrive au trou par la fente
-    pts.push([st.a, st.b]);              // ressort par la même fente
-    cycle(st, pts, `cle d'aile ${hl.n} : ${hl.code}`);
-    holeOut.push({ ...hl, cycle: cuts.length - 1, side });
   }
 
-  // Contour de la pièce
   const contour = { a: sA, b: sB, side: ps.entry === 'back' ? 'back' : 'front' };
   const loopPts = [];
+  const holeOut = [];
   // Fente du bloc : au point le plus éloigné de l'entrée (bord de fuite si on entre par l'avant), le fil
   // traverse jusqu'à la face opposée du bloc, en sort de quelques mm, et revient par sa saignée.
   let opp = -1;
   if (ps.split) {
+    const sc = (i) => (ps.entry === 'back' ? -1 : 1) * (As[i].x + Bs[i].x);
     opp = 0;
-    for (let i = 1; i < n; i++) if (score(i) > score(opp) + 1e-9) opp = i;
+    for (let i = 1; i < As.length - 1; i++) if (sc(i) > sc(opp) + 1e-9) opp = i;
   }
-  for (const i of order) {
-    loopPts.push([A[i], B[i]]);
+  for (let i = 0; i < As.length; i++) {
+    loopPts.push([As[i], Bs[i]]);
+    const j = slotAt.indexOf(i);
+    if (j >= 0) {
+      const { hl } = slots[j];
+      let ringA, ringB;
+      if (hl.shape.kind === 'rect') {
+        ringA = rectRing(hl.A, hl.shape, hl.inset, hl.dir); ringB = rectRing(hl.B, hl.shape, hl.inset, hl.dir);
+      } else {
+        const nr = ringSegments(hl.rho);
+        ringA = holeRing(hl.A, hl.rho, hl.dir, nr); ringB = holeRing(hl.B, hl.rho, hl.dir, nr);
+      }
+      for (let k = 0; k < ringA.length; k++) loopPts.push([ringA[k], ringB[k]]); // fente puis tour du trou
+      holeOut.push({ ...hl, side: slots[j].side, done: loopPts.length - 1 });    // trou fini (indice dans le contour)
+      loopPts.push([As[i], Bs[i]]);                                              // retour par la fente
+    }
     if (i === opp) {
       const out = Math.max(2, Math.min(ps.lead, 5));
       const ox = ps.entry === 'back' ? blk.min[0] - out : blk.max[0] + out;
-      loopPts.push([{ x: ox, y: A[i].y }, { x: ox, y: B[i].y }], [A[i], B[i]]);
-      opp = -1; // une seule fois (l'entrée est aussi le dernier point)
+      loopPts.push([{ x: ox, y: As[i].y }, { x: ox, y: Bs[i].y }], [As[i], Bs[i]]);
     }
   }
   if (ps.split) checks.push({ level: 'ok', text: `Bloc fendu au ${ps.entry === 'back' ? 'bord d’attaque' : 'bord de fuite'} : le fil traverse jusqu’à la face ${ps.entry === 'back' ? 'avant' : 'arrière'} du bloc puis revient, les dépouilles du dessus et du dessous sont séparées.` });
-  cycle(contour, [...loopPts, [sA, sB]], holes.length ? 'contour de la piece' : null); // tour complet par le dessus, sortie par la saignée
+  const c0 = cycle(contour, [...loopPts, [sA, sB]], null); // tour complet par le dessus, sortie par la saignée
+  for (const ho of holeOut) { ho.cycle = 0; ho.doneAt = c0 + 1 + ho.done; } // image où le trou est fini
   travel({ a: home, b: home, side: 'home' }); // retour à l'origine (descente verticale)
   const cutStart = cuts[0][0], cutEnd = cuts[cuts.length - 1][1];
 

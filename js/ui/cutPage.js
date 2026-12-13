@@ -13,7 +13,7 @@ import { openMaterialsDialog } from './materialsDialog.js';
 import { computePath, pathSettings, formatDuration } from '../cut/path.js';
 import { current } from '../cut/current.js';
 import { cutSettings, defaultCut, layoutJob, worstLevel, rotaryAxisOf, blockMembers } from '../cut/job.js';
-import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparTitle, sparText } from '../cut/spars.js';
+import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparAccessOf, sparTitle, sparText } from '../cut/spars.js';
 import { sparMeshes } from './sparView.js';
 
 const ACCENT = '#f26b0f';
@@ -256,7 +256,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       const state = { full: 'traverse cette pièce', partial: 'couvre seulement une partie : trou sur toute la pièce', none: 'ne passe pas par cette pièce' };
       const row = (s, i) => {
         const t = tubes.find((x) => x.id === s.id) || { coverage: 'none' };
-        const acc = (c.sparAccess || {})[s.id] || 'te';
+        const acc = sparAccessOf((c.sparAccess || {})[s.id]);
         const hole = path.holes && path.holes.find((x) => x.index === i);
         return h('div', { class: 'op-row' },
           h('b', {}, `${sparTitle(s, i)} · ${sparText(s)}`),
@@ -269,7 +269,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       const list = p.spars || [];
       toolsEl.append(sec('Clé d’aile (tube de carbone)', 'cursor',
         list.length
-          ? h('p', { class: 'hint small' }, 'Le fil entre par une fente, fait le tour du trou et ressort par la même fente : on la rebouche à la colle, clé en place. Les trous sont coupés avant le contour. Position, forme, taille et étendue se règlent dans Préparation.')
+          ? h('p', { class: 'hint small' }, 'Le trou est coupé pendant le tour du profil : à l’aplomb du tube, le fil entre par une fente verticale depuis l’intrados ou l’extrados, fait le tour du trou et ressort par la même fente (on la rebouche à la colle, clé en place). Le fil ne passe jamais au-dessus du bloc : les poids posés dessus ne gênent pas. Position, forme, taille et étendue se règlent dans Préparation.')
           : h('p', { class: 'hint small' }, 'Aucune clé d’aile sur cette pièce. Pour percer un trou pour un tube de carbone, sélectionne la pièce (ou tous les morceaux de l’aile) dans Préparation et utilise l’outil « Clé d’aile ».'),
         ...list.map(row)));
     }

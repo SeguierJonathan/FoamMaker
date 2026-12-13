@@ -14,13 +14,17 @@
 import { distanceToLoop } from '../geometry/section.js';
 import { orientMatrix } from './job.js';
 
-/** Accès de la fente : bord de fuite, bord d'attaque ou dessus. */
-export const SPAR_ACCESS = [['te', 'Fuite'], ['le', 'Attaque'], ['top', 'Dessus']];
+/**
+ * Accès de la fente : par l'intrados (dessous) ou l'extrados (dessus), tels que la pièce est posée sur la
+ * machine. La fente est verticale, du profil jusqu'au tube, coupée pendant le contour.
+ */
+export const SPAR_ACCESS = [['down', 'Intrados (dessous)'], ['up', 'Extrados (dessus)']];
 export const SPAR_ACCESS_HINT = {
-  te: 'La fente part du bord de fuite (côté fin du profil) : elle se rebouche sans se voir.',
-  le: 'La fente part du bord d’attaque (côté arrondi) : elle traverse le nez du profil.',
-  top: 'La fente descend du dessus (côté haut dans la machine) : c’est la plus courte.',
+  down: 'Pendant le tour du profil, arrivé sous le tube, le fil monte verticalement jusqu’au trou, en fait le tour et redescend par la même fente. La fente reste cachée sous l’aile.',
+  up: 'Pendant le tour du profil, arrivé au-dessus du tube, le fil descend verticalement jusqu’au trou, en fait le tour et remonte par la même fente.',
 };
+/** Accès d'une clé (anciens réglages : « dessus » -> extrados, bord d'attaque / de fuite -> intrados). */
+export const sparAccessOf = (v) => (v === 'up' || v === 'top' ? 'up' : 'down');
 
 export const MIN_WALL = 2;      // mm de mousse conseillés autour du tube
 export const MAX_TILT = 0.0873; // 5° : au-delà, le tube n'est plus considéré parallèle au fil
@@ -248,7 +252,7 @@ export function resolveTubes(job) {
       if (L > 1e-6) eh = [u[0] / L, u[2] / L];
     }
     const shape = { kind: s.shape === 'square' || s.shape === 'rect' ? 'rect' : 'round', w, h, eh, ew: [eh[1], -eh[0]] };
-    const base = { index: i, n: s.n || i + 1, id: s.id, d: s.d, shape, text: sparText(s), code: sparCode(s), access: (job.cut.sparAccess || {})[s.id] || 'te' };
+    const base = { index: i, n: s.n || i + 1, id: s.id, d: s.d, shape, text: sparText(s), code: sparCode(s), access: sparAccessOf((job.cut.sparAccess || {})[s.id]) };
     if (Math.abs(dw) < 1e-6 || tilt > MAX_TILT) {
       if (overlap > 0 || Math.abs(dw) < 1e-6) {
         notes.push({ level: 'error', text: `${name} : le tube n’est pas parallèle au fil. Oriente la pièce pour que l’axe du tube passe le long du fil (réglage Orientation).` });
@@ -272,7 +276,7 @@ export function resolveTubes(job) {
 
 /**
  * Prépare les trous : contrôles, direction d'accès. profiles : { A, B } profils de la pièce sans saignée.
- * Retourne [{ index, d, r, rho, A, B, dir, access }]. dir : 'x+' (fente vers l'arrière), 'x-' (vers l'avant) ou 'top'.
+ * Retourne [{ index, d, r, rho, A, B, dir, access }]. dir : 'top' (fente vers le haut) ou 'bottom' (vers le bas).
  */
 export function planHoles(tubes, profiles, kerf, checks) {
   const out = [];
@@ -315,10 +319,7 @@ export function planHoles(tubes, profiles, kerf, checks) {
       }
     }
     if (!ok) continue;
-    // Le bord d'attaque est du côté des x croissants quand leMax est vrai ; le bord de fuite est à l'opposé
-    const leMax = leadingEdgeMax(profiles.A);
-    const toTE = leMax ? 'x-' : 'x+', toLE = leMax ? 'x+' : 'x-';
-    const dir = t.access === 'top' ? 'top' : t.access === 'le' ? toLE : toTE;
+    const dir = sparAccessOf(t.access) === 'up' ? 'top' : 'bottom';
     out.push({ index: t.index, n: t.n || t.index + 1, d: t.d, r, rho, shape: sh, text, code: t.code || `trou diam. ${t.d} mm`, inset: kerf / 2,
       A: { x: t.A.x, y: t.A.y }, B: { x: t.B.x, y: t.B.y }, dir, access: t.access });
   }
@@ -354,7 +355,7 @@ export function shapeOutline(c, sh, inset = 0, n = 40, step = 0) {
  */
 export function rectRing(c, sh, inset, dir) {
   const P = shapeOutline(c, sh, inset);
-  const d = dir === 'x+' ? [1, 0] : dir === 'x-' ? [-1, 0] : [0, 1];
+  const d = dir === 'x+' ? [1, 0] : dir === 'x-' ? [-1, 0] : dir === 'bottom' ? [0, -1] : [0, 1];
   let best = null;
   for (let i = 0; i < P.length; i++) {
     const p = P[i], q = P[(i + 1) % P.length];
@@ -374,7 +375,7 @@ export function rectRing(c, sh, inset, dir) {
 
 /** Points du cercle de coupe (rayon rho) en partant de l'angle d'arrivée de la fente. */
 export function holeRing(c, rho, dir, n) {
-  const a0 = dir === 'x+' ? 0 : dir === 'x-' ? Math.PI : Math.PI / 2;
+  const a0 = dir === 'x+' ? 0 : dir === 'x-' ? Math.PI : dir === 'bottom' ? -Math.PI / 2 : Math.PI / 2;
   const pts = [];
   for (let k = 0; k <= n; k++) {
     const t = a0 + (k / n) * Math.PI * 2; // le dernier point referme le cercle

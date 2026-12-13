@@ -458,7 +458,8 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       const runs = path.cuts.map(([s, e]) => [s - path.cutStart, e - path.cutStart + 1]).filter((_, r) => !rot || r === pi); // [début, fin[ dans F
       for (const hl of path.holes || []) {
         const c = hl[side === 'a' ? 'A' : 'B'];
-        const cut = k >= runs[hl.cycle][1];
+        // trou coupé pendant le contour : fini à l'image doneAt (sinon à la fin de son cycle)
+        const cut = hl.doneAt != null ? k >= hl.doneAt - path.cutStart : k >= runs[hl.cycle][1];
         ctx.beginPath();
         if (hl.shape && hl.shape.kind === 'rect') {
           shapeOutline(c, hl.shape).forEach((q, i) => (i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y))));
