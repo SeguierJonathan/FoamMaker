@@ -15,6 +15,7 @@ import { createSimPage } from './ui/simPage.js';
 import { createControlPage } from './ui/controlPage.js';
 import { createToolsPage } from './ui/toolsPage.js';
 import { openSettingsDialog } from './ui/settingsDialog.js';
+import { openNewsDialog, showNewsIfUpdated } from './ui/newsDialog.js';
 import { machines } from './machine/machineStore.js';
 import { countOpenEdges } from './geometry/mesh.js';
 
@@ -230,6 +231,9 @@ undoBtn.append(icon('undo'));
 redoBtn.append(icon('redo'));
 $('btn-settings').append(icon('sliders'));
 $('btn-settings').addEventListener('click', openSettingsDialog);
+$('btn-news').append(icon('gift'));
+$('btn-news').addEventListener('click', () => openNewsDialog());
+showNewsIfUpdated();
 const refreshHistory = () => {
   undoBtn.disabled = !store.undoStack.length;
   redoBtn.disabled = !store.redoStack.length;

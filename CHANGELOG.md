@@ -1,0 +1,65 @@
+# Nouveautés de FoamMaker
+
+Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
+
+## 1.2.0 — 13 décembre 2026
+
+### Préparation
+- Import des profils **.dat** (formats Selig et Lednicer) et **.cor** (liste de points, virgule ou point décimal).
+- Fenêtre « Profils → 3D » : **corde en mm** pour l'emplanture et pour le saumon (l'ancienne échelle en % du saumon est remplacée).
+- Un fichier glissé sur le cadre d'un profil le remplace (le saumon peut se déposer directement).
+
+### Découpe
+- **Saignée selon la vitesse des chariots** (4 axes) : avec une deuxième mesure de saignée à vitesse lente dans le matériau, chaque côté reçoit sa saignée d'après la vitesse réelle de son chariot. Le saumon d'une aile effilée, plus lent, est mieux compensé.
+- **Même bloc pour tout un groupe** : les tronçons d'une aile ont des blocs de même profondeur et de même hauteur, chacun à sa position réelle (flèche, dièdre) ; les dépouilles se raccordent pour le collage.
+
+### Application
+- Fenêtre **Nouveautés** : affichée une fois après chaque mise à jour, et à tout moment avec le bouton en haut à droite.
+
+## 1.1.0 — 7 décembre 2026
+
+### Préparation
+- **Clé d'aile** (tube ou clé de carbone) définie une seule fois pour toute l'aile : ronde, carrée ou rectangulaire, droite même sur une aile en V ou en flèche, alignée dans tous les morceaux. Calage en % de la corde et de l'épaisseur sur un profil.
+
+### Découpe
+- Trous des clés d'aile coupés automatiquement : le fil entre par une fente (bord de fuite, bord d'attaque ou dessus), fait le tour du trou et ressort par la même fente.
+- **Machine 5 axes** : broche rotative (vireur à mandrin, contre-pointe) perpendiculaire au fil, passes à angle fixe et torsion pendant la coupe, avec simulation.
+
+### Outils (nouvelle page)
+- Dresser un bloc brut (aux cotes ou coupes libres).
+- Essai de vitesse : encoches à plusieurs vitesses pour trouver la bonne vitesse et mesurer la saignée.
+- Calcul de la chauffe du fil.
+- Correction de la saignée d'après une cote mesurée.
+
+### Affichage
+- Cube de vues cliquable dans chaque vue 3D (double-clic : vue opposée).
+- Graduations sur le plateau et page Paramètres (grille au sol, graduations, origine).
+
+## 1.0.0 — 5 décembre 2026
+
+Première version, aussi disponible en application Windows.
+
+### Préparation
+- Import **STEP / IGES**, **DXF** et **DWG**.
+- Coupe par plan (inclinable), division en tronçons, séparation, fusion, rotation, miroir, export STL, annuler / rétablir.
+- Volume créé à partir d'un ou deux profils 2D (flèche, dièdre, vrillage).
+- **Groupes** de pièces (aile, fuselage, dérive…), groupement automatique selon le fichier STEP.
+
+### Machine
+- Plusieurs machines enregistrées : 2 axes, 4 axes, 4 axes + plateau ; FluidNC ou GRBL.
+- Courses, longueur du fil, table, moteurs, vitesses ; modèle 3D personnalisable (STL / OBJ par partie).
+- Export / import d'une machine (.fmmachine).
+
+### Découpe
+- Bibliothèque de **matériaux** (vitesse, saignée, chauffe, temps de chauffe).
+- Orientation, bloc automatique ou manuel, placement sur la table, vérifications.
+- Trajectoire du fil : profils aux extrémités (aile) ou silhouette (fuselage), saignée compensée, prolongement jusqu'aux chariots.
+
+### Simulation & G-code
+- Simulation de la découpe, vues en bout, G-code FluidNC / GRBL qui défile avec la simulation, pas à pas.
+
+### Commande
+- Connexion WiFi à une machine FluidNC : position, déplacements, chauffe, envoi et lancement du programme.
+
+### Projet et interface
+- Enregistrement du projet (.foam), thème clair / sombre / selon Windows.
