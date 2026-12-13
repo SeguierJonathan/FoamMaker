@@ -12,9 +12,10 @@
 import { sectionLoops, outerLoop, silhouetteLoop, offsetLoop, loopDistance } from '../geometry/section.js';
 import { prepareProfiles } from '../geometry/loft.js';
 import { materials, hasSlowKerf, kerfAt } from './materials.js';
-import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spars.js';
+import { planHoles, holeRing, rectRing, ringSegments, resolveTubes, leadingEdgeMax } from './spars.js';
 import { perfActive, perfNote, perfAdd } from '../core/perfLog.js';
-import { syncProfiles, syncLoops, verticalHit, nearestOnLoop, applyMatrix } from '../geometry/sync.js';
+import { syncProfiles, syncLoops, verticalHit, nearestOnLoop, applyMatrix, invertRigid } from '../geometry/sync.js';
+import { transformMesh, computeBounds } from '../geometry/mesh.js';
 const perfAddTotal = (ms) => perfAdd('calcul des trajectoires', ms);
 
 // split : fendre le bloc au point opposé à l'entrée (bord de fuite si entrée par l'avant) : le fil sort par
@@ -66,24 +67,31 @@ function build(job, machine, mat, ps, T = null) {
   const checks = [];
 
   // ---------------------------------------------------------------- profils aux extrémités
-  const inset = Math.min(0.05, len * 0.001);
-  const wA = pb.min[1], wB = pb.max[1];
+  const wA = pb.min[1], wB = pb.max[1]; // faces de la pièce sur la machine (le long du fil)
+  // Aile tournée à plat (méthode Lauverjat) : les profils se lisent sur les nervures de l'aile non tournée
+  // (repère des nervures), puis sont placés sur la machine point par point (chaque point a son w).
+  const rib = job.rib;
+  const ribMesh = rib ? transformMesh(mesh, invertRigid(rib.toMachine)) : mesh;
+  const rb = rib ? computeBounds(ribMesh) : pb;
+  const fA = rb.min[1], fB = rb.max[1]; // faces dans le repère des nervures
+  const frameMatrix = rib ? rib.matrix : job.matrix; // modèle -> repère des nervures
+  const inset = Math.min(0.05, (fB - fA) * 0.001);
   let ruled = null, synced = 0;
-  const endA = timed('coupes aux bouts', () => outerLoop(sectionLoops(mesh, wA + inset)));
-  const endB = timed('coupes aux bouts', () => outerLoop(sectionLoops(mesh, wB - inset)));
+  const endA = timed('coupes aux bouts', () => outerLoop(sectionLoops(ribMesh, fA + inset)));
+  const endB = timed('coupes aux bouts', () => outerLoop(sectionLoops(ribMesh, fB - inset)));
   if (endA && endB) {
     const prep = timed('rééchantillonnage des profils', () => prepareProfiles(endA, endB, { count: 240, alignLeadingEdge: false }));
     let A = prep.A.pts, B = prep.B.pts;
     // Points de synchronisation de la pièce (couples de fuselage…) : imposent la correspondance
     if ((job.sync || []).length) {
-      const s = timed('points de synchronisation', () => applySync(job, A, B, wA, wB, tol));
+      const s = timed('points de synchronisation', () => applySync(job.sync, frameMatrix, A, B, fA, fB, tol));
       checks.push(...s.notes);
       if (s.A) { A = s.A; B = s.B; synced = s.at.length; }
     }
     // Réglée si la coupe au milieu correspond à l'interpolation des deux extrémités
     let dev = 0;
     for (const f of [0.25, 0.5, 0.75]) {
-      const mid = timed('coupes au milieu', () => outerLoop(sectionLoops(mesh, wA + (wB - wA) * f)));
+      const mid = timed('coupes au milieu', () => outerLoop(sectionLoops(ribMesh, fA + (fB - fA) * f)));
       if (!mid) { dev = Infinity; break; }
       const distMid = timed('comparaison au milieu', () => loopDistance(mid));
       // ~200 points répartis sur le profil suffisent (avant : un point sur deux, soit un calcul en
@@ -125,9 +133,14 @@ function build(job, machine, mat, ps, T = null) {
   const kerf = mat.kerf || 0;
   const profiles = { A, B }; // profils de la pièce (sans saignée), pour les vues en bout
   // clés d'aile (trous coupés avant le contour) : où passe chaque tube dans cette pièce ?
-  const resolved = resolveTubes(job);
-  checks.push(...resolved.notes);
-  const holes = timed('clés d’aile', () => planHoles(resolved.tubes, profiles, kerf, checks));
+  let holes = [];
+  if (rib && mode === 'profiles') {
+    if ((job.spars || []).length) checks.push({ level: 'warn', text: 'Aile tournée à plat : le tube de la clé d’aile n’est plus parallèle au fil, son trou n’est pas coupé. Remets la rotation à 0° pour le percer.' });
+  } else {
+    const resolved = resolveTubes(job);
+    checks.push(...resolved.notes);
+    holes = timed('clés d’aile', () => planHoles(resolved.tubes, profiles, kerf, checks));
+  }
   let kerfRange = null;
   if (mode !== 'silhouette' && hasSlowKerf(mat)) {
     // Saignée de chaque côté d'après sa vitesse : le côté le plus rapide va à la vitesse de coupe
@@ -142,6 +155,26 @@ function build(job, machine, mat, ps, T = null) {
   } else {
     A = timed('saignée', () => offsetLoop(A, kerf / 2));
     B = mode === 'silhouette' ? A : timed('saignée', () => offsetLoop(B, kerf / 2));
+  }
+
+  // Flèche de l'aile (repère des nervures) : angle du bord d'attaque et du bord de fuite avec la normale au fil
+  let sweep = null;
+  if (ruled && mode === 'profiles') {
+    const ext = (P, max) => P.reduce((q, p) => ((max ? p.x > q.x : p.x < q.x) ? p : q));
+    const leMax = leadingEdgeMax(ruled.A);
+    const ang = (a, b) => (Math.atan2(b.x - a.x, fB - fA) * 180) / Math.PI;
+    sweep = { le: ang(ext(ruled.A, leMax), ext(ruled.B, leMax)), te: ang(ext(ruled.A, !leMax), ext(ruled.B, !leMax)) };
+  }
+  if (rib && mode === 'profiles') {
+    // Nervures placées sur la machine : chaque point garde son w (les nervures sont en biais par rapport au fil)
+    const lift = (P, f) => P.map((p) => { const q = applyMatrix(rib.toMachine, [p.x, f, p.y]); return { x: q[0], y: q[2], w: q[1] }; });
+    A = lift(A, fA); B = lift(B, fB);
+    profiles.A = lift(profiles.A, fA); profiles.B = lift(profiles.B, fB);
+    const f1 = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+    const le = sweep ? sweep.le - rib.yaw : null;
+    checks.push({ level: 'ok', text: `Aile tournée de ${f1(rib.yaw)}° à plat sur la table${le != null ? ` : le bord d’attaque fait ${f1(Math.abs(le))}° avec la perpendiculaire au fil (${f1(Math.abs(sweep.le))}° sans rotation)` : ''}. La mousse est coupée jusqu’aux bouts du bloc : recoupe les extrémités le long des nervures.` });
+  } else if (rib) {
+    checks.push({ level: 'warn', text: 'La rotation de l’aile ne sert qu’en mode « Profils » : en silhouette, la pièce est simplement coupée tournée.' });
   }
 
   // Point d'entrée : le plus en avant (ou en arrière) ; parcours depuis ce point
@@ -164,13 +197,15 @@ function build(job, machine, mat, ps, T = null) {
   // Départ hors du bloc, à la hauteur du point d'entrée
   const blk = job.block;
   const outX = ps.entry === 'back' ? blk.max[0] + ps.lead : blk.min[0] - ps.lead;
-  const sA = { x: outX, y: A[entry].y }, sB = { x: outX, y: B[entry].y };
+  const sA = { x: outX, y: A[entry].y, w: A[entry].w }, sB = { x: outX, y: B[entry].y, w: B[entry].w };
 
   // ---------------------------------------------------------------- prolongement jusqu'aux chariots
   const span = machine.span;
   const toCarriages = (a, b) => {
-    if (mode === 'silhouette' || Math.abs(wB - wA) < 1e-6) return { L: { ...a }, R: { ...a } };
-    const fl = (0 - wA) / (wB - wA), fr = (span - wA) / (wB - wA);
+    // chaque point peut avoir son propre w (aile tournée à plat) ; sinon : faces de la pièce
+    const wa = a.w ?? wA, wb = b.w ?? wB;
+    if (mode === 'silhouette' || Math.abs(wb - wa) < 1e-6) return { L: { x: a.x, y: a.y }, R: { x: a.x, y: a.y } };
+    const fl = (0 - wa) / (wb - wa), fr = (span - wa) / (wb - wa);
     return {
       L: { x: a.x + (b.x - a.x) * fl, y: a.y + (b.y - a.y) * fl },
       R: { x: a.x + (b.x - a.x) * fr, y: a.y + (b.y - a.y) * fr },
@@ -187,7 +222,7 @@ function build(job, machine, mat, ps, T = null) {
     if (prev) {
       // Coupe : vitesse appliquée au côté de la pièce qui va le plus vite. Hors mousse : chariots.
       const d = cut
-        ? Math.max(Math.hypot(a.x - prev.a.x, a.y - prev.a.y), Math.hypot(b.x - prev.b.x, b.y - prev.b.y))
+        ? Math.max(Math.hypot(a.x - prev.a.x, a.y - prev.a.y, (a.w ?? wA) - (prev.a.w ?? wA)), Math.hypot(b.x - prev.b.x, b.y - prev.b.y, (b.w ?? wB) - (prev.b.w ?? wB)))
         : Math.max(Math.hypot(c.L.x - prev.L.x, c.L.y - prev.L.y), Math.hypot(c.R.x - prev.R.x, c.R.y - prev.R.y));
       t += (d / (cut ? feed : rapid)) * 60;
     }
@@ -317,7 +352,7 @@ function build(job, machine, mat, ps, T = null) {
     if (i === opp) {
       const out = Math.max(2, Math.min(ps.lead, 5));
       const ox = ps.entry === 'back' ? blk.min[0] - out : blk.max[0] + out;
-      loopPts.push([{ x: ox, y: As[i].y }, { x: ox, y: Bs[i].y }], [As[i], Bs[i]]);
+      loopPts.push([{ x: ox, y: As[i].y, w: As[i].w }, { x: ox, y: Bs[i].y, w: Bs[i].w }], [As[i], Bs[i]]);
     }
   }
   if (ps.split) checks.push({ level: 'ok', text: `Bloc fendu au ${ps.entry === 'back' ? 'bord d’attaque' : 'bord de fuite'} : le fil traverse jusqu’à la face ${ps.entry === 'back' ? 'avant' : 'arrière'} du bloc puis revient, les dépouilles du dessus et du dessous sont séparées.` });
@@ -346,18 +381,18 @@ function build(job, machine, mat, ps, T = null) {
   if (lim.maxY > machine.travel.y + 0.01) checks.push({ level: 'error', text: `Un chariot doit monter à Y = ${r(lim.maxY)} mm, au-delà de la course (${machine.travel.y} mm).` });
 
   return { mode, autoMode, reason, frames, cuts, cutStart, cutEnd, holes: holeOut, length, duration: t, feed, kerf, kerfRange, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span,
-    ends: ruled ? { A: ruled.A, B: ruled.B } : null, synced }; // ends : profils des deux bouts en correspondance (points de synchro)
+    ends: ruled ? { A: ruled.A, B: ruled.B, matrix: frameMatrix, wA: fA, wB: fB } : null, synced, sweep, yaw: rib ? rib.yaw : 0 }; // ends : profils des deux bouts en correspondance (points de synchro)
 }
 
 /**
  * Points de synchronisation de la pièce (piece.sync, coordonnées du modèle) appliqués aux profils des
  * deux bouts A (w = wA) et B (w = wB), dans le repère de la machine. Retourne { A, B, at, notes }.
  */
-function applySync(job, A, B, wA, wB, tol) {
+function applySync(sync, matrix, A, B, wA, wB, tol) {
   const notes = [], pairs = [];
   const near = Math.max(3, tol * 10);
-  job.sync.forEach((s, k) => {
-    let pa = applyMatrix(job.matrix, s.a), pb = applyMatrix(job.matrix, s.b);
+  sync.forEach((s, k) => {
+    let pa = applyMatrix(matrix, s.a), pb = applyMatrix(matrix, s.b);
     if (pa[1] > pb[1]) [pa, pb] = [pb, pa]; // le point du côté w le plus petit est sur le profil A
     const ha = nearestOnLoop(A, { x: pa[0], y: pa[2] }), hb = nearestOnLoop(B, { x: pb[0], y: pb[2] });
     const off = Math.max(ha.d, hb.d, Math.abs(pa[1] - wA), Math.abs(pb[1] - wB));

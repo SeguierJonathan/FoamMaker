@@ -282,6 +282,20 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     const ps = pathSettings(c);
     const setPath = (patch, label = 'Trajectoire', key) => update((cc) => { cc.path = { ...pathSettings(cc), ...patch }; }, label, key);
     const modeName = { profiles: 'profils aux extrémités', silhouette: 'silhouette' };
+    // Rotation de l'aile à plat (méthode Lauverjat) : utile pour les ailes à forte flèche, machine 4 axes
+    const yawField = () => {
+      const sw = path.sweep;
+      if (m.type === '2axes' || !sw || (Math.abs(sw.le) < 1 && !c.yaw)) return null;
+      const f1 = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+      const full = Math.round(sw.le * 10) / 10;
+      const setYaw = (v, key) => update((cc) => { cc.yaw = v; }, 'Rotation de l’aile', key);
+      const n = numberInput({ value: round(c.yaw || 0), step: 0.5, unit: '°', onInput: (v) => setYaw(Math.max(-89, Math.min(89, v || 0)), 'yaw') });
+      const quick = (label, v) => h('button', { class: 'btn ghost small' + (Math.abs((c.yaw || 0) - v) < 0.05 ? ' on' : ''), onclick: () => setYaw(v) }, label);
+      return h('div', { class: 'field yaw-field' },
+        h('span', {}, 'Rotation de l’aile à plat (forte flèche)'),
+        h('div', { class: 'yaw-row' }, n.wrap, quick('Aucune', 0), quick('Moitié', Math.round(full * 5) / 10), quick('BA parallèle au fil', full)),
+        h('p', { class: 'hint small' }, `Flèche du bord d’attaque : ${f1(Math.abs(sw.le))}°, du bord de fuite : ${f1(Math.abs(sw.te))}°. On tourne l’aile sur la table pour rapprocher le bord d’attaque de la direction du fil : les deux chariots avancent plus ensemble et la coupe est plus régulière. De 0° (aile comme dessinée) à ${f1(Math.abs(full))}° (bord d’attaque parallèle au fil) : cherche le meilleur compromis.`));
+    };
     if (rot) toolsEl.append(sec('Trajectoire du fil', 'slice',
       h('p', { class: 'hint small' }, 'Pour chaque passe : la broche se met à l’angle, le fil descend juste après les mors jusqu’au tenon, fait le tour de la silhouette par le dessus puis par le dessous, revient par sa saignée et ressort derrière le bout du bloc. La broche tourne pendant que le fil est derrière le bloc.'),
       path.frames.length ? h('div', { class: 'path-stats' },
@@ -304,6 +318,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         return cb;
       })(), `Fendre le bloc au ${ps.entry === 'back' ? 'bord d’attaque' : 'bord de fuite'}`),
       ps.split ? h('p', { class: 'hint small' }, `Arrivé au ${ps.entry === 'back' ? 'bord d’attaque' : 'bord de fuite'}, le fil traverse jusqu’à la face ${ps.entry === 'back' ? 'avant' : 'arrière'} du bloc puis revient par sa saignée pour finir le profil : les dépouilles du dessus et du dessous sortent séparées.`) : null,
+      yawField(),
       num('Distance de départ hors du bloc', ps.lead, (v) => setPath({ lead: Math.max(0, v) }, 'Trajectoire', 'lead'), { hint: 'Le fil chauffe à cette distance du bloc avant d’entrer' }),
       path.frames.length ? h('div', { class: 'path-stats' },
         h('div', {}, 'Coupe ', h('b', {}, `${fmt(path.length)} mm`), ' à ', h('b', {}, `${path.feed} mm/min`)),
@@ -314,7 +329,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     // Points de synchronisation (4 axes) : tronçons de fuselage, couples de formes différentes
     if (!rot && path.ends && m.type !== '2axes') {
       const sync = p.sync || [];
-      const M = job.matrix, inv = invertRigid(M), { wA, wB } = path.faces;
+      const M = path.ends.matrix, inv = invertRigid(M), { wA, wB } = path.ends; // repère des nervures
       const save = (list, label) => store.updatePiece(p.id, { sync: list }, label);
       const open = sync.length > 0 || syncOpen.has(p.id);
       const colors = { A: '#4a6fc4', B: '#e0782f' };
@@ -411,11 +426,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         for (const [k, w] of faceW) {
           if (job.rotary) {
             const [s, e] = path.cuts[0];
-            line(path.frames.slice(s, e + 1).map((f) => new THREE.Vector3(f[k].x, w, f[k].y)), '#ff3b1f').renderOrder = 6;
+            line(path.frames.slice(s, e + 1).map((f) => new THREE.Vector3(f[k].x, f[k].w != null ? f[k].w + (k === 'a' ? -1 : 1) : w, f[k].y)), '#ff3b1f').renderOrder = 6;
             continue;
           } // 1 mm hors de la pièce : tracé visible
           for (const [s, e] of path.cuts) { // un tracé par cycle de chauffe (trous, puis contour)
-            const pts = path.frames.slice(s, e + 1).map((f) => new THREE.Vector3(f[k].x, w, f[k].y));
+            const pts = path.frames.slice(s, e + 1).map((f) => new THREE.Vector3(f[k].x, f[k].w != null ? f[k].w + (k === 'a' ? -1 : 1) : w, f[k].y));
             line(pts, '#ff3b1f').renderOrder = 6;
           }
         }

@@ -2,6 +2,14 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.5.0 — 13 décembre 2026
+
+### Découpe
+- **Rotation de l'aile à plat** (méthode de Christophe Lauverjat), pour les ailes à forte flèche sur machine 4 axes. Dans « Trajectoire du fil », on tourne l'aile sur la table d'un angle réglable : de 0° (aile comme dessinée) jusqu'au bord d'attaque parallèle au fil, avec les boutons « Aucune », « Moitié » et « BA parallèle au fil ». La flèche du bord d'attaque et celle du bord de fuite sont affichées, pour chercher le meilleur compromis.
+- Les profils sont lus sur les nervures de l'aile, puis chaque point est prolongé jusqu'aux chariots le long de l'aile : la surface coupée reste exactement celle de l'aile (écart mesuré : quelques millièmes de mm).
+- Sur une aile de 500 mm avec 31° de flèche, le bord d'attaque parallèle au fil donne : chariots en face l'un de l'autre au bord d'attaque, 89 mm d'écart entre les chariots au plus au lieu de 420, un bloc de 192 mm de profondeur au lieu de 440 et une coupe de 2 min 13 s au lieu de 4 min.
+- La mousse est coupée jusqu'aux bouts du bloc : on recoupe les extrémités le long des nervures. Une clé d'aile n'est pas percée quand l'aile est tournée, car le tube n'est plus parallèle au fil.
+
 ## 1.4.0 — 13 décembre 2026
 
 ### Découpe

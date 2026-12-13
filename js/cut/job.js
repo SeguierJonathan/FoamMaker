@@ -22,6 +22,9 @@ export function defaultCut(piece) {
     materialId: null,  // null = matériau par défaut de la bibliothèque
     rotation: 0,
     flip: false,
+    // Rotation de l'aile à plat sur la table (°, autour de la verticale), méthode Lauverjat : pour une aile à
+    // forte flèche, on la tourne jusqu'à mettre le bord d'attaque parallèle au fil (ou entre les deux).
+    yaw: 0,
     block: {
       mode: 'auto',
       margin: 10,        // de chaque côté en X
@@ -95,7 +98,9 @@ export function layoutJob(piece, machine) {
 function layoutJobNow(piece, machine) {
   const cut = cutSettings(piece);
   if (machine && machine.type === '5axes' && cut.spindle.on) return layoutRotary(piece, machine, cut);
-  const orient = orientMatrix(cut);
+  const orient0 = orientMatrix(cut);
+  const yaw = cut.yaw || 0;
+  const orient = yaw ? mul(rotZ(yaw), orient0) : orient0; // rotation à plat après l'orientation
   const local = orientedBounds(piece.mesh, orient);
   const { size, inner } = blockFrame(piece, cut, orient, local);
 
@@ -112,7 +117,9 @@ function layoutJobNow(piece, machine) {
   const mesh = transformMesh(piece.mesh, matrix);
   const pb = computeBounds(mesh);
 
-  return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], sync: piece.sync || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
+  // Aile tournée : les nervures (profils) se lisent sur l'aile non tournée (ribMatrix), puis ribToMachine les place
+  const rib = yaw ? { matrix: orient0, toMachine: mul(trans(move.x, move.w, move.z), rotZ(yaw)), yaw } : null;
+  return { cut, matrix, mesh, block, piece: pb, shift: move, rib, spars: piece.spars || [], sync: piece.sync || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
 }
 
 /**
