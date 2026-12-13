@@ -44,6 +44,7 @@ export async function encodeProject(project) {
       visible: p.visible !== false,
       cut: p.cut || null,
       spars: p.spars || [],
+      sync: p.sync || [],
       positions: addArray(p.mesh.positions instanceof Float64Array ? p.mesh.positions : Float64Array.from(p.mesh.positions)),
       indices: addArray(p.mesh.indices instanceof Uint32Array ? p.mesh.indices : Uint32Array.from(p.mesh.indices)),
     })),
@@ -103,6 +104,7 @@ export async function decodeProject(buffer) {
       visible: p.visible !== false,
       cut: p.cut || null,
       spars: Array.isArray(p.spars) ? p.spars : [],
+      sync: Array.isArray(p.sync) ? p.sync : [],
       mesh: { positions: f64(p.positions), indices: u32(p.indices) },
     }))), // anciens projets : les clés reçoivent un numéro
   };

@@ -15,6 +15,10 @@ import { current } from '../cut/current.js';
 import { cutSettings, defaultCut, layoutJob, worstLevel, rotaryAxisOf, blockMembers } from '../cut/job.js';
 import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparAccessOf, sparTitle, sparText } from '../cut/spars.js';
 import { sparMeshes } from './sparView.js';
+import { createSyncEditor } from './syncEditor.js';
+import { applyMatrix, invertRigid } from '../geometry/sync.js';
+
+const syncOpen = new Set(); // pièces dont l'éditeur de points de synchronisation est ouvert
 
 const ACCENT = '#f26b0f';
 
@@ -306,6 +310,38 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         h('div', {}, 'Durée totale ≈ ', h('b', {}, formatDuration(path.duration))),
         h('div', {}, path.kerf ? `Saignée de ${path.kerf} mm compensée (décalage de ${fmt(path.kerf / 2)} mm).` : 'Pas de compensation de saignée.')) : null,
     ));
+
+    // Points de synchronisation (4 axes) : tronçons de fuselage, couples de formes différentes
+    if (!rot && path.ends && m.type !== '2axes') {
+      const sync = p.sync || [];
+      const M = job.matrix, inv = invertRigid(M), { wA, wB } = path.faces;
+      const save = (list, label) => store.updatePiece(p.id, { sync: list }, label);
+      const open = sync.length > 0 || syncOpen.has(p.id);
+      const colors = { A: '#4a6fc4', B: '#e0782f' };
+      const body = [h('p', { class: 'hint small' }, 'Pour un tronçon de fuselage ou deux couples de formes différentes (rond d’un côté, carré de l’autre…) : un point de synchronisation fait passer les deux bouts du fil au même moment par deux points choisis, un sur chaque profil. Entre deux points, chaque bout avance en proportion du chemin à parcourir.')];
+      if (!open) {
+        body.push(h('button', { class: 'btn ghost block', onclick: () => { syncOpen.add(p.id); renderTools(); } }, 'Placer des points de synchronisation'));
+      } else {
+        const disp = sync.map((s) => {
+          let a = applyMatrix(M, s.a), b = applyMatrix(M, s.b);
+          if (a[1] > b[1]) [a, b] = [b, a];
+          return { a: { x: a[0], y: a[2] }, b: { x: b[0], y: b[2] } };
+        });
+        const ed = createSyncEditor({
+          colors, names: { A: 'profil gauche', B: 'profil droit' },
+          onAdd: (pa, pb) => save([...sync, { a: applyMatrix(inv, [pa.x, wA, pa.y]), b: applyMatrix(inv, [pb.x, wB, pb.y]) }], 'Point de synchronisation'),
+          onRemove: (k) => save(sync.filter((_, i) => i !== k), 'Retirer un point de synchronisation'),
+          onClear: () => save([], 'Effacer les points de synchronisation'),
+        });
+        body.push(h('div', { class: 'sync-legend' },
+          h('span', {}, h('i', { style: { background: colors.A } }), 'gauche (X/Y)'),
+          h('span', {}, h('i', { style: { background: colors.B } }), 'droit (U/V)'),
+          h('span', {}, h('i', { class: 'thin' }), 'coupés ensemble')), ed.el);
+        if (sync.length && path.mode === 'silhouette') body.push(h('p', { class: 'hint small warn' }, 'Trajectoire en mode silhouette : les points de synchronisation ne servent qu’en mode « Profils » ou « Auto ».'));
+        requestAnimationFrame(() => ed.set({ A: path.ends.A, B: path.ends.B, links: path.ends, pairs: disp }));
+      }
+      toolsEl.append(sec('Points de synchronisation', 'cursor', ...body));
+    }
 
     // Simulation
     toolsEl.append(h('div', { class: 'card' }, h('button', {

@@ -1,6 +1,7 @@
 // Opérations de préparation appliquées aux pièces (sans interface).
 import { makePiece, nextColor } from './store.js';
 import { transformSpars, mergeSpars } from '../cut/spars.js';
+import { transformSync } from '../geometry/sync.js';
 import { splitByPlane, sliceAlong } from '../geometry/split.js';
 import { splitConnected, mergeMeshes, weldMesh, transformMesh, boundsOfMany, computeBounds, countOpenEdges } from '../geometry/mesh.js';
 
@@ -129,7 +130,7 @@ export function translationMatrix(d) {
 }
 
 export function transformPieces(pieces, m) {
-  return pieces.map((p) => ({ ...p, mesh: transformMesh(p.mesh, m), spars: transformSpars(p.spars, m) }));
+  return pieces.map((p) => ({ ...p, mesh: transformMesh(p.mesh, m), spars: transformSpars(p.spars, m), sync: transformSync(p.sync, m) }));
 }
 
 export function mirrorCopies(pieces, axis) {
@@ -147,5 +148,6 @@ export function mirrorCopies(pieces, axis) {
     source: p.source,
     groupId: p.groupId,
     spars: transformSpars(transformSpars(p.spars, m, ids), t), // le miroir de la clé suit le miroir de l'aile
+    sync: transformSync(transformSync(p.sync, m), t)
   }));
 }

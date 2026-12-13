@@ -2,6 +2,16 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.4.0 — 13 décembre 2026
+
+### Découpe
+- **Points de synchronisation** (machine 4 axes), pour les tronçons de fuselage et les couples de formes différentes (rond d'un côté, carré de l'autre…). Nouvelle rubrique dans Découpe : on clique un point sur le profil gauche, puis le point du profil droit qui doit être coupé au même moment. Entre deux points, chaque bout du fil avance en proportion du chemin à parcourir, et les angles des profils sont conservés.
+- L'aperçu montre les deux profils superposés comme les voit le fil, avec en gris les points coupés ensemble : on voit tout de suite si la surface se vrille.
+- Les points suivent la pièce quand on la déplace, la tourne ou la retourne, sont enregistrés dans le projet et s'annulent avec Ctrl+Z. Des points qui se croisent (pas dans le même ordre sur les deux profils) sont signalés, et si la surface coupée s'écarte du modèle 3D, l'écart est affiché.
+
+### Préparation
+- **Créer un volume depuis des profils** : les mêmes points de synchronisation se placent directement dans l'aperçu. Le volume est construit avec cette correspondance et la pièce garde ses points, donc la découpe suit exactement la même surface.
+
 ## 1.3.2 — 13 décembre 2026
 
 ### Découpe

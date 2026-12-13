@@ -14,7 +14,7 @@ import { prepareProfiles } from '../geometry/loft.js';
 import { materials, hasSlowKerf, kerfAt } from './materials.js';
 import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spars.js';
 import { perfActive, perfNote, perfAdd } from '../core/perfLog.js';
-import { syncProfiles, verticalHit } from '../geometry/sync.js';
+import { syncProfiles, syncLoops, verticalHit, nearestOnLoop, applyMatrix } from '../geometry/sync.js';
 const perfAddTotal = (ms) => perfAdd('calcul des trajectoires', ms);
 
 // split : fendre le bloc au point opposé à l'entrée (bord de fuite si entrée par l'avant) : le fil sort par
@@ -36,7 +36,7 @@ export function computePath(job, machine, owner = job.mesh) {
   const mat = materials.resolve(job.cut.materialId);
   const ps = pathSettings(job.cut);
   // owner : objet stable (maillage d'origine de la pièce) pour garder le calcul en cache
-  const key = JSON.stringify([job.cut, job.block, job.shift, job.spars, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table, machine.spindle]);
+  const key = JSON.stringify([job.cut, job.block, job.shift, job.spars, job.sync, mat, machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table, machine.spindle]);
   const hit = cache.get(owner);
   if (hit && hit.key === key) return hit.result;
   // Journal de rapidité : durée de chaque étape du calcul, par pièce
@@ -68,12 +68,18 @@ function build(job, machine, mat, ps, T = null) {
   // ---------------------------------------------------------------- profils aux extrémités
   const inset = Math.min(0.05, len * 0.001);
   const wA = pb.min[1], wB = pb.max[1];
-  let ruled = null;
+  let ruled = null, synced = 0;
   const endA = timed('coupes aux bouts', () => outerLoop(sectionLoops(mesh, wA + inset)));
   const endB = timed('coupes aux bouts', () => outerLoop(sectionLoops(mesh, wB - inset)));
   if (endA && endB) {
     const prep = timed('rééchantillonnage des profils', () => prepareProfiles(endA, endB, { count: 240, alignLeadingEdge: false }));
-    const A = prep.A.pts, B = prep.B.pts;
+    let A = prep.A.pts, B = prep.B.pts;
+    // Points de synchronisation de la pièce (couples de fuselage…) : imposent la correspondance
+    if ((job.sync || []).length) {
+      const s = timed('points de synchronisation', () => applySync(job, A, B, wA, wB, tol));
+      checks.push(...s.notes);
+      if (s.A) { A = s.A; B = s.B; synced = s.at.length; }
+    }
     // Réglée si la coupe au milieu correspond à l'interpolation des deux extrémités
     let dev = 0;
     for (const f of [0.25, 0.5, 0.75]) {
@@ -92,7 +98,8 @@ function build(job, machine, mat, ps, T = null) {
     ruled = { A, B, dev, diff };
   }
   const isRuled = !!ruled && ruled.dev <= tol;
-  const autoMode = isRuled ? 'profiles' : 'silhouette';
+  // des points de synchronisation demandent le mode profils (c'est pour lui qu'ils sont placés)
+  const autoMode = isRuled || (synced && ruled) ? 'profiles' : 'silhouette';
   const reason = isRuled
     ? (ruled.diff <= tol ? 'pièce à section constante' : 'pièce réglée (profils différents aux deux bouts)')
     : 'la section change le long du fil';
@@ -101,7 +108,9 @@ function build(job, machine, mat, ps, T = null) {
   let A, B;
   if (mode === 'profiles') {
     if (!ruled) return fail('Impossible de lire les profils aux extrémités de la pièce.', mode, autoMode, reason);
-    if (!isRuled) checks.push({ level: 'warn', text: `La pièce n'est pas réglée (écart de ${ruled.dev.toFixed(1)} mm au milieu) : le mode « profils » ne la reproduira pas exactement.` });
+    if (!isRuled) checks.push({ level: 'warn', text: synced
+      ? `Avec les points de synchronisation, la surface coupée s'écarte de ${ruled.dev.toFixed(1).replace('.', ',')} mm du modèle 3D au milieu de la pièce (normal si la pièce vient d'un modèle qui n'est pas une surface réglée, ou si ses points ne se correspondent pas).`
+      : `La pièce n'est pas réglée (écart de ${ruled.dev.toFixed(1)} mm au milieu) : le mode « profils » ne la reproduira pas exactement.` });
     if (machine.type === '2axes' && ruled.diff > tol) {
       checks.push({ level: 'error', text: 'Les deux bouts de la pièce ont des profils différents : il faut une machine 4 axes (ou le mode silhouette).' });
     }
@@ -336,7 +345,29 @@ function build(job, machine, mat, ps, T = null) {
   if (lim.minY < -0.01) checks.push({ level: 'error', text: `Un chariot doit descendre à Y = ${r(lim.minY)} mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table.` });
   if (lim.maxY > machine.travel.y + 0.01) checks.push({ level: 'error', text: `Un chariot doit monter à Y = ${r(lim.maxY)} mm, au-delà de la course (${machine.travel.y} mm).` });
 
-  return { mode, autoMode, reason, frames, cuts, cutStart, cutEnd, holes: holeOut, length, duration: t, feed, kerf, kerfRange, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span };
+  return { mode, autoMode, reason, frames, cuts, cutStart, cutEnd, holes: holeOut, length, duration: t, feed, kerf, kerfRange, checks, faces: { wA, wB }, material: mat, profiles, block: blk, span,
+    ends: ruled ? { A: ruled.A, B: ruled.B } : null, synced }; // ends : profils des deux bouts en correspondance (points de synchro)
+}
+
+/**
+ * Points de synchronisation de la pièce (piece.sync, coordonnées du modèle) appliqués aux profils des
+ * deux bouts A (w = wA) et B (w = wB), dans le repère de la machine. Retourne { A, B, at, notes }.
+ */
+function applySync(job, A, B, wA, wB, tol) {
+  const notes = [], pairs = [];
+  const near = Math.max(3, tol * 10);
+  job.sync.forEach((s, k) => {
+    let pa = applyMatrix(job.matrix, s.a), pb = applyMatrix(job.matrix, s.b);
+    if (pa[1] > pb[1]) [pa, pb] = [pb, pa]; // le point du côté w le plus petit est sur le profil A
+    const ha = nearestOnLoop(A, { x: pa[0], y: pa[2] }), hb = nearestOnLoop(B, { x: pb[0], y: pb[2] });
+    const off = Math.max(ha.d, hb.d, Math.abs(pa[1] - wA), Math.abs(pb[1] - wB));
+    if (off > near) notes.push({ level: 'warn', text: `Point de synchronisation ${k + 1} : il n’est plus sur les bouts de la pièce (écart ${off.toFixed(1)} mm). La pièce a-t-elle été coupée ou modifiée ? Replace-le dans Découpe.` });
+    pairs.push({ a: ha.u, b: hb.u });
+  });
+  const r = syncLoops(A, B, pairs, { byLength: true });
+  if (r.error) { notes.push({ level: 'error', text: r.error }); return { notes }; }
+  notes.push({ level: 'ok', text: `${pairs.length} point${pairs.length > 1 ? 's' : ''} de synchronisation : les deux bouts du fil y passent au même moment.` });
+  return { ...r, notes };
 }
 
 /**

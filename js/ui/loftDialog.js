@@ -6,6 +6,8 @@ import { prepareProfiles, loftProfiles } from '../geometry/loft.js';
 import { transformMesh } from '../geometry/mesh.js';
 import { store, makePiece } from '../core/store.js';
 import { cssVar } from './theme.js';
+import { createSyncEditor } from './syncEditor.js';
+import { syncLoops, nearestOnLoop, loopFraction, loopAtFraction } from '../geometry/sync.js';
 
 const COLORS = { A: '#ff7a1a', B: '#7aa2f7' };
 const saved = JSON.parse(localStorage.getItem('fm.loft') || '{}');
@@ -45,7 +47,20 @@ export function openLoftDialog(initial) {
   }
 
   const root = document.getElementById('modal-root');
-  const canvas = h('canvas', { class: 'preview-canvas' });
+  // Points de synchronisation : { ta, tb } = position relative (longueur parcourue) sur chaque profil
+  let syncPairs = [], syncError = null;
+  const editor = createSyncEditor({
+    className: 'preview-canvas', axes: true, colors: COLORS, names: { A: 'profil A', B: 'profil B' },
+    onAdd: (pa, pb) => {
+      if (!prepared) return;
+      const ua = nearestOnLoop(prepared.base.A, pa).u, ub = nearestOnLoop(prepared.base.B, { x: pb.x - opts.sweep, y: pb.y - opts.dihedral }).u;
+      syncPairs.push({ ta: loopFraction(prepared.base.A, ua), tb: loopFraction(prepared.base.B, ub) });
+      update();
+    },
+    onRemove: (k) => { syncPairs.splice(k, 1); update(); },
+    onClear: () => { syncPairs = []; update(); },
+  });
+  const canvas = editor.canvas;
   const info = h('div', { class: 'preview-info' });
   const slotEls = { A: h('div'), B: h('div') };
 
@@ -180,9 +195,14 @@ export function openLoftDialog(initial) {
   const alignSeg = segmented([['le', 'Bord d\'attaque'], ['te', 'Bord de fuite'], ['none', 'Comme le fichier']], opts.align, (v) => { opts.align = v; setAlignHint(); update(); });
   setAlignHint();
 
+  // Points de synchronisation (tronçons de fuselage) : liste et explication sous les réglages
+  const syncBox = h('div', { class: 'field' }, h('span', {}, 'Points de synchronisation'),
+    h('p', { class: 'hint', style: { margin: 0 } }, 'Pour deux couples de formes différentes (fuselage) : clique un point d’un profil dans l’aperçu, puis le point de l’autre profil qui doit lui correspondre. Les lignes grises montrent ce qui est coupé ensemble.'),
+    editor.el);
   const settings = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
     h('label', { class: 'check' }, extrudeCheck, 'Extrusion simple (profil B = profil A)'),
     h('div', { class: 'field' }, h('span', {}, 'Profils alignés sur le'), alignSeg, alignHint),
+    syncBox,
     h('div', { class: 'grid2' },
       field('Longueur (envergure)', 'length', 'mm', 10),
       field('Points par profil', 'points', 'pts', 10),
@@ -199,64 +219,37 @@ export function openLoftDialog(initial) {
     if (!la || !lb) return null;
     const count = Math.max(16, Math.min(2000, Math.round(opts.points)));
     const scale = (k, loop) => { const n = naturalChord(loop.pts), c = chordOf(k); return n > 0 && c > 0 ? c / n : 1; };
-    return prepareProfiles(la.pts, lb.pts, { count, align: opts.align, scaleA: scale('A', la), scaleB: scale('B', lb), twistB: opts.twist });
+    const pr = prepareProfiles(la.pts, lb.pts, { count, align: opts.align, scaleA: scale('A', la), scaleB: scale('B', lb), twistB: opts.twist });
+    pr.base = { A: pr.A.pts, B: pr.B.pts };
+    syncError = null;
+    if (syncPairs.length && !opts.extrude) {
+      const r = syncLoops(pr.A.pts, pr.B.pts, syncPairs.map((s) => ({ a: loopAtFraction(pr.base.A, s.ta).u, b: loopAtFraction(pr.base.B, s.tb).u })));
+      if (r.error) syncError = r.error;
+      else { pr.A = { ...pr.A, pts: r.A }; pr.B = { ...pr.B, pts: r.B }; }
+    }
+    return pr;
   }
 
   function update() {
     localStorage.setItem('fm.loft', JSON.stringify(opts));
     prepared = prepare();
-    createBtn.disabled = !prepared || !(opts.length > 0);
+    createBtn.disabled = !prepared || !(opts.length > 0) || !!syncError;
+    syncBox.style.display = opts.extrude ? 'none' : '';
     drawPreview();
   }
 
   function drawPreview() {
-    const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth, hgt = canvas.clientHeight;
-    if (!w || !hgt) return;
-    canvas.width = w * dpr; canvas.height = hgt * dpr;
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, hgt);
     if (!prepared) {
-      ctx.fillStyle = cssVar('--faint');
-      ctx.font = '13px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillText('Choisis ou glisse un profil : DXF, DWG (contour fermé), DAT ou COR.', w / 2, hgt / 2);
-      info.textContent = '';
+      editor.set({ A: null, B: null, links: null, pairs: [] });
+      info.textContent = 'Choisis ou glisse un profil : DXF, DWG (contour fermé), DAT ou COR.';
       return;
     }
+    // Profils tels qu'ils sont placés (B avec flèche et dièdre) ; lignes du fil d'après la correspondance
+    const shift = (pts) => pts.map((p) => ({ x: p.x + opts.sweep, y: p.y + opts.dihedral }));
     const a = prepared.A.pts;
-    const b = prepared.B.pts.map((p) => ({ x: p.x + opts.sweep, y: p.y + opts.dihedral }));
-    const all = a.concat(b);
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const p of all) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
-    const pad = 50;
-    const s = Math.min((w - pad * 2) / (maxX - minX || 1), (hgt - pad * 2) / (maxY - minY || 1));
-    const ox = (w - (maxX - minX) * s) / 2 - minX * s, oy = (hgt + (maxY - minY) * s) / 2 + minY * s;
-    const X = (x) => ox + x * s, Y = (y) => oy - y * s;
-
-    // repère
-    ctx.strokeStyle = cssVar('--line-2');
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0)); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), hgt); ctx.stroke();
-
-    // liaisons A-B (lignes du fil)
-    ctx.strokeStyle = 'rgba(139,147,161,0.18)';
-    ctx.beginPath();
-    const step = Math.max(1, Math.floor(a.length / 40));
-    for (let i = 0; i < a.length; i += step) { ctx.moveTo(X(a[i].x), Y(a[i].y)); ctx.lineTo(X(b[i].x), Y(b[i].y)); }
-    ctx.stroke();
-
-    for (const [pts, col] of [[b, COLORS.B], [a, COLORS.A]]) {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      pts.forEach((p, i) => (i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))));
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(X(pts[0].x), Y(pts[0].y), 3.5, 0, Math.PI * 2); ctx.fill();
-    }
+    const baseA = prepared.base.A, baseB = shift(prepared.base.B);
+    const pairs = opts.extrude ? [] : syncPairs.map((s) => ({ a: loopAtFraction(prepared.base.A, s.ta).p, b: shift([loopAtFraction(prepared.base.B, s.tb).p])[0] }));
+    editor.set({ A: baseA, B: baseB, links: { A: a, B: shift(prepared.B.pts) }, pairs });
     const thick = (pts) => { let lo = Infinity, hi = -Infinity; for (const p of pts) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); } return hi - lo; };
     info.innerHTML = '';
     info.append(
@@ -264,6 +257,7 @@ export function openLoftDialog(initial) {
       h('span', {}, `B : corde ${fmt(prepared.B.chord)} mm, ép. ${fmt(thick(prepared.B.pts))} mm`),
       h('span', {}, `Longueur ${fmt(opts.length)} mm`),
     );
+    if (syncError) info.append(h('span', { style: { color: 'var(--danger)' } }, syncError));
   }
 
   const createBtn = h('button', { class: 'btn primary' }, 'Créer le volume');
@@ -276,7 +270,12 @@ export function openLoftDialog(initial) {
         const swap = [1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
         const world = transformMesh(mesh, swap);
         const base = (slots.A.drawing && slots.A.drawing.airfoil && slots.A.drawing.name) || (slots.A.file || 'Profil').replace(/\.[^.]+$/, '');
-        store.addPieces([makePiece({ name: opts.extrude ? `${base} (extrusion)` : `${base} (A→B)`, mesh: world, source: 'Profils 2D' })], 'Volume depuis profils');
+        // points de synchronisation gardés sur la pièce (coordonnées du modèle) : la découpe suit la même correspondance
+        const sync = opts.extrude ? [] : syncPairs.map((s) => {
+          const a = loopAtFraction(prepared.base.A, s.ta).p, b = loopAtFraction(prepared.base.B, s.tb).p;
+          return { a: [a.x, 0, a.y], b: [b.x + opts.sweep, opts.length, b.y + opts.dihedral] };
+        });
+        store.addPieces([makePiece({ name: opts.extrude ? `${base} (extrusion)` : `${base} (A→B)`, mesh: world, source: 'Profils 2D', sync })], 'Volume depuis profils');
       });
       close();
       toast('Volume créé. Tu peux maintenant le couper ou le diviser.');

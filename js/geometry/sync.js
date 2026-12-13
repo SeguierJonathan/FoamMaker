@@ -1,14 +1,13 @@
 // Points de synchronisation entre deux profils parcourus ensemble (fil 4 axes).
 //
-// Les deux profils A et B sont des polylignes de même nombre de points : le point k de A est coupé
-// en même temps que le point k de B. Un point de synchronisation impose qu'une position donnée sur A
-// (indice fractionnaire ua) soit atteinte en même temps qu'une position sur B (ub) : par exemple
-// l'aplomb d'une clé d'aile sur l'emplanture et sur le saumon, qui ne sont pas au même indice si le
-// tube n'est pas au même pourcentage de corde aux deux bouts.
+// Les deux profils A et B sont parcourus en même temps : le point k de A est coupé en même temps que
+// le point k de B. Un point de synchronisation impose qu'une position donnée sur A (indice fractionnaire
+// a) soit atteinte en même temps qu'une position sur B (b). Exemples : l'aplomb d'une clé d'aile sur
+// l'emplanture et sur le saumon, ou les angles et repères d'un couple de fuselage rond d'un côté et
+// carré de l'autre.
 //
-// Entre deux points de synchronisation, la correspondance est linéaire en indice ; tous les sommets
-// d'origine des deux profils sont conservés (aucun angle n'est arrondi). Sans écart (ua = ub), le
-// résultat est identique à l'entrée.
+// Entre deux points de synchronisation, la correspondance est linéaire (en indice, ou en longueur de
+// contour) ; tous les sommets d'origine des deux profils sont conservés (aucun angle n'est arrondi).
 
 /** Point d'une polyligne à l'indice fractionnaire u. */
 export function pointAt(P, u) {
@@ -19,29 +18,144 @@ export function pointAt(P, u) {
 }
 
 /**
- * A, B : polylignes ouvertes de même longueur N (le premier et le dernier point sont des points fixes).
- * anchors : [{ a, b }] indices fractionnaires strictement entre 0 et N-1, croissants en a et en b.
+ * Paramétrage d'un tronçon [u0, u1] d'une polyligne : ts = paramètres (0..1) des sommets intérieurs,
+ * at(t) = indice fractionnaire. byLength : paramètre = longueur parcourue (sinon : indice).
+ */
+function sectionMap(P, u0, u1, byLength) {
+  const us = [u0];
+  for (let i = Math.floor(u0) + 1; i < u1 - 1e-9; i++) if (i > u0 + 1e-9) us.push(i);
+  us.push(u1);
+  let cum = null, total = 0;
+  if (byLength) {
+    cum = [0];
+    for (let k = 1; k < us.length; k++) {
+      const p = pointAt(P, us[k - 1]), q = pointAt(P, us[k]);
+      cum.push(cum[k - 1] + Math.hypot(q.x - p.x, q.y - p.y));
+    }
+    total = cum[cum.length - 1];
+  }
+  if (!byLength || total < 1e-9) {
+    const span = u1 - u0;
+    return { ts: span > 0 ? us.map((u) => (u - u0) / span) : [0, 1], at: (t) => u0 + span * t };
+  }
+  const ts = cum.map((c) => c / total);
+  return {
+    ts,
+    at: (t) => {
+      let k = 1;
+      while (k < ts.length - 1 && ts[k] < t) k++;
+      const d = ts[k] - ts[k - 1];
+      const f = d > 0 ? (t - ts[k - 1]) / d : 0;
+      return us[k - 1] + (us[k] - us[k - 1]) * Math.max(0, Math.min(1, f));
+    },
+  };
+}
+
+/**
+ * A, B : polylignes ouvertes (le premier et le dernier point de chacune sont des points fixes).
+ * anchors : [{ a, b }] indices fractionnaires strictement à l'intérieur, croissants en a et en b.
+ * byLength : entre deux ancres, avance proportionnelle à la longueur parcourue (sinon : à l'indice).
  * Retourne { A, B, at } : nouvelles polylignes de même longueur, at[j] = indice de l'ancre j.
  */
-export function syncProfiles(A, B, anchors) {
-  const N = A.length;
-  const full = [{ a: 0, b: 0 }, ...anchors, { a: N - 1, b: N - 1 }];
+export function syncProfiles(A, B, anchors, { byLength = false } = {}) {
+  const full = [{ a: 0, b: 0 }, ...anchors, { a: A.length - 1, b: B.length - 1 }];
   const outA = [], outB = [], at = [];
   for (let s = 0; s < full.length - 1; s++) {
     const { a: a0, b: b0 } = full[s], { a: a1, b: b1 } = full[s + 1];
-    // paramètre t ∈ [0, 1] de la section : sommets de A et de B, plus les deux ancres
-    const ts = [0, 1];
-    for (let i = Math.ceil(a0); i <= Math.floor(a1); i++) if (a1 > a0) ts.push((i - a0) / (a1 - a0));
-    for (let j = Math.ceil(b0); j <= Math.floor(b1); j++) if (b1 > b0) ts.push((j - b0) / (b1 - b0));
-    ts.sort((x, y) => x - y);
+    const ma = sectionMap(A, a0, a1, byLength), mb = sectionMap(B, b0, b1, byLength);
+    const ts = [...ma.ts, ...mb.ts, 0, 1].sort((x, y) => x - y);
     const uniq = ts.filter((t, k) => t >= 0 && t <= 1 && (k === 0 || t - ts[k - 1] > 1e-9));
     if (s > 0) { at.push(outA.length - 1); uniq.shift(); } // l'ancre est déjà le dernier point de la section précédente
     for (const t of uniq) {
-      outA.push(pointAt(A, a0 + (a1 - a0) * t));
-      outB.push(pointAt(B, b0 + (b1 - b0) * t));
+      outA.push(pointAt(A, ma.at(t)));
+      outB.push(pointAt(B, mb.at(t)));
     }
   }
   return { A: outA, B: outB, at };
+}
+
+/** Ouvre une boucle fermée au point d'indice fractionnaire u0 : polyligne qui part de u0 et y revient. */
+function openAt(P, u0) {
+  const N = P.length, start = pointAt([...P, P[0]], u0);
+  const out = [start];
+  const f = u0 - Math.floor(u0);
+  for (let k = 1; k <= N; k++) {
+    const idx = Math.floor(u0) + k;
+    if (idx - u0 > 1e-9 && idx < u0 + N - 1e-9) out.push(P[idx % N]);
+  }
+  out.push({ ...start });
+  // indice dans la polyligne ouverte d'une position u de la boucle
+  const remap = (u) => {
+    const r = (((u - u0) % N) + N) % N;
+    if (f < 1e-9) return r;
+    if (r < 1 - f) return r / (1 - f);
+    if (r > N - f) return N + (r - (N - f)) / f;
+    return 1 + (r - (1 - f));
+  };
+  return { pts: out, remap };
+}
+
+/**
+ * Synchronise deux boucles fermées de même sens. pairs : [{ a, b }] indices fractionnaires dans [0, N).
+ * Retourne { A, B, at } (boucles fermées, at = indices des paires dans l'ordre donné) ou { error }.
+ */
+export function syncLoops(A, B, pairs, { byLength = true } = {}) {
+  if (!pairs.length) return { A, B, at: [] };
+  const order = pairs.map((p, i) => ({ ...p, i })).sort((x, y) => x.a - y.a);
+  const first = order[0];
+  const oa = openAt(A, first.a), ob = openAt(B, first.b);
+  const rest = order.slice(1).map((p) => ({ a: oa.remap(p.a), b: ob.remap(p.b), i: p.i }));
+  rest.sort((x, y) => x.a - y.a);
+  const endA = oa.pts.length - 1, endB = ob.pts.length - 1;
+  for (let k = 0; k < rest.length; k++) {
+    const prevB = k ? rest[k - 1].b : 0;
+    if (rest[k].a < 1e-6 || rest[k].a > endA - 1e-6 || rest[k].b <= prevB + 1e-6 || rest[k].b > endB - 1e-6 || (k && rest[k].a <= rest[k - 1].a + 1e-6)) {
+      return { error: 'Les points de synchronisation se croisent ou se confondent : ils doivent se suivre dans le même ordre sur les deux profils.' };
+    }
+  }
+  const r = syncProfiles(oa.pts, ob.pts, rest, { byLength });
+  const at = new Array(pairs.length);
+  at[first.i] = 0;
+  rest.forEach((p, k) => { at[p.i] = r.at[k]; });
+  return { A: r.A.slice(0, -1), B: r.B.slice(0, -1), at };
+}
+
+/** Point le plus proche d'une boucle fermée : { u (indice fractionnaire), p, d }. */
+export function nearestOnLoop(P, q) {
+  let best = { u: 0, p: { ...P[0] }, d: Infinity };
+  const N = P.length;
+  for (let k = 0; k < N; k++) {
+    const a = P[k], b = P[(k + 1) % N];
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0;
+    const p = { x: a.x + dx * t, y: a.y + dy * t };
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d < best.d) best = { u: (k + t) % N, p, d };
+  }
+  return best;
+}
+
+/** Longueur parcourue relative (0..1) d'une position u d'une boucle fermée, et l'inverse. */
+export function loopFraction(P, u) {
+  const N = P.length;
+  let total = 0, upto = 0;
+  for (let k = 0; k < N; k++) {
+    const a = P[k], b = P[(k + 1) % N], l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (k < Math.floor(u)) upto += l; else if (k === Math.floor(u)) upto += l * (u - k);
+    total += l;
+  }
+  return total > 0 ? upto / total : 0;
+}
+export function loopAtFraction(P, t) {
+  const N = P.length, L = [];
+  let total = 0;
+  for (let k = 0; k < N; k++) { const a = P[k], b = P[(k + 1) % N]; L.push(Math.hypot(b.x - a.x, b.y - a.y)); total += L[k]; }
+  let d = (((t % 1) + 1) % 1) * total;
+  for (let k = 0; k < N; k++) {
+    if (d <= L[k] || k === N - 1) { const f = L[k] > 0 ? Math.min(1, d / L[k]) : 0; return { u: k + f, p: pointAt([...P, P[0]], k + f) }; }
+    d -= L[k];
+  }
+  return { u: 0, p: { ...P[0] } };
 }
 
 /**
@@ -60,4 +174,29 @@ export function verticalHit(P, cx, side) {
     if (!best || (side === 'up' ? y > best.p.y : y < best.p.y)) best = { u: k + t, p: { x: cx, y } };
   }
   return best;
+}
+
+// ---------------------------------------------------------------- points de synchro d'une pièce
+// piece.sync = [{ a: [x,y,z], b: [x,y,z] }] : un point sur chaque face d'extrémité, en coordonnées du
+// modèle (ils suivent la pièce quand on la déplace, la tourne ou la retourne).
+
+/** Applique une matrice 4x4 (colonnes) à un point [x,y,z]. */
+export function applyMatrix(m, p) {
+  return [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  ];
+}
+/** Inverse d'une matrice rigide (rotation ou symétrie + translation). */
+export function invertRigid(m) {
+  const t = [m[12], m[13], m[14]];
+  const r = [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0];
+  return [...r,
+    -(r[0] * t[0] + r[4] * t[1] + r[8] * t[2]),
+    -(r[1] * t[0] + r[5] * t[1] + r[9] * t[2]),
+    -(r[2] * t[0] + r[6] * t[1] + r[10] * t[2]), 1];
+}
+export function transformSync(sync, m) {
+  return (sync || []).map((s) => ({ ...s, a: applyMatrix(m, s.a), b: applyMatrix(m, s.b) }));
 }

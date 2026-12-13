@@ -112,7 +112,7 @@ function layoutJobNow(piece, machine) {
   const mesh = transformMesh(piece.mesh, matrix);
   const pb = computeBounds(mesh);
 
-  return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
+  return { cut, matrix, mesh, block, piece: pb, shift: move, spars: piece.spars || [], sync: piece.sync || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
 }
 
 /**
