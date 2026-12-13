@@ -2,6 +2,12 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.2.5 — 13 décembre 2026
+
+### Mises à jour
+- Plus besoin de Ctrl+F5 : à l'ouverture, le site vérifie s'il existe une nouvelle version et se recharge tout seul si besoin.
+- Si une mise à jour sort pendant que le site est ouvert, un bandeau propose de recharger (rien n'est forcé : enregistre d'abord ton projet).
+
 ## 1.2.4 — 13 décembre 2026
 
 ### Rapidité

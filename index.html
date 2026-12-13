@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=8d2bb987">
+  <link rel="stylesheet" href="css/style.css?v=8b25100b">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -14,6 +14,33 @@
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       // Premier lancement dans ce navigateur (avant que l'application n'enregistre ses réglages) : pas de fenêtre « Nouveautés »
       window.fmFirstVisit = !Object.keys(localStorage).some(function (k) { return k.indexOf('fm.') === 0; });
+    })();
+  </script>
+  <script>
+    // Mise à jour automatique (site en ligne) : si une nouvelle version a été publiée, la page se recharge
+    // d'elle-même en contournant le cache (comme Ctrl+F5). Numéro écrit par tools/stamp.mjs.
+    window.fmBuild = '9cc210267f';
+    (function () {
+      if (!/^https?:$/.test(location.protocol)) return; // application Windows : rien à faire
+      var url = new URL(location.href);
+      if (url.searchParams.has('fmv')) { // retire la marque du rechargement de l'adresse
+        url.searchParams.delete('fmv');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+      window.fmCheckUpdate = function (onNew) {
+        return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (v) { if (v && v.build && v.build !== window.fmBuild) onNew(v.build); })
+          .catch(function () { /* hors ligne : on garde la version actuelle */ });
+      };
+      window.fmCheckUpdate(function (build) {
+        // une seule tentative par version (évite une boucle si le serveur n'est pas encore à jour partout)
+        if (sessionStorage.getItem('fm.reloadedFor') === build) return;
+        sessionStorage.setItem('fm.reloadedFor', build);
+        var u = new URL(location.href);
+        u.searchParams.set('fmv', build); // nouvelle adresse : le navigateur ne peut pas resservir l'ancienne page
+        location.replace(u.toString());
+      });
     })();
   </script>
   <script type="importmap">
@@ -47,7 +74,7 @@
         "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=4cf18738",
         "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=c9c8cf3a",
         "./js/machine/tableRuler.js": "./js/machine/tableRuler.js?v=2bceb0de",
-        "./js/main.js": "./js/main.js?v=88841d2b",
+        "./js/main.js": "./js/main.js?v=adb69839",
         "./js/tools/toolPaths.js": "./js/tools/toolPaths.js?v=6ec37f5c",
         "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=ff13a749",
         "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=f58fc0ed",
@@ -280,6 +307,6 @@
   <div class="toasts" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script type="module" src="js/main.js?v=88841d2b"></script>
+  <script type="module" src="js/main.js?v=adb69839"></script>
 </body>
 </html>

@@ -241,6 +241,31 @@ $('btn-settings').addEventListener('click', openSettingsDialog);
 $('btn-news').append(icon('gift'));
 $('btn-news').addEventListener('click', () => openNewsDialog());
 initPerfLog();
+// Nouvelle version publiée pendant que le site est ouvert : on le signale (pas de rechargement forcé,
+// le projet en cours n'est peut-être pas enregistré). Vérifié au retour sur l'onglet, au plus toutes les 5 min.
+if (window.fmCheckUpdate) {
+  let lastCheck = Date.now(), shown = false;
+  const check = () => {
+    if (shown || document.hidden || Date.now() - lastCheck < 5 * 60 * 1000) return;
+    lastCheck = Date.now();
+    window.fmCheckUpdate(() => {
+      if (shown) return;
+      shown = true;
+      const bar = h('div', { class: 'update-bar' },
+        h('span', {}, 'Une nouvelle version de FoamMaker est disponible.'),
+        h('button', { class: 'btn primary', onclick: () => {
+          const u = new URL(location.href);
+          u.searchParams.set('fmv', Date.now().toString(36));
+          location.replace(u.toString()); // le navigateur demande confirmation si le projet n'est pas enregistré
+        } }, 'Recharger'),
+        h('button', { class: 'btn', onclick: () => bar.remove() }, 'Plus tard'));
+      document.body.append(bar);
+    });
+  };
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('focus', check);
+  setInterval(check, 60 * 1000);
+}
 // Shaders des autres pages compilés en arrière-plan, une page après l'autre, quand l'application est au repos :
 // le premier passage sur Découpe, Simulation… ne bloque plus l'écran.
 (async () => {
