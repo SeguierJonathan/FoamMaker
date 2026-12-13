@@ -1,36 +1,43 @@
 // Thème de l'interface : 'system' (suit Windows), 'light' ou 'dark'.
 // Le choix est mémorisé ; un script dans index.html l'applique avant l'affichage pour éviter un flash.
 
-const KEY = 'fm.theme';
-const media = window.matchMedia('(prefers-color-scheme: dark)');
+const STORAGE_KEY = 'fm.theme';
+const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
+/** Choix de l'utilisateur : 'system', 'light' ou 'dark'. */
 export function getThemeMode() {
-  const m = localStorage.getItem(KEY);
-  return m === 'light' || m === 'dark' ? m : 'system';
+  const mode = localStorage.getItem(STORAGE_KEY);
+  return mode === 'light' || mode === 'dark' ? mode : 'system';
 }
 
 /** Thème réellement affiché : 'light' ou 'dark'. */
 export function resolvedTheme() {
-  const m = getThemeMode();
-  return m === 'system' ? (media.matches ? 'dark' : 'light') : m;
+  const mode = getThemeMode();
+  if (mode !== 'system') return mode;
+  return systemDarkQuery.matches ? 'dark' : 'light';
 }
 
+/** Mémorise le choix ('system', 'light' ou 'dark') et l'applique. */
 export function setThemeMode(mode) {
-  localStorage.setItem(KEY, mode);
-  apply();
+  localStorage.setItem(STORAGE_KEY, mode);
+  applyTheme();
 }
 
-function apply() {
-  const t = resolvedTheme();
-  document.documentElement.dataset.theme = t;
-  document.dispatchEvent(new CustomEvent('fm:theme', { detail: { theme: t, mode: getThemeMode() } }));
+/** Pose le thème sur la page et prévient l'application (événement `fm:theme` : { theme, mode }). */
+function applyTheme() {
+  const theme = resolvedTheme();
+  document.documentElement.dataset.theme = theme;
+  document.dispatchEvent(new CustomEvent('fm:theme', { detail: { theme, mode: getThemeMode() } }));
 }
 
-media.addEventListener('change', () => { if (getThemeMode() === 'system') apply(); });
+// Windows change de thème pendant que l'application est ouverte
+systemDarkQuery.addEventListener('change', () => {
+  if (getThemeMode() === 'system') applyTheme();
+});
 
 /** Lit une variable CSS du thème courant (ex. cssVar('--text')). */
 export function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-apply();
+applyTheme();
