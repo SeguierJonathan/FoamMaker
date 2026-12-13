@@ -16,7 +16,9 @@ import { planHoles, holeRing, rectRing, ringSegments, resolveTubes } from './spa
 import { perfActive, perfNote, perfAdd } from '../core/perfLog.js';
 const perfAddTotal = (ms) => perfAdd('calcul des trajectoires', ms);
 
-export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front' };
+// split : fendre le bloc au point opposé à l'entrée (bord de fuite si entrée par l'avant) : le fil sort par
+// la face opposée du bloc puis revient par sa saignée ; les dépouilles du dessus et du dessous sont séparées.
+export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front', split: false };
 
 export function pathSettings(cut) {
   return { ...PATH_DEFAULTS, ...((cut && cut.path) || {}) };
@@ -252,7 +254,25 @@ function build(job, machine, mat, ps, T = null) {
 
   // Contour de la pièce
   const contour = { a: sA, b: sB, side: ps.entry === 'back' ? 'back' : 'front' };
-  cycle(contour, [...order.map((i) => [A[i], B[i]]), [sA, sB]], holes.length ? 'contour de la piece' : null); // tour complet par le dessus, sortie par la saignée
+  const loopPts = [];
+  // Fente du bloc : au point le plus éloigné de l'entrée (bord de fuite si on entre par l'avant), le fil
+  // traverse jusqu'à la face opposée du bloc, en sort de quelques mm, et revient par sa saignée.
+  let opp = -1;
+  if (ps.split) {
+    opp = 0;
+    for (let i = 1; i < n; i++) if (score(i) > score(opp) + 1e-9) opp = i;
+  }
+  for (const i of order) {
+    loopPts.push([A[i], B[i]]);
+    if (i === opp) {
+      const out = Math.max(2, Math.min(ps.lead, 5));
+      const ox = ps.entry === 'back' ? blk.min[0] - out : blk.max[0] + out;
+      loopPts.push([{ x: ox, y: A[i].y }, { x: ox, y: B[i].y }], [A[i], B[i]]);
+      opp = -1; // une seule fois (l'entrée est aussi le dernier point)
+    }
+  }
+  if (ps.split) checks.push({ level: 'ok', text: `Bloc fendu au ${ps.entry === 'back' ? 'bord d’attaque' : 'bord de fuite'} : le fil traverse jusqu’à la face ${ps.entry === 'back' ? 'avant' : 'arrière'} du bloc puis revient, les dépouilles du dessus et du dessous sont séparées.` });
+  cycle(contour, [...loopPts, [sA, sB]], holes.length ? 'contour de la piece' : null); // tour complet par le dessus, sortie par la saignée
   travel({ a: home, b: home, side: 'home' }); // retour à l'origine (descente verticale)
   const cutStart = cuts[0][0], cutEnd = cuts[cuts.length - 1][1];
 

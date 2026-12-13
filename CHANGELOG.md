@@ -2,6 +2,12 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.3.1 — 13 décembre 2026
+
+### Découpe
+- Nouvelle case **Fendre le bloc au bord de fuite** (au bord d'attaque si on entre par l'arrière) : arrivé au bord de fuite, le fil traverse jusqu'à la face arrière du bloc, en ressort de quelques millimètres puis revient par sa saignée pour finir le profil. Les dépouilles du dessus et du dessous sortent séparées, prêtes pour le collage.
+- Le bouton « Appliquer à tout le groupe » copie aussi les réglages de trajectoire.
+
 ## 1.3.0 — 13 décembre 2026
 
 ### Préparation

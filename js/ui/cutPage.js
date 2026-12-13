@@ -294,6 +294,12 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
           : 'Le fil suit le contour de la pièce vue dans l’axe du fil, identique sur toute la longueur (fuselages…).'),
       h('div', { class: 'field' }, h('span', {}, 'Entrée dans le bloc'),
         segmented([['front', 'Par l’avant'], ['back', 'Par l’arrière']], ps.entry, (v) => setPath({ entry: v }))),
+      h('label', { class: 'check', title: 'Pour garder les dépouilles (collage) : le bloc est coupé en deux, dessus et dessous' }, (() => {
+        const cb = h('input', { type: 'checkbox', checked: !!ps.split });
+        cb.addEventListener('change', () => setPath({ split: cb.checked }, cb.checked ? 'Fendre le bloc' : 'Ne pas fendre le bloc'));
+        return cb;
+      })(), `Fendre le bloc au ${ps.entry === 'back' ? 'bord d’attaque' : 'bord de fuite'}`),
+      ps.split ? h('p', { class: 'hint small' }, `Arrivé au ${ps.entry === 'back' ? 'bord d’attaque' : 'bord de fuite'}, le fil traverse jusqu’à la face ${ps.entry === 'back' ? 'avant' : 'arrière'} du bloc puis revient par sa saignée pour finir le profil : les dépouilles du dessus et du dessous sortent séparées.`) : null,
       num('Distance de départ hors du bloc', ps.lead, (v) => setPath({ lead: Math.max(0, v) }, 'Trajectoire', 'lead'), { hint: 'Le fil chauffe à cette distance du bloc avant d’entrer' }),
       path.frames.length ? h('div', { class: 'path-stats' },
         h('div', {}, 'Coupe ', h('b', {}, `${fmt(path.length)} mm`), ' à ', h('b', {}, `${path.feed} mm/min`)),
@@ -313,11 +319,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
 
     // Appliquer au groupe
     if (g && store.piecesOfGroup(g.id).length > 1) {
-      const btn = h('button', { class: 'btn block' }, `Appliquer matériau, orientation, bloc et fentes à tout « ${g.name} »`);
+      const btn = h('button', { class: 'btn block' }, `Appliquer matériau, orientation, bloc, fentes et trajectoire à tout « ${g.name} »`);
       btn.addEventListener('click', () => {
         const src = cutSettings(p);
         const ids = store.piecesOfGroup(g.id).map((x) => x.id);
-        store.setCut(ids, (x) => ({ ...cutSettings(x), materialId: src.materialId, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), sparAccess: structuredClone(src.sparAccess || {}), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
+        store.setCut(ids, (x) => ({ ...cutSettings(x), materialId: src.materialId, wireAxis: src.wireAxis, rotation: src.rotation, flip: src.flip, block: structuredClone(src.block), sparAccess: structuredClone(src.sparAccess || {}), path: structuredClone(src.path || null), place: x.id === p.id ? src.place : { x: null, w: null } }), 'Réglages du groupe');
         toast(`Réglages appliqués aux ${ids.length} pièces du groupe.`);
       });
       toolsEl.append(h('div', { class: 'card' }, btn, h('p', { class: 'hint small' }, 'Le placement reste centré pour les autres pièces.')));
