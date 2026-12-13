@@ -1,0 +1,1107 @@
+{
+  "pavé": {
+    "block": "440 450 -5 560 750 55",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce à section constante",
+    "checks": [],
+    "frames": 334,
+    "length": 323,
+    "duration": 114.15,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 331"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      0,
+      0
+    ],
+    "poseAtHalf": [
+      550.5,
+      9.5,
+      550.5,
+      9.5
+    ],
+    "framesHash": "309514751785",
+    "gcodeLines": 268,
+    "gcodeHash": "b6aefe66de66"
+  },
+  "aile effilée": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [],
+    "frames": 1322,
+    "length": 532.2795,
+    "duration": 147.8165,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      622.06,
+      15.2294,
+      530.6021,
+      14.2864
+    ],
+    "framesHash": "9abe4e49d92d",
+    "gcodeLines": 548,
+    "gcodeHash": "3d91b76ef7a1"
+  },
+  "aile, entrée par l’arrière": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [],
+    "frames": 1324,
+    "length": 530.2753,
+    "duration": 178.5805,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "4 1320"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      375.8702,
+      19.761,
+      468.7267,
+      15.3492
+    ],
+    "framesHash": "c9cd96d1eaa4",
+    "gcodeLines": 550,
+    "gcodeHash": "84eaea45853b"
+  },
+  "aile, bloc fendu": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Bloc fendu au bord de fuite : le fil traverse jusqu’à la face arrière du bloc puis revient, les dépouilles du dessus et du dessous sont séparées."
+    ],
+    "frames": 1324,
+    "length": 639.2779,
+    "duration": 169.2162,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1321"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      616.7131,
+      13.3846,
+      605.3635,
+      13.3845
+    ],
+    "framesHash": "0f86d50a6c20",
+    "gcodeLines": 550,
+    "gcodeHash": "db7ac91f854e"
+  },
+  "aile, bloc fendu par l’arrière": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Bloc fendu au bord d’attaque : le fil traverse jusqu’à la face avant du bloc puis revient, les dépouilles du dessus et du dessous sont séparées."
+    ],
+    "frames": 1326,
+    "length": 659.2779,
+    "duration": 205.381,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "4 1322"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      383.4326,
+      13.4296,
+      394.5765,
+      13.6062
+    ],
+    "framesHash": "04dd8955f08b",
+    "gcodeLines": 552,
+    "gcodeHash": "514746c638c8"
+  },
+  "aile sur machine 2 axes": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "error: Les deux bouts de la pièce ont des profils différents : il faut une machine 4 axes (ou le mode silhouette)."
+    ],
+    "frames": 1322,
+    "length": 532.2795,
+    "duration": 147.8165,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      622.06,
+      15.2294,
+      530.6021,
+      14.2864
+    ],
+    "framesHash": "9abe4e49d92d",
+    "gcodeLines": 540,
+    "gcodeHash": "8f03ac26e361"
+  },
+  "aile, mode silhouette imposé": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "silhouette",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [],
+    "frames": 587,
+    "length": 461.5725,
+    "duration": 133.7452,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 584"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": null,
+    "poseAtHalf": [
+      595.3189,
+      15.0382,
+      595.3189,
+      15.0382
+    ],
+    "framesHash": "c368b90e977e",
+    "gcodeLines": 597,
+    "gcodeHash": "01f9f3055c8f"
+  },
+  "aile retournée, tournée de 180°": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [],
+    "frames": 1286,
+    "length": 532.7289,
+    "duration": 148.6347,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1283"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      -4.573,
+      4.573
+    ],
+    "poseAtHalf": [
+      531.3401,
+      21.391,
+      625.1972,
+      21.5572
+    ],
+    "framesHash": "b95a8f8aeb70",
+    "gcodeLines": 548,
+    "gcodeHash": "d2b4307a695d"
+  },
+  "aile, saignée selon la vitesse": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Saignée selon la vitesse des chariots : de 0,8 à 1,16 mm (côté emplanture en moyenne 0,8 mm, saumon 1,16 mm)."
+    ],
+    "frames": 1322,
+    "length": 532.4307,
+    "duration": 169.1356,
+    "feed": 250,
+    "kerf": 0.8,
+    "kerfRange": [
+      0.8,
+      1.1565
+    ],
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      623.1899,
+      14.7676,
+      530.9371,
+      14.4238
+    ],
+    "framesHash": "2e1673840ad2",
+    "gcodeLines": 547,
+    "gcodeHash": "278b6d562068"
+  },
+  "aile, bloc manuel et placement": {
+    "block": "120 60 -5 380 580 55",
+    "layoutChecks": [
+      "warn: Le bloc dépasse de la table."
+    ],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [],
+    "frames": 1322,
+    "length": 582.2795,
+    "duration": 131.1206,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      355.7198,
+      18.0093,
+      264.2619,
+      17.0664
+    ],
+    "framesHash": "c3aa671cb680",
+    "gcodeLines": 546,
+    "gcodeHash": "d7e299ce3b3c"
+  },
+  "aile, marges du bloc": {
+    "block": "375 340 -5 625 860 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [],
+    "frames": 1322,
+    "length": 562.2795,
+    "duration": 152.8165,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      622.06,
+      20.2294,
+      530.6021,
+      19.2864
+    ],
+    "framesHash": "0f0668b28676",
+    "gcodeLines": 548,
+    "gcodeHash": "cda81a9361d8"
+  },
+  "aile, clé ronde par l’intrados": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: Clé d’aile 1 : il ne reste que 1,4 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
+      "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,13 mm au plus)."
+    ],
+    "frames": 2016,
+    "length": 649.0235,
+    "duration": 171.1653,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 2013"
+    ],
+    "holes": 1,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      587.2558,
+      9.9681,
+      513.1817,
+      11.6297
+    ],
+    "framesHash": "da0854cb1762",
+    "gcodeLines": 1076,
+    "gcodeHash": "a3d8d890d4f7"
+  },
+  "aile, clé ronde par l’extrados": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: Clé d’aile 1 : il ne reste que 1,4 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
+      "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,29 mm au plus)."
+    ],
+    "frames": 2018,
+    "length": 654.4647,
+    "duration": 172.2536,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 2015"
+    ],
+    "holes": 1,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      577.6422,
+      23.3129,
+      508.2965,
+      17.9665
+    ],
+    "framesHash": "2d2ab255aa58",
+    "gcodeLines": 1087,
+    "gcodeHash": "4714d9fdc1ed"
+  },
+  "aile, clé carrée par l’intrados": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: Clé d’aile 1 : il ne reste que 1,5 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
+      "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,13 mm au plus)."
+    ],
+    "frames": 1985,
+    "length": 650.3354,
+    "duration": 171.4277,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1982"
+    ],
+    "holes": 1,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      586.7077,
+      9.9296,
+      513.057,
+      11.6215
+    ],
+    "framesHash": "0e1fcb458b1a",
+    "gcodeLines": 1045,
+    "gcodeHash": "a535b7e3af99"
+  },
+  "aile, clé carrée par l’extrados": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: Clé d’aile 1 : il ne reste que 1,5 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
+      "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,29 mm au plus)."
+    ],
+    "frames": 1987,
+    "length": 655.7767,
+    "duration": 172.516,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1984"
+    ],
+    "holes": 1,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      576.54,
+      23.4821,
+      508.7503,
+      17.8969
+    ],
+    "framesHash": "97d135dd18d2",
+    "gcodeLines": 1056,
+    "gcodeHash": "235267ceba16"
+  },
+  "aile, clé rectangulaire par l’intrados": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: Clé d’aile 1 : il ne reste que 0,9 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
+      "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,13 mm au plus)."
+    ],
+    "frames": 1985,
+    "length": 664.3354,
+    "duration": 174.2277,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1982"
+    ],
+    "holes": 1,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      579.738,
+      9.4434,
+      510.7822,
+      11.4718
+    ],
+    "framesHash": "f28d89de6cc9",
+    "gcodeLines": 1045,
+    "gcodeHash": "19e9aeb3549a"
+  },
+  "aile, clé rectangulaire par l’extrados": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: Clé d’aile 1 : il ne reste que 0,9 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
+      "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,29 mm au plus)."
+    ],
+    "frames": 1987,
+    "length": 669.7767,
+    "duration": 175.316,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1984"
+    ],
+    "holes": 1,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      573.5254,
+      23.9742,
+      504.8173,
+      18.4094
+    ],
+    "framesHash": "ccd448bcd692",
+    "gcodeLines": 1056,
+    "gcodeHash": "14203690d15b"
+  },
+  "aile en flèche": {
+    "block": "280 350 -5 720 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [],
+    "frames": 1322,
+    "length": 1052.2275,
+    "duration": 240.8061,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      30.9587,
+      23.7453
+    ],
+    "poseAtHalf": [
+      330.1224,
+      15.2294,
+      862.5397,
+      14.2864
+    ],
+    "framesHash": "92614205851e",
+    "gcodeLines": 548,
+    "gcodeHash": "6fd496bbf692"
+  },
+  "aile en flèche tournée de 15,5°": {
+    "block": "354.447 302.972 -5 645.553 897.028 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Aile tournée de 15,5° à plat sur la table : le bord d’attaque fait 15,5° avec la perpendiculaire au fil (31° sans rotation). La mousse est coupée jusqu’aux bouts du bloc : recoupe les extrémités le long des nervures."
+    ],
+    "frames": 1322,
+    "length": 748.7257,
+    "duration": 190.4451,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      30.9587,
+      23.7453
+    ],
+    "poseAtHalf": [
+      500.1362,
+      15.2122,
+      677.8922,
+      14.3409
+    ],
+    "framesHash": "1ecb600494be",
+    "gcodeLines": 542,
+    "gcodeHash": "c8ef1befc88f"
+  },
+  "aile en flèche tournée de 31°": {
+    "block": "404.099 277.55 -5 595.901 922.45 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Aile tournée de 31° à plat sur la table : le bord d’attaque fait 0° avec la perpendiculaire au fil (31° sans rotation). La mousse est coupée jusqu’aux bouts du bloc : recoupe les extrémités le long des nervures."
+    ],
+    "frames": 1322,
+    "length": 396.4125,
+    "duration": 133.4084,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      30.9587,
+      23.7453
+    ],
+    "poseAtHalf": [
+      628.9001,
+      15.228,
+      479.9841,
+      14.3595
+    ],
+    "framesHash": "240ba9adc1e7",
+    "gcodeLines": 542,
+    "gcodeHash": "7e7b8941a82d"
+  },
+  "aile en flèche tournée, avec clé": {
+    "block": "378.17 293.253 -5 621.83 906.747 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: Aile tournée à plat : le tube de la clé d’aile n’est plus parallèle au fil, son trou n’est pas coupé. Remets la rotation à 0° pour le percer.",
+      "ok: Aile tournée de 20° à plat sur la table : le bord d’attaque fait 11° avec la perpendiculaire au fil (31° sans rotation). La mousse est coupée jusqu’aux bouts du bloc : recoupe les extrémités le long des nervures."
+    ],
+    "frames": 1322,
+    "length": 650.083,
+    "duration": 174.9932,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      30.9587,
+      23.7453
+    ],
+    "poseAtHalf": [
+      547.0835,
+      15.2136,
+      629.4374,
+      14.3496
+    ],
+    "framesHash": "cdf4595aeb4f",
+    "gcodeLines": 542,
+    "gcodeHash": "da4be038fe42"
+  },
+  "aile en flèche tournée, silhouette": {
+    "block": "378.17 293.253 -5 621.83 906.747 39.319",
+    "layoutChecks": [],
+    "mode": "silhouette",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "warn: La rotation de l’aile ne sert qu’en mode « Profils » : en silhouette, la pièce est simplement coupée tournée."
+    ],
+    "frames": 465,
+    "length": 507.9726,
+    "duration": 141.8515,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 462"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": null,
+    "poseAtHalf": [
+      607.4524,
+      14.9725,
+      607.4524,
+      14.9725
+    ],
+    "framesHash": "35208dfd7e94",
+    "gcodeLines": 475,
+    "gcodeHash": "1cf6679f8ba9"
+  },
+  "rond vers carré": {
+    "block": "440 450 -5 560 750 115",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "error: Un chariot doit descendre à Y = -46,2 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+    ],
+    "frames": 1125,
+    "length": 548.1644,
+    "duration": 166.0802,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1122"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      -1.9085,
+      1.9085
+    ],
+    "poseAtHalf": [
+      548.833,
+      117.4287,
+      535.4136,
+      17.9137
+    ],
+    "framesHash": "886815f79121",
+    "gcodeLines": 979,
+    "gcodeHash": "d0e283649522"
+  },
+  "rond vers carré, 4 points de synchronisation": {
+    "block": "440 450 -5 560 750 115",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "la section change le long du fil",
+    "checks": [
+      "ok: 4 points de synchronisation : les deux bouts du fil y passent au même moment.",
+      "warn: Avec les points de synchronisation, la surface coupée s'écarte de 5,8 mm du modèle 3D au milieu de la pièce (normal si la pièce vient d'un modèle qui n'est pas une surface réglée, ou si ses points ne se correspondent pas).",
+      "error: Un chariot doit descendre à Y = -10,5 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+    ],
+    "frames": 2246,
+    "length": 596.5444,
+    "duration": 169.8842,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 2243"
+    ],
+    "holes": 0,
+    "synced": 4,
+    "sweep": [
+      -1.9085,
+      1.9085
+    ],
+    "poseAtHalf": [
+      563.7498,
+      46.8332,
+      526.5518,
+      46.442
+    ],
+    "framesHash": "9323e6803917",
+    "gcodeLines": 1767,
+    "gcodeHash": "516f4723ce67"
+  },
+  "rond vers carré, points croisés": {
+    "block": "440 450 -5 560 750 115",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "error: Les points de synchronisation se croisent ou se confondent : ils doivent se suivre dans le même ordre sur les deux profils.",
+      "error: Un chariot doit descendre à Y = -46,2 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+    ],
+    "frames": 1125,
+    "length": 548.1644,
+    "duration": 166.0802,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1122"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      -1.9085,
+      1.9085
+    ],
+    "poseAtHalf": [
+      548.833,
+      117.4287,
+      535.4136,
+      17.9137
+    ],
+    "framesHash": "886815f79121",
+    "gcodeLines": 979,
+    "gcodeHash": "d0e283649522"
+  },
+  "sphère (silhouette)": {
+    "block": "430 540 -5 570 660 135",
+    "layoutChecks": [],
+    "mode": "silhouette",
+    "autoMode": "silhouette",
+    "reason": "la section change le long du fil",
+    "checks": [],
+    "frames": 389,
+    "length": 424.2515,
+    "duration": 135.3503,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 386"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": null,
+    "poseAtHalf": [
+      560.1419,
+      69.8518,
+      560.1419,
+      69.8518
+    ],
+    "framesHash": "770e311e750d",
+    "gcodeLines": 399,
+    "gcodeHash": "5d4f8a09fb51"
+  },
+  "sphère, mode profils imposé": {
+    "block": "430 540 -5 570 660 135",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "silhouette",
+    "reason": "la section change le long du fil",
+    "checks": [
+      "warn: La pièce n'est pas réglée (écart de 59.4 mm au milieu) : le mode « profils » ne la reproduira pas exactement."
+    ],
+    "frames": 252,
+    "length": 165.5882,
+    "duration": 83.6176,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 249"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      0,
+      0
+    ],
+    "poseAtHalf": [
+      497.7941,
+      65,
+      497.7941,
+      65
+    ],
+    "framesHash": "bd0efbeefe38",
+    "gcodeLines": 102,
+    "gcodeHash": "9caaed7b3045"
+  },
+  "tournage, deux passes": {
+    "block": "220 550 180 670 650 280",
+    "layoutChecks": [],
+    "mode": "rotary",
+    "autoMode": "rotary",
+    "reason": "broche rotative",
+    "checks": [],
+    "frames": 993,
+    "length": 3025.4454,
+    "duration": 723.1825,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "4 494 passe 1 : broche a 0 deg",
+      "498 988 passe 2 : broche a 90 deg"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": null,
+    "poseAtHalf": [
+      252,
+      310.7107,
+      252,
+      310.7107
+    ],
+    "framesHash": "035cfa23ba99",
+    "gcodeLines": 1007,
+    "gcodeHash": "b1b254b4439e"
+  },
+  "tournage, passe vrillée": {
+    "block": "220 550 180 670 650 280",
+    "layoutChecks": [],
+    "mode": "rotary",
+    "autoMode": "rotary",
+    "reason": "broche rotative",
+    "checks": [],
+    "frames": 499,
+    "length": 1512.7227,
+    "duration": 397.7059,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "4 494 passe 1 : broche a 0 deg, torsion 90 deg"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": null,
+    "poseAtHalf": [
+      407.0052,
+      196.6461,
+      407.0052,
+      196.6461
+    ],
+    "framesHash": "d15f9cbf5f4b",
+    "gcodeLines": 510,
+    "gcodeHash": "ff118c93acf4"
+  },
+  "machines : contrôles": [
+    [],
+    [],
+    []
+  ],
+  "outils : dressage": {
+    "auto": "[{\"type\":\"h\",\"y\":100.5},{\"type\":\"v\",\"x\":24.5},{\"type\":\"v\",\"x\":275.5}]",
+    "cut": {
+      "checks": [
+        "error: Coupe 2 : le bas du bloc est sous Y = 0, le fil ne peut pas descendre assez bas.",
+        "error: Coupe 3 : le bas du bloc est sous Y = 0, le fil ne peut pas descendre assez bas."
+      ],
+      "frames": 19,
+      "length": 804,
+      "duration": 258.15,
+      "feed": 300,
+      "kerf": 1,
+      "kerfRange": null,
+      "cuts": [
+        "4 5",
+        "8 10",
+        "13 15"
+      ],
+      "holes": 0,
+      "synced": 0,
+      "sweep": null,
+      "poseAtHalf": [
+        374.5,
+        22,
+        374.5,
+        22
+      ],
+      "framesHash": "f86dfaa81fa8",
+      "gcodeLines": 33,
+      "gcodeHash": "0bd562423016"
+    },
+    "manual": {
+      "checks": [
+        "error: Coupe 2 : le bas du bloc est sous Y = 0, le fil ne peut pas descendre assez bas."
+      ],
+      "frames": 19,
+      "length": 883.596,
+      "duration": 270.1192,
+      "feed": 300,
+      "kerf": 1,
+      "kerfRange": null,
+      "cuts": [
+        "4 5",
+        "8 10",
+        "14 15"
+      ],
+      "holes": 0,
+      "synced": 0,
+      "sweep": null,
+      "poseAtHalf": [
+        370,
+        6.548,
+        370,
+        6.548
+      ],
+      "framesHash": "3a1939157886",
+      "gcodeLines": 33,
+      "gcodeHash": "8a1df2d6cd52"
+    }
+  },
+  "outils : essai de vitesse": {
+    "checks": [
+      "ok: L’essai passe sur la machine."
+    ],
+    "frames": 21,
+    "length": 390,
+    "duration": 144.6,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 18"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": null,
+    "poseAtHalf": [
+      375.6667,
+      40,
+      375.6667,
+      40
+    ],
+    "framesHash": "e8ce12385560",
+    "gcodeLines": 31,
+    "gcodeHash": "363cec59c499"
+  },
+  "outils : calcul du fil": "{\"R\":12.4495,\"V\":18.6742,\"P\":28.0113,\"duty\":null,\"perMeter\":35.0141}",
+  "géométrie : coupes et silhouette": {
+    "section": "636 points, 1249b4bb9511",
+    "offset": "636 points, 5f92af8822fe",
+    "silhouette": "327 points, 405b10ce01ff"
+  },
+  "géométrie : séparations": {
+    "below": "954 sommets, 1904 triangles, f077c48f0e25",
+    "above": "954 sommets, 1904 triangles, f094c01d2d3a",
+    "slices": [
+      "954 sommets, 1904 triangles, fd5b73af2f43",
+      "1590 sommets, 3176 triangles, f0be71ce90e7",
+      "2226 sommets, 4448 triangles, 841b6e87af99",
+      "1590 sommets, 3176 triangles, 7e8d3ccd5f16"
+    ],
+    "capped": true
+  },
+  "opérations : couper, miroir, tourner": {
+    "cut": [
+      {
+        "mesh": "954 sommets, 1904 triangles, f077c48f0e25",
+        "spars": "5e081e1cded8",
+        "sync": "da39a3ee5e6b"
+      },
+      {
+        "mesh": "954 sommets, 1904 triangles, f094c01d2d3a",
+        "spars": "5e081e1cded8",
+        "sync": "da39a3ee5e6b"
+      }
+    ],
+    "mirror": [
+      {
+        "mesh": "636 sommets, 1268 triangles, a376fa6ce2cb",
+        "spars": "b197705a8c2e",
+        "sync": "7df3f2a2da84"
+      }
+    ],
+    "turned": [
+      {
+        "mesh": "636 sommets, 1268 triangles, 80d990fad234",
+        "spars": "1999e57e351e",
+        "sync": "e357149d7beb"
+      }
+    ]
+  },
+  "fichiers : profil et STL": {
+    "airfoil": "NACA essai : 40 points, fcf17564d899",
+    "stl": 8284
+  }
+}

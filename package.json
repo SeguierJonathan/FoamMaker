@@ -10,6 +10,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "test": "node tests/regression.mjs",
+    "stamp": "node tools/stamp.mjs",
     "dist": "electron-builder --win"
   },
   "devDependencies": {

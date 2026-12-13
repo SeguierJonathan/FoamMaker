@@ -16,7 +16,7 @@ import { cutSettings, defaultCut, layoutJob, worstLevel, rotaryAxisOf, blockMemb
 import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparAccessOf, sparTitle, sparText } from '../cut/spars.js';
 import { sparMeshes } from './sparView.js';
 import { createSyncEditor } from './syncEditor.js';
-import { applyMatrix, invertRigid } from '../geometry/sync.js';
+import { applyPoint, invertRigid } from '../geometry/matrix.js';
 
 const syncOpen = new Set(); // pièces dont l'éditeur de points de synchronisation est ouvert
 
@@ -338,13 +338,13 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         body.push(h('button', { class: 'btn ghost block', onclick: () => { syncOpen.add(p.id); renderTools(); } }, 'Placer des points de synchronisation'));
       } else {
         const disp = sync.map((s) => {
-          let a = applyMatrix(M, s.a), b = applyMatrix(M, s.b);
+          let a = applyPoint(M, s.a), b = applyPoint(M, s.b);
           if (a[1] > b[1]) [a, b] = [b, a];
           return { a: { x: a[0], y: a[2] }, b: { x: b[0], y: b[2] } };
         });
         const ed = createSyncEditor({
           colors, names: { A: 'profil gauche', B: 'profil droit' },
-          onAdd: (pa, pb) => save([...sync, { a: applyMatrix(inv, [pa.x, wA, pa.y]), b: applyMatrix(inv, [pb.x, wB, pb.y]) }], 'Point de synchronisation'),
+          onAdd: (pa, pb) => save([...sync, { a: applyPoint(inv, [pa.x, wA, pa.y]), b: applyPoint(inv, [pb.x, wB, pb.y]) }], 'Point de synchronisation'),
           onRemove: (k) => save(sync.filter((_, i) => i !== k), 'Retirer un point de synchronisation'),
           onClear: () => save([], 'Effacer les points de synchronisation'),
         });

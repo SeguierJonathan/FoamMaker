@@ -8,6 +8,7 @@
 //
 // Entre deux points de synchronisation, la correspondance est linéaire (en indice, ou en longueur de
 // contour) ; tous les sommets d'origine des deux profils sont conservés (aucun angle n'est arrondi).
+import { applyPoint } from './matrix.js';
 
 /** Point d'une polyligne à l'indice fractionnaire u. */
 export function pointAt(P, u) {
@@ -180,23 +181,7 @@ export function verticalHit(P, cx, side) {
 // piece.sync = [{ a: [x,y,z], b: [x,y,z] }] : un point sur chaque face d'extrémité, en coordonnées du
 // modèle (ils suivent la pièce quand on la déplace, la tourne ou la retourne).
 
-/** Applique une matrice 4x4 (colonnes) à un point [x,y,z]. */
-export function applyMatrix(m, p) {
-  return [
-    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
-    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
-    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
-  ];
-}
-/** Inverse d'une matrice rigide (rotation ou symétrie + translation). */
-export function invertRigid(m) {
-  const t = [m[12], m[13], m[14]];
-  const r = [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0];
-  return [...r,
-    -(r[0] * t[0] + r[4] * t[1] + r[8] * t[2]),
-    -(r[1] * t[0] + r[5] * t[1] + r[9] * t[2]),
-    -(r[2] * t[0] + r[6] * t[1] + r[10] * t[2]), 1];
-}
+/** Les points de synchronisation suivent les transformations de la pièce. */
 export function transformSync(sync, m) {
-  return (sync || []).map((s) => ({ ...s, a: applyMatrix(m, s.a), b: applyMatrix(m, s.b) }));
+  return (sync || []).map((s) => ({ ...s, a: applyPoint(m, s.a), b: applyPoint(m, s.b) }));
 }

@@ -3,6 +3,7 @@
 //
 // Repère « vue machine » : x = X machine (horizontal), y = W (le long du fil), z = Y machine (hauteur).
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
+import { multiply, rotationX, rotationY, rotationZ, translation } from '../geometry/matrix.js';
 import { materials } from './materials.js';
 import { store } from '../core/store.js';
 import { perfTime } from '../core/perfLog.js';
@@ -67,23 +68,14 @@ export function usesSpindle(piece, machine) {
   return !!machine && machine.type === '5axes' && !!cutSettings(piece).spindle.on;
 }
 
-// ------------------------------------------------------------------ matrices (column-major 4x4)
-function mul(a, b) {
-  const o = new Array(16).fill(0);
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-  return o;
-}
-function rotX(deg) { const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }
-function rotY(deg) { const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; }
-function rotZ(deg) { const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }
-function trans(x, y, z) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]; }
+/** Efface le bruit numérique des quarts de tour (cos 90° = 6e-17 devient 0). */
 const clean = (m) => m.map((v) => (Math.abs(v) < 1e-12 ? 0 : Math.abs(v - Math.round(v)) < 1e-12 ? Math.round(v) : v));
 
 /** Orientation : l'axe choisi de la pièce passe le long du fil (y), puis rotation autour du fil, puis retournement. */
 export function orientMatrix(cut) {
-  let m = cut.wireAxis === 'x' ? rotZ(90) : cut.wireAxis === 'z' ? rotX(-90) : trans(0, 0, 0);
-  if (cut.rotation) m = mul(rotY(cut.rotation), m);
-  if (cut.flip) m = mul(rotZ(180), m);
+  let m = cut.wireAxis === 'x' ? rotationZ(90) : cut.wireAxis === 'z' ? rotationX(-90) : translation(0, 0, 0);
+  if (cut.rotation) m = multiply(rotationY(cut.rotation), m);
+  if (cut.flip) m = multiply(rotationZ(180), m);
   return clean(m);
 }
 
@@ -100,7 +92,7 @@ function layoutJobNow(piece, machine) {
   if (machine && machine.type === '5axes' && cut.spindle.on) return layoutRotary(piece, machine, cut);
   const orient0 = orientMatrix(cut);
   const yaw = cut.yaw || 0;
-  const orient = yaw ? mul(rotZ(yaw), orient0) : orient0; // rotation à plat après l'orientation
+  const orient = yaw ? multiply(rotationZ(yaw), orient0) : orient0; // rotation à plat après l'orientation
   const local = orientedBounds(piece.mesh, orient);
   const { size, inner } = blockFrame(piece, cut, orient, local);
 
@@ -113,12 +105,12 @@ function layoutJobNow(piece, machine) {
 
   // Décalage du repère de l'aile (orientée, avant placement) vers la machine : x = X, w = le long du fil, z = hauteur
   const move = { x: bx + inner[0] - local.min[0], w: bw + inner[1] - local.min[1], z: bz + inner[2] - local.min[2] };
-  const matrix = mul(trans(move.x, move.w, move.z), orient);
+  const matrix = multiply(translation(move.x, move.w, move.z), orient);
   const mesh = transformMesh(piece.mesh, matrix);
   const pb = computeBounds(mesh);
 
   // Aile tournée : les nervures (profils) se lisent sur l'aile non tournée (ribMatrix), puis ribToMachine les place
-  const rib = yaw ? { matrix: orient0, toMachine: mul(trans(move.x, move.w, move.z), rotZ(yaw)), yaw } : null;
+  const rib = yaw ? { matrix: orient0, toMachine: multiply(translation(move.x, move.w, move.z), rotationZ(yaw)), yaw } : null;
   return { cut, matrix, mesh, block, piece: pb, shift: move, rib, spars: piece.spars || [], sync: piece.sync || [], checks: checkJob(block, pb, machine, materials.resolve(cut.materialId)) };
 }
 
@@ -222,8 +214,8 @@ export function rotaryAxisOf(piece, cut) {
 function rotaryOrient(axis, flip) {
   let m = axis === 'y' ? [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1]
     : axis === 'z' ? [0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1]
-      : trans(0, 0, 0);
-  if (flip) m = mul(rotZ(180), m);
+      : translation(0, 0, 0);
+  if (flip) m = multiply(rotationZ(180), m);
   return clean(m);
 }
 
@@ -247,7 +239,7 @@ function layoutRotary(piece, m, cut) {
   const size = [len, side, side];
   const block = { min: blockMin, max: blockMin.map((v, k) => v + size[k]), size };
   const move = { x: x0 - local.min[0], w: s.axisW - (local.min[1] + local.max[1]) / 2, z: s.axisY - (local.min[2] + local.max[2]) / 2 };
-  const matrix = mul(trans(move.x, move.w, move.z), orient);
+  const matrix = multiply(translation(move.x, move.w, move.z), orient);
   const mesh = transformMesh(piece.mesh, matrix);
   const pb = computeBounds(mesh);
   const rotary = {

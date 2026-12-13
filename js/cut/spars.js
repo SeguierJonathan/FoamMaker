@@ -12,6 +12,7 @@
 // Le fil ne peut pas s'arrêter au milieu d'un morceau : un tube qui ne couvre qu'une partie d'un
 // morceau le traverse quand même en entier (avertissement).
 import { distanceToLoop } from '../geometry/section.js';
+import { applyPoint, applyDirection } from '../geometry/matrix.js';
 import { orientMatrix } from './job.js';
 
 /**
@@ -98,21 +99,6 @@ export function nextSparNumber(pieces) {
   return max + 1;
 }
 
-/** Applique une matrice 4x4 (colonnes) à un point. */
-export function applyPoint(m, p) {
-  return [
-    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
-    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
-    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
-  ];
-}
-/** Direction (sans la translation), normalisée. */
-export function applyDir(m, p) {
-  const v = [m[0] * p[0] + m[4] * p[1] + m[8] * p[2], m[1] * p[0] + m[5] * p[1] + m[9] * p[2], m[2] * p[0] + m[6] * p[1] + m[10] * p[2]];
-  const L = Math.hypot(...v) || 1;
-  return v.map((x) => x / L);
-}
-
 /**
  * Les tubes suivent les transformations de la pièce (rotation, miroir…).
  * `ids` (copie miroir) : table ancien identifiant -> nouveau, partagée entre les pièces copiées pour qu'une même clé
@@ -126,7 +112,7 @@ export function transformSpars(spars, m, ids = null) {
       id = ids.get(s.id); n = undefined; // numérotée ensuite (numberSpars)
     }
     const o = { ...s, id, n, a: applyPoint(m, s.a), b: applyPoint(m, s.b) };
-    if (s.up) o.up = applyDir(m, s.up);
+    if (s.up) o.up = applyDirection(m, s.up);
     return o;
   });
 }
@@ -248,7 +234,7 @@ export function resolveTubes(job) {
     const { w, h } = sparSize(s);
     let eh = [0, 1];
     if (s.shape && s.shape !== 'round' && s.up) {
-      const u = applyDir(job.matrix, s.up), L = Math.hypot(u[0], u[2]);
+      const u = applyDirection(job.matrix, s.up), L = Math.hypot(u[0], u[2]);
       if (L > 1e-6) eh = [u[0] / L, u[2] / L];
     }
     const shape = { kind: s.shape === 'square' || s.shape === 'rect' ? 'rect' : 'round', w, h, eh, ew: [eh[1], -eh[0]] };
