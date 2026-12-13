@@ -8,22 +8,57 @@ import { encodeProject, decodeProject, PROJECT_EXT } from '../io/project.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
 
 const FILE_TYPES = [{ description: 'Projet FoamMaker', accept: { 'application/x-foammaker': [PROJECT_EXT] } }];
-const canPick = typeof window.showSaveFilePicker === 'function';
+/** Le navigateur sait-il écrire dans un fichier choisi par l'utilisateur ? */
+const canPickSaveFile = typeof window.showSaveFilePicker === 'function';
+const DEFAULT_NAME = 'Sans titre';
+/** Durée d'affichage (ms) des messages d'erreur d'ouverture et d'enregistrement. */
+const ERROR_TOAST_MS = 7000;
+const KIBIBYTE = 1024;
 
+/** Nom du projet d'après celui de son fichier (sans l'extension .foam). */
+function nameFromFile(fileName) {
+  return fileName.replace(/\.foam$/i, '');
+}
+
+/** Taille d'un fichier en clair : octets, Ko (sans décimale) ou Mo (une décimale). */
+function formatSize(bytes) {
+  if (bytes < KIBIBYTE) return bytes + ' o';
+  if (bytes < KIBIBYTE * KIBIBYTE) return (bytes / KIBIBYTE).toFixed(0) + ' Ko';
+  return (bytes / KIBIBYTE / KIBIBYTE).toFixed(1) + ' Mo';
+}
+
+/**
+ * Branche les boutons Nouveau / Ouvrir / Enregistrer, les raccourcis Ctrl+S (Maj : enregistrer sous)
+ * et Ctrl+O, et l'avertissement avant de quitter la page avec des modifications non enregistrées.
+ *   viewer     vue 3D dont la caméra est enregistrée dans le projet
+ *   nameEl     élément qui affiche le nom du projet
+ *   newBtn, openBtn, saveBtn  boutons de la barre (leurs icônes sont ajoutées ici)
+ *   getBounds  rend l'encombrement des pièces, pour recadrer la vue à l'ouverture
+ * Rend { openFile, save, newProject, state }.
+ */
 export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, getBounds }) {
-  const state = { name: 'Sans titre', handle: null, revision: 0, savedRevision: 0, data: {} };
+  /**
+   * name : nom affiché ; handle : fichier ouvert ou enregistré (File System Access API), null sinon ;
+   * revision / savedRevision : compteur de modifications et sa valeur au dernier enregistrement ;
+   * data : données annexes du projet, réécrites telles quelles à l'enregistrement.
+   */
+  const state = { name: DEFAULT_NAME, handle: null, revision: 0, savedRevision: 0, data: {} };
   const dirty = () => state.revision !== state.savedRevision;
+  /** Y a-t-il des modifications à ne pas perdre ? (Un projet vide n'a rien à enregistrer.) */
+  const hasUnsavedWork = () => dirty() && store.pieces.length > 0;
 
   newBtn.append(icon('filePlus'));
   openBtn.append(icon('folder'));
   saveBtn.append(icon('save'));
 
+  /** Met à jour le nom affiché et le titre de l'onglet (marqués quand il reste à enregistrer). */
   function refresh() {
     nameEl.textContent = state.name;
-    nameEl.classList.toggle('dirty', dirty() && store.pieces.length > 0);
-    document.title = `${dirty() && store.pieces.length ? '• ' : ''}${state.name} — FoamMaker`;
+    nameEl.classList.toggle('dirty', hasUnsavedWork());
+    document.title = `${hasUnsavedWork() ? '• ' : ''}${state.name} — FoamMaker`;
   }
 
+  // Toute modification des pièces compte, sauf le chargement d'un projet.
   store.addEventListener('change', (e) => {
     if (!e.detail || !e.detail.load) state.revision++;
     refresh();
@@ -31,8 +66,8 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
 
   /** Demande quoi faire des modifications non enregistrées. Retourne true si on peut continuer. */
   async function confirmDiscard() {
-    if (!dirty() || !store.pieces.length) return true;
-    const r = await choiceDialog({
+    if (!hasUnsavedWork()) return true;
+    const answer = await choiceDialog({
       title: 'Modifications non enregistrées',
       message: h('span', {}, 'Le projet ', h('b', {}, state.name), ' a été modifié. Veux-tu l\'enregistrer avant de continuer ?'),
       buttons: [
@@ -41,26 +76,59 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
         { label: 'Enregistrer', value: 'save', kind: 'primary' },
       ],
     });
-    if (r === 'save') return save();
-    return r === 'discard';
+    if (answer === 'save') return save();
+    return answer === 'discard';
   }
 
+  /** Repart d'un projet vide (après avoir proposé d'enregistrer le projet en cours). */
   async function newProject() {
     if (!(await confirmDiscard())) return;
     store.load([], []);
-    Object.assign(state, { name: 'Sans titre', handle: null, data: {} });
+    Object.assign(state, { name: DEFAULT_NAME, handle: null, data: {} });
     state.savedRevision = state.revision;
     refresh();
   }
 
   /** Matériaux utilisés par les pièces (copiés dans le projet). */
   function usedMaterials() {
-    const ids = new Set(store.pieces.map((p) => materials.resolve(p.cut && p.cut.materialId).id));
-    return materials.list.filter((m) => ids.has(m.id));
+    const ids = new Set(store.pieces.map((piece) => materials.resolve(piece.cut && piece.cut.materialId).id));
+    return materials.list.filter((material) => ids.has(material.id));
   }
 
+  /**
+   * Écrit le projet dans son fichier ; demande où l'enregistrer la première fois ou pour « enregistrer
+   * sous ». Rend false si l'utilisateur annule le choix du fichier.
+   */
+  async function writeToPickedFile(blob, saveAs) {
+    let handle = saveAs ? null : state.handle;
+    if (!handle) {
+      try {
+        handle = await window.showSaveFilePicker({
+          suggestedName: safeFileName(state.name) + PROJECT_EXT,
+          types: FILE_TYPES,
+        });
+      } catch (e) {
+        if (e.name === 'AbortError') return false;
+        throw e;
+      }
+    }
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    state.handle = handle;
+    state.name = nameFromFile(handle.name);
+    return true;
+  }
+
+  /**
+   * Enregistre le projet. saveAs : redemande le fichier même si le projet en a déjà un.
+   * Rend true si le projet a été enregistré.
+   */
   async function save(saveAs = false) {
-    if (!store.pieces.length) { toast('Rien à enregistrer : le projet est vide.', 'warn'); return false; }
+    if (!store.pieces.length) {
+      toast('Rien à enregistrer : le projet est vide.', 'warn');
+      return false;
+    }
     try {
       const blob = await busy('Enregistrement…', () => encodeProject({
         name: state.name,
@@ -69,21 +137,8 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
         view: viewer.getCameraState(),
         data: { ...state.data, materials: usedMaterials() },
       }));
-      if (canPick) {
-        let handle = saveAs ? null : state.handle;
-        if (!handle) {
-          try {
-            handle = await window.showSaveFilePicker({ suggestedName: safeFileName(state.name) + PROJECT_EXT, types: FILE_TYPES });
-          } catch (e) {
-            if (e.name === 'AbortError') return false;
-            throw e;
-          }
-        }
-        const w = await handle.createWritable();
-        await w.write(blob);
-        await w.close();
-        state.handle = handle;
-        state.name = handle.name.replace(/\.foam$/i, '');
+      if (canPickSaveFile) {
+        if (!(await writeToPickedFile(blob, saveAs))) return false;
       } else {
         downloadBlob(blob, safeFileName(state.name) + PROJECT_EXT);
       }
@@ -93,16 +148,22 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
       return true;
     } catch (e) {
       console.error(e);
-      toast('Enregistrement impossible : ' + e.message, 'error', 7000);
+      toast('Enregistrement impossible : ' + e.message, 'error', ERROR_TOAST_MS);
       return false;
     }
   }
 
+  /** Demande un fichier .foam à l'utilisateur et l'ouvre. */
   async function open() {
     if (!(await confirmDiscard())) return;
     if (typeof window.showOpenFilePicker === 'function') {
       let handle;
-      try { [handle] = await window.showOpenFilePicker({ types: FILE_TYPES, excludeAcceptAllOption: false }); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'error'); return; }
+      try {
+        [handle] = await window.showOpenFilePicker({ types: FILE_TYPES, excludeAcceptAllOption: false });
+      } catch (e) {
+        if (e.name !== 'AbortError') toast(e.message, 'error');
+        return;
+      }
       await openFile(await handle.getFile(), handle, true);
     } else {
       const input = h('input', { type: 'file', accept: PROJECT_EXT });
@@ -111,27 +172,43 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
     }
   }
 
-  /** Ouvre un fichier .foam (aussi utilisé par le glisser-déposer). */
+  /** Recrée les groupes et les pièces d'un projet lu, avec des identifiants de groupe propres à cette session. */
+  function rebuildContents(project) {
+    const groups = [];
+    const newGroupIds = new Map(); // identifiant dans le fichier -> identifiant dans cette session
+    for (const savedGroup of project.groups) {
+      const group = makeGroup(savedGroup, groups);
+      groups.push(group);
+      newGroupIds.set(savedGroup.id, group.id);
+    }
+    const pieces = project.pieces.map((piece) => makePiece({
+      ...piece,
+      groupId: newGroupIds.has(piece.groupId) ? newGroupIds.get(piece.groupId) : null,
+    }));
+    return { pieces, groups };
+  }
+
+  /**
+   * Ouvre un fichier .foam (aussi utilisé par le glisser-déposer).
+   * handle : accès au fichier pour le réécrire ensuite ; confirmed : l'abandon des modifications en
+   * cours a déjà été confirmé.
+   */
   async function openFile(file, handle = null, confirmed = false) {
     if (!confirmed && !(await confirmDiscard())) return;
     try {
       const project = await busy(`Ouverture de ${file.name}…`, async () => decodeProject(await file.arrayBuffer()));
-      // Identifiants de groupe renumérotés pour cette session
-      const groups = [];
-      const ids = new Map();
-      for (const g of project.groups) { const ng = makeGroup(g, groups); groups.push(ng); ids.set(g.id, ng.id); }
-      const pieces = project.pieces.map((p) => makePiece({ ...p, groupId: ids.has(p.groupId) ? ids.get(p.groupId) : null }));
+      const { pieces, groups } = rebuildContents(project);
       const added = materials.mergeFromProject(project.data && project.data.materials);
       if (added) toast(`${added} matériau(x) du projet ajouté(s) à ta bibliothèque.`);
       store.load(pieces, groups);
-      Object.assign(state, { name: file.name.replace(/\.foam$/i, '') || project.name, handle, data: project.data || {} });
+      Object.assign(state, { name: nameFromFile(file.name) || project.name, handle, data: project.data || {} });
       state.savedRevision = state.revision;
       refresh();
       viewer.setCameraState(project.view, getBounds());
       toast(`${file.name} : ${pieces.length} pièce(s).`);
     } catch (e) {
       console.error(e);
-      toast(`Ouverture de ${file.name} impossible : ${e.message}`, 'error', 7000);
+      toast(`Ouverture de ${file.name} impossible : ${e.message}`, 'error', ERROR_TOAST_MS);
     }
   }
 
@@ -139,23 +216,33 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
   openBtn.addEventListener('click', open);
   saveBtn.addEventListener('click', (e) => save(e.shiftKey));
 
+  // Raccourcis clavier, sauf quand une fenêtre modale est ouverte.
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || document.querySelector('#modal-root > *')) return;
-    const k = e.key.toLowerCase();
-    if (k === 's') { e.preventDefault(); save(e.shiftKey); }
-    else if (k === 'o') { e.preventDefault(); open(); }
+    const key = e.key.toLowerCase();
+    if (key === 's') {
+      e.preventDefault();
+      save(e.shiftKey);
+    } else if (key === 'o') {
+      e.preventDefault();
+      open();
+    }
   });
 
   window.addEventListener('beforeunload', (e) => {
-    if (dirty() && store.pieces.length) { e.preventDefault(); e.returnValue = ''; }
+    if (hasUnsavedWork()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
   });
 
   refresh();
-  return { openFile, save, newProject, get state() { return state; } };
-}
-
-function formatSize(n) {
-  if (n < 1024) return n + ' o';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' Ko';
-  return (n / 1024 / 1024).toFixed(1) + ' Mo';
+  return {
+    openFile,
+    save,
+    newProject,
+    get state() {
+      return state;
+    },
+  };
 }
