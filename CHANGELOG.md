@@ -2,6 +2,14 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.5.1 — 13 décembre 2026
+
+### Sous le capot
+- **Code remanié pour être lu par un développeur**, sans rien changer au fonctionnement : les gros fichiers sont découpés en modules par rubrique de l'écran ou par étape de calcul, les noms sont explicites, les valeurs fixes sont nommées et chaque fonction partagée est documentée.
+- Nouveau guide du code (CONTRIBUTING.md) : comment le projet est rangé, le chemin de la pièce au G-code, les repères, les conventions d'écriture.
+- Test automatique du calcul (`npm test`) : 37 découpes types dont la trajectoire et le G-code sont comparés à une référence, pour qu'une modification ne change pas une coupe par surprise.
+- Quelques calculs répétés à chaque image sont maintenant faits une seule fois (vues en bout de la simulation, éditeur des points de synchronisation, vue 3D).
+
 ## 1.5.0 — 13 décembre 2026
 
 ### Découpe

@@ -5,6 +5,8 @@ Application web 100 % locale (HTML / CSS / JavaScript, sans installation ni serv
 
 **Nouveautés** : voir [CHANGELOG.md](CHANGELOG.md), aussi affiché dans l’application (bouton cadeau en haut à droite, et automatiquement une fois après chaque mise à jour). À chaque mise à jour : ajouter une section `## x.y.z — date` en tête du fichier, mettre la même version dans `package.json`, puis lancer `node tools/stamp.mjs` avant le commit.
 
+**Développeurs** : [CONTRIBUTING.md](CONTRIBUTING.md) décrit comment le code est rangé et écrit ; `npm test` vérifie que le calcul des trajectoires et du G-code n’a pas changé.
+
 ## Application pour PC (Windows)
 
 FoamMaker existe aussi en application de bureau (Electron), surtout utile pour piloter la machine en WiFi : l’app sert ses pages sur `http://127.0.0.1:47821`, la liaison avec FluidNC n’est donc jamais bloquée par le navigateur.
