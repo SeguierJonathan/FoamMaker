@@ -15,12 +15,13 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const { prepareProfiles, loftProfiles } = await import('../js/geometry/loft.js');
-const { transformMesh, computeBounds, weldMesh } = await import('../js/geometry/mesh.js');
+const { transformMesh, computeBounds, weldMesh, signedVolume } = await import('../js/geometry/mesh.js');
 const { sectionLoops, outerLoop, silhouetteLoop, offsetLoop } = await import('../js/geometry/section.js');
 const { splitByPlane, sliceAlong } = await import('../js/geometry/split.js');
 const { layoutJob } = await import('../js/cut/job.js');
 const { computePath, poseAt } = await import('../js/cut/path.js');
 const { generateGcode } = await import('../js/cut/gcode.js');
+const { realPiece } = await import('../js/cut/realPiece.js');
 const { materials } = await import('../js/cut/materials.js');
 const spars = await import('../js/cut/spars.js');
 const ops = await import('../js/core/operations.js');
@@ -183,6 +184,14 @@ materials.save({ id: 'extrapole', name: 'Mousse à mesures trop rapides', feed: 
 
 // ------------------------------------------------------------------ scénarios
 
+/** Pièce réelle (mousse restante) : écarts au modèle, en centièmes de mm, et volume. */
+function summarizeReal(job, path) {
+  const real = realPiece(job, path);
+  if (!real) return null;
+  const mesh = { positions: real.positions, indices: real.indices };
+  return `trop de mousse ${round(real.excess, 2)} mm, trop enlevé ${round(real.loss, 2)} mm, courant ${round(real.typical, 2)} mm, volume ${round(Math.abs(signedVolume(mesh)) / 1000, 1)} cm³ (modèle ${round(Math.abs(signedVolume(job.mesh)) / 1000, 1)})`;
+}
+
 const results = {};
 const scenario = (name, fn) => {
   try {
@@ -200,6 +209,7 @@ function cutScenario(name, p, machine = machine4) {
       block: [...job.block.min, ...job.block.max].map((v) => round(v, 3)).join(' '),
       layoutChecks: job.checks.filter((c) => c.level !== 'ok').map((c) => `${c.level}: ${c.text}`),
       ...summarizePath(path, machine, p.name),
+      real: summarizeReal(job, path),
     };
   });
 }
@@ -232,6 +242,7 @@ cutScenario('aile en flèche tournée, silhouette', piece('Aile en flèche', swe
 
 const fuselage = loft(circle(50), square(80), 300, { count: 240, align: 'none' });
 cutScenario('rond vers carré', piece('Tronçon', fuselage));
+cutScenario('rond vers carré, saignée selon la vitesse', piece('Tronçon', fuselage, { cut: { materialId: 'lent' } }));
 {
   const d = 50 * Math.SQRT1_2;
   const corner = (sx, sy) => ({ a: [sx * d, 0, sy * d], b: [sx * 40, 300, sy * 40] });

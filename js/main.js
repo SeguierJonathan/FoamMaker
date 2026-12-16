@@ -215,8 +215,13 @@ onClickAll('[data-tools-view]', (button) => toolsPage.setView(button.dataset.too
 onClickAll('[data-ctl-view]', (button) => controlPage.setView(button.dataset.ctlView));
 onClickAll('[data-sim-view]', (button) => simPage.setView(button.dataset.simView));
 onClickAll('[data-sim-show]', (button) => {
-  button.classList.toggle('on');
-  simPage.setShow(button.dataset.simShow, button.classList.contains('on'));
+  const on = button.classList.toggle('on');
+  // La pièce réelle remplace le modèle 3D ; on peut ensuite rallumer le modèle pour les superposer
+  if (button.dataset.simShow === 'real') {
+    document.querySelector('[data-sim-show="piece"]').classList.toggle('on', !on);
+    simPage.setShow('piece', !on);
+  }
+  simPage.setShow(button.dataset.simShow, on);
 });
 onClickAll('#steps .step', (step) => {
   if (!step.disabled) showSection(step.dataset.step);

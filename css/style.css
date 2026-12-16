@@ -518,6 +518,16 @@ textarea:focus { outline: none; border-color: var(--accent); }
   background: var(--glass); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); z-index: 2;
 }
 .sim-bar.hidden { display: none; }
+.real-legend {
+  position: absolute; top: 64px; left: 12px; width: 290px; z-index: 2;
+  display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; font-size: 12px;
+  background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.real-legend .hint { margin: 2px 0 0; }
+.rl-scale { height: 10px; border-radius: 5px; border: 1px solid var(--line-2); }
+.rl-labels, .rl-row { display: flex; justify-content: space-between; gap: 8px; }
+.rl-labels { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.rl-row b { font-family: var(--mono); font-weight: 500; white-space: nowrap; }
 .sim-bar input[type="range"] { flex: 1; min-width: 80px; accent-color: var(--accent); }
 .sim-bar select { height: 28px; padding: 0 6px; }
 .sim-play { color: var(--accent); }

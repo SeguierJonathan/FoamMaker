@@ -140,27 +140,33 @@ export function splitIndex(A, B, entrySign) {
  * @param {number[]} o.slotAt  indice du point de chaque fente (syncSlots)
  * @param {number} o.splitAt  indice du point où fendre le bloc, -1 si le bloc n'est pas fendu
  * @param {number} o.exitX  position X hors du bloc où le fil ressort pour le fendre
- * @returns {{points: Array<[object, object]>, holes: object[]}}
+ * @returns {{points: Array<[object, object]>, kinds: string[], holes: object[]}}
+ *   kinds : rôle de chaque point ('contour', 'slot' ou 'split', voir pathResult.js) ;
  *   holes : les trous avec `done`, indice du point où chacun est terminé
  */
 export function contourPoints(A, B, { slots, slotAt, splitAt, exitX }) {
-  const points = [];
+  const points = [], kinds = [];
   const holes = [];
+  const add = (a, b, kind) => {
+    points.push([a, b]);
+    kinds.push(kind);
+  };
   for (let i = 0; i < A.length; i++) {
-    points.push([A[i], B[i]]);
+    add(A[i], B[i], 'contour');
     const j = slotAt.indexOf(i);
     if (j >= 0) {
       const { hole, side } = slots[j];
       const [ringA, ringB] = holeRings(hole);
-      for (let k = 0; k < ringA.length; k++) points.push([ringA[k], ringB[k]]); // fente puis tour du trou
+      for (let k = 0; k < ringA.length; k++) add(ringA[k], ringB[k], 'slot'); // fente puis tour du trou
       holes.push({ ...hole, side, done: points.length - 1 });
-      points.push([A[i], B[i]]); // retour par la fente
+      add(A[i], B[i], 'contour'); // retour par la fente
     }
     if (i === splitAt) {
-      points.push([{ x: exitX, y: A[i].y, w: A[i].w }, { x: exitX, y: B[i].y, w: B[i].w }], [A[i], B[i]]);
+      add({ x: exitX, y: A[i].y, w: A[i].w }, { x: exitX, y: B[i].y, w: B[i].w }, 'split');
+      add(A[i], B[i], 'contour');
     }
   }
-  return { points, holes };
+  return { points, kinds, holes };
 }
 
 /** Fente et tour du trou sur chaque face, depuis le point du contour à l'aplomb du tube. */

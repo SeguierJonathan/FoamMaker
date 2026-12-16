@@ -2,6 +2,15 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.7.0 — 16 décembre 2026
+
+### Simulation
+- **Pièce réelle** : un bouton dans la barre de la vue 3D montre la pièce telle qu'elle sort du bloc, calculée d'après le mouvement du fil et la mousse qu'il fond en chaque point selon sa vitesse, et non plus seulement le modèle 3D de départ.
+- L'écart au modèle est en couleur : **rouge** là où il n'y a pas assez de matière (trop enlevé), **bleu** là où il y en a trop. La légende donne l'échelle et les plus grands écarts en mm.
+- Les boutons « Modèle 3D » (l'ancien « Pièce ») et « Pièce réelle » montrent l'un ou l'autre ; en rallumant le modèle, les deux se superposent.
+- On y voit ce que le modèle cachait : le milieu d'une aile effilée, le bord de fuite raccourci, les angles rentrants arrondis par le fil, les fentes et trous de clé d'aile, les pièces qui ne sont pas droites d'un bout à l'autre.
+- Le résultat vaut ce que valent les saignées mesurées du matériau (au moins deux vitesses pour voir l'effet du rayonnement), et le fil est supposé droit. La broche rotative n'est pas encore prise en charge.
+
 ## 1.6.0 — 16 décembre 2026
 
 ### Matériaux

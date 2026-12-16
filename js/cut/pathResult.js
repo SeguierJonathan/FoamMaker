@@ -49,6 +49,8 @@
  * @property {Check[]} checks
  * @property {{wA:number, wB:number}} faces  position des deux faces de la pièce le long du fil
  * @property {{A:ProfilePoint[], B:ProfilePoint[]}} profiles  profils de la pièce, sans la saignée
+ * @property {{first:number, kinds:string[]}} [contour]  rôle des images à partir de `first` : 'contour',
+ *           'slot' (fente et tour d'un trou de clé) ou 'split' (aller pour fendre le bloc) ; absent en tournage
  * @property {object[]} holes  trous de clé d'aile coupés pendant le contour
  */
 

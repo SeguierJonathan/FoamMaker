@@ -4,6 +4,7 @@
 //
 // Ce fichier tient l'état de la lecture et relie les morceaux de la page :
 //   simScene.js  scène 3D de la découpe (bloc, pièce, saignée, tracés)
+//   simReal.js   pièce réelle (mousse restante) colorée selon l'écart au modèle, et sa légende
 //   simInfo.js   colonne de gauche (résumé, fichier G-code, vérifications)
 //   simSide.js   panneau de droite (position du fil, onglets), avec simCode.js (liste du G-code)
 //                et simFaces.js (vues en bout)
@@ -19,11 +20,13 @@ import { machines } from '../machine/machineStore.js';
 import { materials } from '../cut/materials.js';
 import { computePath, poseAt } from '../cut/path.js';
 import { layoutJob, worstLevel, cutSettings } from '../cut/job.js';
+import { realPiece } from '../cut/realPiece.js';
 import { current } from '../cut/current.js';
 import {
   HOT_WIRE_COLOR, COLD_WIRE_COLOR, createMachineModelSlot, clearGroup, blockCenter,
 } from './machineScene.js';
-import { buildCutScene, updateCutScene } from './simScene.js';
+import { buildCutScene, updateCutScene, showRealMesh } from './simScene.js';
+import { createRealMesh, realLegend } from './simReal.js';
 import { renderCutInfo, downloadText, copyGcode } from './simInfo.js';
 import { createSidePanel } from './simSide.js';
 
@@ -41,15 +44,15 @@ const ARROW_KEYS = /^Arrow(Up|Down|Left|Right)$/;
  * @param {HTMLElement} elements.sideEl  panneau de droite
  * @param {() => void} elements.onEdit  bouton « Modifier les réglages »
  * @returns {{open: () => Promise<void>, pause: () => void, viewer: Viewer,
- *   setView: (name: string) => void, setShow: (key: 'machine'|'piece', on: boolean) => void}}
+ *   setView: (name: string) => void, setShow: (key: 'machine'|'piece'|'real', on: boolean) => void}}
  *   open : à appeler quand la page s'affiche ; pause : arrête la lecture ; setView : vue 3D nommée
- *   (« bloc » cadre le bloc) ; setShow : montre ou cache la machine ou la pièce
+ *   (« bloc » cadre le bloc) ; setShow : montre ou cache la machine, le modèle 3D ou la pièce réelle
  */
 export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   const viewer = new Viewer(viewEl);
   const scene = new THREE.Group();
   viewer.scene.add(scene);
-  const show = { machine: true, piece: true };
+  const show = { machine: true, piece: true, real: false };
   const machineModel = createMachineModelSlot(viewer, (model) => {
     model.root.visible = show.machine;
   });
@@ -68,7 +71,8 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     pickedLine: null,  // ligne de G-code choisie en pas à pas (null = déduite du temps)
   };
   const bar = createPlaybackBar();
-  viewEl.append(bar.el);
+  const legendSlot = h('div', { class: 'real-slot' });
+  viewEl.append(bar.el, legendSlot);
   const side = createSidePanel(sideEl, sim, { machine, redraw, goToLine, currentLine });
 
   function machine() {
@@ -166,6 +170,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     sim.path = null;
     sim.job = null;
     if (!p || !m) {
+      renderReal();
       applySim();
       return;
     }
@@ -193,12 +198,25 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       showPiece: show.piece,
     });
 
+    renderReal();
+
     // Premier affichage : machine entière ; « Bloc » pour s'approcher
     if (!machineModel.fitted && machineModel.model) {
       setView('iso');
       machineModel.fitted = true;
     }
     applySim();
+  }
+
+  /** Montre ou retire la pièce réelle et sa légende, selon show.real. */
+  function renderReal() {
+    legendSlot.innerHTML = '';
+    if (!sim.cutScene) return;
+    const real = show.real ? perfTime('pièce réelle', () => realPiece(sim.job, sim.path)) : null;
+    showRealMesh(sim.cutScene, real && createRealMesh(real));
+    if (show.real) legendSlot.append(realLegend(real));
+    // Sans pièce réelle à montrer, le modèle reste visible
+    sim.cutScene.pieceMesh.visible = show.piece || (show.real && !real);
   }
 
   // ---------------------------------------------------------------- lecture
@@ -331,7 +349,9 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   function setShow(key, on) {
     show[key] = on;
     if (key === 'machine' && machineModel.model) machineModel.model.root.visible = on;
-    if (key === 'piece' && sim.cutScene) sim.cutScene.pieceMesh.visible = on;
+    if (key === 'machine') return;
+    renderReal();
+    redraw();
   }
 
   // Espace : lecture / pause ; G-code : flèches pour le pas à pas

@@ -52,12 +52,15 @@ calcul avec Node, sans navigateur.
    deux chariots à chaque instant — avec les vérifications `checks` affichées à l'utilisateur. La
    simulation le rejoue, `cut/gcode.js` l'écrit en G-code.
 
+`cut/realPiece.js` fait le chemin inverse pour la simulation : à partir de la trajectoire et de la saignée,
+il calcule la mousse qui reste et son écart au modèle (affichage dans `ui/simReal.js`).
+
 ### Les repères
 
 - **Modèle** : celui du fichier importé (x, y, z en mm).
 - **Machine** : `x` horizontal (avance du fil), `y` vertical, `w` le long du fil. Les chariots sont
-  aux deux bouts du fil ; une image de trajectoire donne `a` et `b` (les chariots, ce que la machine
-  exécute) et `L` et `R` (le fil aux faces du bloc, ce qui coupe la mousse).
+  aux deux bouts du fil ; une image de trajectoire donne `L` et `R` (les chariots, ce que la machine
+  exécute) et `a` et `b` (le fil aux faces de la pièce, ce qui coupe la mousse).
 - Sur une machine 2 axes, les deux chariots font le même mouvement ; sur une machine 4 axes, ils sont
   indépendants, ce qui permet les pièces effilées.
 

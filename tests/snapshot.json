@@ -29,7 +29,8 @@
     ],
     "framesHash": "309514751785",
     "gcodeLines": 268,
-    "gcodeHash": "b6aefe66de66"
+    "gcodeHash": "b6aefe66de66",
+    "real": "trop de mousse 0 mm, trop enlevé 0 mm, courant 0 mm, volume 1200 cm³ (modèle 1200)"
   },
   "aile effilée": {
     "block": "390 350 -5 610 850 39.319",
@@ -61,7 +62,8 @@
     ],
     "framesHash": "9abe4e49d92d",
     "gcodeLines": 548,
-    "gcodeHash": "3d91b76ef7a1"
+    "gcodeHash": "3d91b76ef7a1",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, entrée par l’arrière": {
     "block": "390 350 -5 610 850 39.319",
@@ -93,7 +95,8 @@
     ],
     "framesHash": "c9cd96d1eaa4",
     "gcodeLines": 550,
-    "gcodeHash": "84eaea45853b"
+    "gcodeHash": "84eaea45853b",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, bloc fendu": {
     "block": "390 350 -5 610 850 39.319",
@@ -127,7 +130,8 @@
     ],
     "framesHash": "0f86d50a6c20",
     "gcodeLines": 550,
-    "gcodeHash": "db7ac91f854e"
+    "gcodeHash": "db7ac91f854e",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, bloc fendu par l’arrière": {
     "block": "390 350 -5 610 850 39.319",
@@ -161,7 +165,8 @@
     ],
     "framesHash": "04dd8955f08b",
     "gcodeLines": 552,
-    "gcodeHash": "514746c638c8"
+    "gcodeHash": "514746c638c8",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile sur machine 2 axes": {
     "block": "390 350 -5 610 850 39.319",
@@ -195,7 +200,8 @@
     ],
     "framesHash": "9abe4e49d92d",
     "gcodeLines": 540,
-    "gcodeHash": "8f03ac26e361"
+    "gcodeHash": "8f03ac26e361",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, mode silhouette imposé": {
     "block": "390 350 -5 610 850 39.319",
@@ -224,7 +230,8 @@
     ],
     "framesHash": "c368b90e977e",
     "gcodeLines": 597,
-    "gcodeHash": "01f9f3055c8f"
+    "gcodeHash": "01f9f3055c8f",
+    "real": "trop de mousse 39.96 mm, trop enlevé 0.42 mm, courant 30.52 mm, volume 1634.1 cm³ (modèle 1067.1)"
   },
   "aile retournée, tournée de 180°": {
     "block": "390 350 -5 610 850 39.319",
@@ -256,7 +263,8 @@
     ],
     "framesHash": "b95a8f8aeb70",
     "gcodeLines": 548,
-    "gcodeHash": "d2b4307a695d"
+    "gcodeHash": "d2b4307a695d",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, saignée selon la vitesse": {
     "block": "390 350 -5 610 850 39.319",
@@ -293,7 +301,8 @@
     ],
     "framesHash": "2e1673840ad2",
     "gcodeLines": 547,
-    "gcodeHash": "278b6d562068"
+    "gcodeHash": "278b6d562068",
+    "real": "trop de mousse 0.13 mm, trop enlevé 0.25 mm, courant 0.04 mm, volume 1069.5 cm³ (modèle 1067.1)"
   },
   "aile, saignée à quatre mesures": {
     "block": "390 350 -5 610 850 39.319",
@@ -330,7 +339,8 @@
     ],
     "framesHash": "7d980cd699db",
     "gcodeLines": 549,
-    "gcodeHash": "4752db9b5d6d"
+    "gcodeHash": "4752db9b5d6d",
+    "real": "trop de mousse 0.14 mm, trop enlevé 0.29 mm, courant 0.04 mm, volume 1069.4 cm³ (modèle 1067.1)"
   },
   "aile, saignée extrapolée": {
     "block": "390 350 -5 610 850 39.319",
@@ -368,7 +378,8 @@
     ],
     "framesHash": "3f1b9efc49c7",
     "gcodeLines": 545,
-    "gcodeHash": "b0d4affd03a2"
+    "gcodeHash": "b0d4affd03a2",
+    "real": "trop de mousse 0.09 mm, trop enlevé 0.24 mm, courant 0.02 mm, volume 1066.6 cm³ (modèle 1067.1)"
   },
   "aile, bloc manuel et placement": {
     "block": "120 60 -5 380 580 55",
@@ -402,7 +413,8 @@
     ],
     "framesHash": "c3aa671cb680",
     "gcodeLines": 546,
-    "gcodeHash": "d7e299ce3b3c"
+    "gcodeHash": "d7e299ce3b3c",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, marges du bloc": {
     "block": "375 340 -5 625 860 39.319",
@@ -434,7 +446,8 @@
     ],
     "framesHash": "0f0668b28676",
     "gcodeLines": 548,
-    "gcodeHash": "cda81a9361d8"
+    "gcodeHash": "cda81a9361d8",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, clé ronde par l’intrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -469,7 +482,8 @@
     ],
     "framesHash": "da0854cb1762",
     "gcodeLines": 1076,
-    "gcodeHash": "a3d8d890d4f7"
+    "gcodeHash": "a3d8d890d4f7",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0.11 mm, volume 1047.3 cm³ (modèle 1067.1)"
   },
   "aile, clé ronde par l’extrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -504,7 +518,8 @@
     ],
     "framesHash": "2d2ab255aa58",
     "gcodeLines": 1087,
-    "gcodeHash": "4714d9fdc1ed"
+    "gcodeHash": "4714d9fdc1ed",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.29 mm, courant 0.22 mm, volume 1045.9 cm³ (modèle 1067.1)"
   },
   "aile, clé carrée par l’intrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -539,7 +554,8 @@
     ],
     "framesHash": "0e1fcb458b1a",
     "gcodeLines": 1045,
-    "gcodeHash": "a535b7e3af99"
+    "gcodeHash": "a535b7e3af99",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0.11 mm, volume 1048.7 cm³ (modèle 1067.1)"
   },
   "aile, clé carrée par l’extrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -574,7 +590,8 @@
     ],
     "framesHash": "97d135dd18d2",
     "gcodeLines": 1056,
-    "gcodeHash": "235267ceba16"
+    "gcodeHash": "235267ceba16",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.29 mm, courant 0.22 mm, volume 1047.4 cm³ (modèle 1067.1)"
   },
   "aile, clé rectangulaire par l’intrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -609,7 +626,8 @@
     ],
     "framesHash": "f28d89de6cc9",
     "gcodeLines": 1045,
-    "gcodeHash": "19e9aeb3549a"
+    "gcodeHash": "19e9aeb3549a",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0.11 mm, volume 1031.3 cm³ (modèle 1067.1)"
   },
   "aile, clé rectangulaire par l’extrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -644,7 +662,8 @@
     ],
     "framesHash": "ccd448bcd692",
     "gcodeLines": 1056,
-    "gcodeHash": "14203690d15b"
+    "gcodeHash": "14203690d15b",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.29 mm, courant 0.22 mm, volume 1029.9 cm³ (modèle 1067.1)"
   },
   "aile en flèche": {
     "block": "280 350 -5 720 850 39.319",
@@ -676,7 +695,8 @@
     ],
     "framesHash": "92614205851e",
     "gcodeLines": 548,
-    "gcodeHash": "6fd496bbf692"
+    "gcodeHash": "6fd496bbf692",
+    "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée de 15,5°": {
     "block": "354.447 302.972 -5 645.553 897.028 39.319",
@@ -710,7 +730,8 @@
     ],
     "framesHash": "1ecb600494be",
     "gcodeLines": 542,
-    "gcodeHash": "c8ef1befc88f"
+    "gcodeHash": "c8ef1befc88f",
+    "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée de 31°": {
     "block": "404.099 277.55 -5 595.901 922.45 39.319",
@@ -744,7 +765,8 @@
     ],
     "framesHash": "240ba9adc1e7",
     "gcodeLines": 542,
-    "gcodeHash": "7e7b8941a82d"
+    "gcodeHash": "7e7b8941a82d",
+    "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée, avec clé": {
     "block": "378.17 293.253 -5 621.83 906.747 39.319",
@@ -779,7 +801,8 @@
     ],
     "framesHash": "cdf4595aeb4f",
     "gcodeLines": 542,
-    "gcodeHash": "da4be038fe42"
+    "gcodeHash": "da4be038fe42",
+    "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée, silhouette": {
     "block": "378.17 293.253 -5 621.83 906.747 39.319",
@@ -810,7 +833,8 @@
     ],
     "framesHash": "35208dfd7e94",
     "gcodeLines": 475,
-    "gcodeHash": "1cf6679f8ba9"
+    "gcodeHash": "1cf6679f8ba9",
+    "real": "trop de mousse 223.47 mm, trop enlevé 0.53 mm, courant 189.39 mm, volume 2215.7 cm³ (modèle 1067.1)"
   },
   "rond vers carré": {
     "block": "440 450 -5 560 750 115",
@@ -844,7 +868,47 @@
     ],
     "framesHash": "886815f79121",
     "gcodeLines": 979,
-    "gcodeHash": "d0e283649522"
+    "gcodeHash": "d0e283649522",
+    "real": "trop de mousse 1.02 mm, trop enlevé 0.45 mm, courant 1 mm, volume 2074.4 cm³ (modèle 2074)"
+  },
+  "rond vers carré, saignée selon la vitesse": {
+    "block": "440 450 -5 560 750 115",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,37 mm. Côté chariot XY : 0,97 mm en moyenne (198 mm/min) ; côté chariot UV : 1,01 mm en moyenne (201 mm/min).",
+      "error: Un chariot doit descendre à Y = -46,2 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+    ],
+    "frames": 1125,
+    "length": 571.6676,
+    "duration": 193.6566,
+    "feed": 250,
+    "kerf": 0.8,
+    "kerfRange": [
+      0.8,
+      1.3739
+    ],
+    "cuts": [
+      "3 1122"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      -1.9085,
+      1.9085
+    ],
+    "poseAtHalf": [
+      554.6288,
+      118.1485,
+      531.8642,
+      4.9973
+    ],
+    "framesHash": "3fe560594180",
+    "gcodeLines": 972,
+    "gcodeHash": "994a49df8ff9",
+    "real": "trop de mousse 1.38 mm, trop enlevé 0.53 mm, courant 0.96 mm, volume 2071 cm³ (modèle 2074)"
   },
   "rond vers carré, 4 points de synchronisation": {
     "block": "440 450 -5 560 750 115",
@@ -880,7 +944,8 @@
     ],
     "framesHash": "9323e6803917",
     "gcodeLines": 1767,
-    "gcodeHash": "516f4723ce67"
+    "gcodeHash": "516f4723ce67",
+    "real": "trop de mousse 6.18 mm, trop enlevé 2.38 mm, courant 4.28 mm, volume 2143 cm³ (modèle 2074)"
   },
   "rond vers carré, points croisés": {
     "block": "440 450 -5 560 750 115",
@@ -915,7 +980,8 @@
     ],
     "framesHash": "886815f79121",
     "gcodeLines": 979,
-    "gcodeHash": "d0e283649522"
+    "gcodeHash": "d0e283649522",
+    "real": "trop de mousse 1.02 mm, trop enlevé 0.45 mm, courant 1 mm, volume 2074.4 cm³ (modèle 2074)"
   },
   "sphère (silhouette)": {
     "block": "430 540 -5 570 660 135",
@@ -944,7 +1010,8 @@
     ],
     "framesHash": "770e311e750d",
     "gcodeLines": 399,
-    "gcodeHash": "5d4f8a09fb51"
+    "gcodeHash": "5d4f8a09fb51",
+    "real": "trop de mousse 59.56 mm, trop enlevé 0.04 mm, courant 59.38 mm, volume 1353.6 cm³ (modèle 896.3)"
   },
   "sphère, mode profils imposé": {
     "block": "430 540 -5 570 660 135",
@@ -978,7 +1045,8 @@
     ],
     "framesHash": "bd0efbeefe38",
     "gcodeLines": 102,
-    "gcodeHash": "9caaed7b3045"
+    "gcodeHash": "9caaed7b3045",
+    "real": "trop de mousse 0.01 mm, trop enlevé 59.54 mm, courant 59.37 mm, volume 0.1 cm³ (modèle 896.3)"
   },
   "tournage, deux passes": {
     "block": "220 550 180 670 650 280",
@@ -1008,7 +1076,8 @@
     ],
     "framesHash": "035cfa23ba99",
     "gcodeLines": 1007,
-    "gcodeHash": "b1b254b4439e"
+    "gcodeHash": "b1b254b4439e",
+    "real": null
   },
   "tournage, passe vrillée": {
     "block": "220 550 180 670 650 280",
@@ -1037,7 +1106,8 @@
     ],
     "framesHash": "d15f9cbf5f4b",
     "gcodeLines": 510,
-    "gcodeHash": "ff118c93acf4"
+    "gcodeHash": "ff118c93acf4",
+    "real": null
   },
   "machines : contrôles": [
     [],

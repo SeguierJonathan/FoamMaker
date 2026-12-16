@@ -175,6 +175,7 @@ export function buildWirePath(job, machine, material, settings, timed) {
     mode, autoMode, reason,
     frames, cuts, cutStart: cuts[0][0], cutEnd: cuts[cuts.length - 1][1],
     holes: contour.holes,
+    contour: { first: firstFrame + 1, kinds: contour.kinds },
     length: cutLength(frames, cuts), duration: recorder.time, feed: recorder.feed,
     kerf, kerfRange: offset.kerfRange,
     checks, faces: { wA, wB }, material, profiles, block, span,

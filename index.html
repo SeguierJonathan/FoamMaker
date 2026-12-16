@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=556c1739">
+  <link rel="stylesheet" href="css/style.css?v=f52b8aa5">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -19,7 +19,7 @@
   <script>
     // Mise à jour automatique (site en ligne) : si une nouvelle version a été publiée, la page se recharge
     // d'elle-même en contournant le cache (comme Ctrl+F5). Numéro écrit par tools/stamp.mjs.
-    window.fmBuild = 'c97a621d2f';
+    window.fmBuild = 'e9a6e5dfad';
     (function () {
       if (!/^https?:$/.test(location.protocol)) return; // application Windows : rien à faire
       var url = new URL(location.href);
@@ -58,11 +58,12 @@
         "./js/cut/job.js": "./js/cut/job.js?v=27663e11",
         "./js/cut/materials.js": "./js/cut/materials.js?v=8286c852",
         "./js/cut/path.js": "./js/cut/path.js?v=6ed5a313",
-        "./js/cut/pathContour.js": "./js/cut/pathContour.js?v=198efcc2",
+        "./js/cut/pathContour.js": "./js/cut/pathContour.js?v=24563464",
         "./js/cut/pathProfiles.js": "./js/cut/pathProfiles.js?v=5cd7360a",
-        "./js/cut/pathResult.js": "./js/cut/pathResult.js?v=a1a29fe7",
+        "./js/cut/pathResult.js": "./js/cut/pathResult.js?v=a33fe0df",
         "./js/cut/pathRotary.js": "./js/cut/pathRotary.js?v=daf6f137",
-        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=e8f3ada4",
+        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=e2ad0dd9",
+        "./js/cut/realPiece.js": "./js/cut/realPiece.js?v=f356356b",
         "./js/cut/spars.js": "./js/cut/spars.js?v=016ca1a7",
         "./js/cut/wireRecorder.js": "./js/cut/wireRecorder.js?v=6cecbe8b",
         "./js/geometry/curves.js": "./js/geometry/curves.js?v=682c664f",
@@ -83,7 +84,7 @@
         "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=4c55e074",
         "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=ed457e40",
         "./js/machine/tableRuler.js": "./js/machine/tableRuler.js?v=cc0b384b",
-        "./js/main.js": "./js/main.js?v=2d584e2b",
+        "./js/main.js": "./js/main.js?v=83ce4530",
         "./js/tools/toolPaths.js": "./js/tools/toolPaths.js?v=471db9b8",
         "./js/ui/controlCommands.js": "./js/ui/controlCommands.js?v=2cc44385",
         "./js/ui/controlLeft.js": "./js/ui/controlLeft.js?v=d67adaf4",
@@ -113,8 +114,9 @@
         "./js/ui/simCode.js": "./js/ui/simCode.js?v=03bc5831",
         "./js/ui/simFaces.js": "./js/ui/simFaces.js?v=f0d2eed9",
         "./js/ui/simInfo.js": "./js/ui/simInfo.js?v=aa27d548",
-        "./js/ui/simPage.js": "./js/ui/simPage.js?v=814dc11a",
-        "./js/ui/simScene.js": "./js/ui/simScene.js?v=84892b3e",
+        "./js/ui/simPage.js": "./js/ui/simPage.js?v=b084ca03",
+        "./js/ui/simReal.js": "./js/ui/simReal.js?v=c2264588",
+        "./js/ui/simScene.js": "./js/ui/simScene.js?v=a4f5c92a",
         "./js/ui/simSide.js": "./js/ui/simSide.js?v=366c54ce",
         "./js/ui/sparView.js": "./js/ui/sparView.js?v=2cb6e06d",
         "./js/ui/syncEditor.js": "./js/ui/syncEditor.js?v=67b50d72",
@@ -281,7 +283,8 @@
         <button class="chip" data-sim-view="bloc">Bloc</button>
         <span class="sep"></span>
         <button class="chip toggle on" data-sim-show="machine" title="Afficher la machine">Machine</button>
-        <button class="chip toggle on" data-sim-show="piece" title="Afficher la pièce">Pièce</button>
+        <button class="chip toggle on" data-sim-show="piece" title="Afficher ou cacher le modèle 3D de la pièce">Modèle 3D</button>
+        <button class="chip toggle" data-sim-show="real" title="Afficher ou cacher la pièce telle qu’elle sort du bloc, avec l’écart au modèle en couleur">Pièce réelle</button>
         <span class="sep"></span>
         <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
         <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
@@ -354,6 +357,6 @@
   <div class="toasts" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script type="module" src="js/main.js?v=2d584e2b"></script>
+  <script type="module" src="js/main.js?v=83ce4530"></script>
 </body>
 </html>

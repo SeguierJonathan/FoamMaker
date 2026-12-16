@@ -94,6 +94,7 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 
 - Lecture / pause (Espace), retour au début, aller à la fin, curseur, vitesse ×1 à ×100.
 - La saignée apparaît dans le bloc au fur et à mesure (surface rouge sombre d’une face à l’autre), le contour coupé en rouge sur les faces du bloc ; la pièce, en fantôme pendant la coupe, apparaît en couleur une fois libérée.
+- **Pièce réelle** : bouton de la vue 3D qui montre la mousse restante, calculée d'après le mouvement du fil et sa saignée en chaque point (selon la vitesse), avec l'écart au modèle en couleur (rouge : pas assez de matière, bleu : trop) et les écarts maxi en mm. Coupes 2 et 4 axes ; fil supposé droit.
 - Onglet « Vues en bout » : côté gauche et côté droit : bloc, profil de la pièce, trajet à couper (pointillés), trajet coupé (rouge), position du fil.
 - Position des axes en direct (avec les lettres de la machine) et étape en cours : déplacement, chauffe, coupe, retour.
 - Affichage de la machine et de la pièce au choix, mêmes vues que les autres pages.

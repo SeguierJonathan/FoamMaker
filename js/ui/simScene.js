@@ -36,6 +36,9 @@ const LINE_RENDER_ORDER = 6;
  * @property {THREE.Line[]} partLines  les deux traits de ce morceau (face gauche, face droite)
  * @property {THREE.MeshStandardMaterial} pieceMaterial
  * @property {THREE.Mesh} pieceMesh
+ * @property {THREE.Mesh} foamMesh  volume translucide du bloc
+ * @property {THREE.Group} holder  contenu du bloc (repère de la machine)
+ * @property {THREE.Mesh|null} realMesh  pièce réelle, quand elle est affichée (voir simReal.js)
  * @property {object[]} cutFrames  images de la première à la dernière image chaude
  * @property {(frame: object, w: number) => number[]} wirePoint  point du fil [x, w, hauteur] à la position w
  * @property {number} wLeft  position des tracés côté gauche, juste hors du bloc
@@ -106,6 +109,9 @@ export function buildCutScene(scene, { job, path, blockColor, pieceColor, showPi
     partLines,
     pieceMaterial: pieceMesh.material,
     pieceMesh,
+    foamMesh: foam.mesh,
+    holder,
+    realMesh: null,
     cutFrames,
     wirePoint,
     wLeft,
@@ -262,6 +268,23 @@ function createCarriageLine(path, side, w) {
 }
 
 /**
+ * Montre la pièce réelle (ou la retire avec null). La mousse et la saignée sont alors cachées : elles
+ * teinteraient ses couleurs.
+ * @param {CutScene} cutScene
+ * @param {THREE.Mesh|null} mesh
+ */
+export function showRealMesh(cutScene, mesh) {
+  if (cutScene.realMesh) {
+    cutScene.holder.remove(cutScene.realMesh);
+    cutScene.realMesh.geometry.dispose();
+  }
+  cutScene.realMesh = mesh;
+  if (mesh) cutScene.holder.add(mesh);
+  cutScene.foamMesh.visible = !mesh;
+  cutScene.kerf.visible = !mesh;
+}
+
+/**
  * Met la scène à l'instant `time` de la lecture.
  * @param {CutScene} cutScene
  * @param {object} path  trajectoire (WirePath)
@@ -287,7 +310,7 @@ function updateCurrentSegment(cutScene, pose, passed) {
   const { cutFrames, wirePoint, wLeft, wRight, part, partLines } = cutScene;
   // le fil chauffe entre l'image passed-1 et l'image passed
   const cutting = passed >= 1 && passed < cutFrames.length && cutFrames[passed].cut;
-  part.visible = cutting;
+  part.visible = cutting && !cutScene.realMesh;
   partLines.forEach((line) => {
     line.visible = cutting;
   });
@@ -318,9 +341,11 @@ function updateCurrentSegment(cutScene, pose, passed) {
  */
 function updateFreedLook(cutScene, freed) {
   const { pieceMaterial, kerf } = cutScene;
-  pieceMaterial.opacity = freed ? 1 : GHOST_PIECE_OPACITY;
-  pieceMaterial.transparent = !freed;
-  pieceMaterial.depthWrite = freed;
+  // Superposé à la pièce réelle, le modèle reste en transparence
+  const solid = freed && !cutScene.realMesh;
+  pieceMaterial.opacity = solid ? 1 : GHOST_PIECE_OPACITY;
+  pieceMaterial.transparent = !solid;
+  pieceMaterial.depthWrite = solid;
   kerf.material.transparent = freed;
   kerf.material.opacity = freed ? FREED_KERF_OPACITY : 1;
   kerf.material.depthWrite = !freed;
