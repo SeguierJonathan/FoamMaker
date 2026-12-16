@@ -2,6 +2,16 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.7.1 — 16 décembre 2026
+
+### Trajectoire du fil
+- **Petits allers-retours supprimés** : sur les pièces dont les deux bouts ont des profils différents, le fil faisait par moments de minuscules mouvements en arrière (jusqu'à 0,1 mm sur une aile, 0,5 mm sur un rond vers carré). Ils étaient dans le G-code et faisaient apparaître des pointes sur la pièce réelle. **Régénère le G-code de ces pièces.**
+- **Clés d'aile** : entre les fentes, les deux côtés avancent ensemble, au lieu de bouger par à-coups chacun leur tour. La coupe est plus régulière, et environ 10 % plus rapide sur une aile d'essai.
+- Les programmes sont plus courts, surtout pour les tronçons de fuselage.
+
+### Simulation
+- **La pièce réelle se forme pendant la lecture**, derrière le fil, au lieu d'apparaître déjà finie. À la fin de la coupe, le bloc s'efface et elle se voit entière.
+
 ## 1.7.0 — 16 décembre 2026
 
 ### Simulation

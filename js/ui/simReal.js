@@ -40,11 +40,32 @@ export function createRealMesh(real) {
     color.toArray(colors, i * 3);
   });
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.75,
     side: THREE.DoubleSide,
   }));
+  mesh.userData.real = real;
+  return mesh;
+}
+
+/**
+ * Montre la partie de la pièce réelle déjà coupée à l'instant `time` ; entière, bouts compris, une fois libérée.
+ * @param {THREE.Mesh} mesh  maillage de createRealMesh
+ */
+export function setRealProgress(mesh, time, freed) {
+  const { stripEnds, stripSize } = mesh.userData.real;
+  if (freed) {
+    mesh.geometry.setDrawRange(0, Infinity);
+    return;
+  }
+  let lo = 0, hi = stripEnds.length; // nombre de bandes finies (dichotomie)
+  while (lo < hi) {
+    const middle = (lo + hi) >> 1;
+    if (stripEnds[middle] <= time) lo = middle + 1;
+    else hi = middle;
+  }
+  mesh.geometry.setDrawRange(0, lo * stripSize);
 }
 
 /**
@@ -68,6 +89,7 @@ export function realLegend(real) {
       h('span', {}, `−${scale} mm`), h('span', {}, '0'), h('span', {}, `+${scale} mm`)),
     h('div', { class: 'rl-row' }, h('span', {}, 'Pas assez de matière (rouge)'), h('b', {}, `${mm(real.loss)} maxi`)),
     h('div', { class: 'rl-row' }, h('span', {}, 'Trop de matière (bleu)'), h('b', {}, `${mm(real.excess)} maxi`)),
+    h('p', { class: 'hint small' }, 'Elle se forme pendant la lecture ; va à la fin pour la voir entière.'),
     h('p', { class: 'hint small' }, real.bySpeed
       ? 'D’après les saignées mesurées du matériau, fil supposé droit.'
       : 'Saignée constante : ce matériau n’a pas deux vitesses mesurées, l’effet du rayonnement n’est donc pas visible.'));

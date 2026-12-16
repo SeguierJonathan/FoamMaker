@@ -100,7 +100,7 @@ export function syncSlots(A, B, slots, { entrySign, measureDeviation, timed, che
   anchors.sort((x, y) => x.a - y.a);
 
   const synced = timed('synchronisation des clés', () =>
-    syncProfiles(A, B, anchors.map((x) => ({ a: x.a, b: x.b }))));
+    syncProfiles(A, B, anchors.map((x) => ({ a: x.a, b: x.b })), { byLength: true }));
   // Les ancres des fentes sont placées exactement à l'aplomb des tubes
   const indexOfSlot = new Map();
   anchors.forEach((x, j) => {

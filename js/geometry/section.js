@@ -243,6 +243,13 @@ function simplifyOpen(pts, tol) {
 }
 
 /**
+ * Distance (mm) à partir de laquelle deux points donnent la direction du contour. Une coupe de maillage a
+ * souvent des points séparés de quelques millièmes de mm, dont la direction ne veut rien dire : s'y fier
+ * enverrait le point décalé n'importe où, et le fil ferait de petits allers-retours.
+ */
+const DIRECTION_STEP = 0.05;
+
+/**
  * Décale un contour fermé (sens trigo) vers l'extérieur de `r` mm (compensation de saignée).
  * Les points restent en correspondance un à un (indispensable pour les profils A / B).
  * r : décalage commun, ou tableau d'un décalage par point (saignée qui varie avec la vitesse).
@@ -252,14 +259,19 @@ export function offsetLoop(pts, r) {
   if (Array.isArray(r) ? r.every((v) => !v) : !r) return pts.map((p) => ({ ...p }));
   const n = pts.length;
   const dir = (i, step) => {
-    // première arête non nulle dans la direction `step`
+    // vers le premier point assez éloigné dans le sens `step` (le plus éloigné vu si le contour est minuscule)
+    let far = null, farthest = 1e-9;
     for (let k = 1; k < n; k++) {
       const j = (i + step * k + n * k) % n;
       const dx = pts[j].x - pts[i].x, dy = pts[j].y - pts[i].y;
       const l = Math.hypot(dx, dy);
-      if (l > 1e-9) return { x: (dx / l) * step, y: (dy / l) * step };
+      if (l > farthest) {
+        far = { x: (dx / l) * step, y: (dy / l) * step };
+        farthest = l;
+      }
+      if (l >= DIRECTION_STEP) return far;
     }
-    return { x: 1, y: 0 };
+    return far || { x: 1, y: 0 };
   };
   return pts.map((p, i) => {
     const a = dir(i, -1), b = dir(i, 1); // a : arrivée, b : départ (orientés dans le sens du contour)

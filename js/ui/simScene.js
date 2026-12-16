@@ -5,6 +5,7 @@
 // La forme des trajectoires (WirePath, Frame) est décrite dans js/cut/pathResult.js.
 import * as THREE from 'three';
 import { rotaryLocal } from '../cut/path.js';
+import { setRealProgress } from './simReal.js';
 import { sparMeshes } from './sparView.js';
 import { HOT_WIRE_COLOR, foamBlockMeshes } from './machineScene.js';
 
@@ -16,6 +17,7 @@ const DEFAULT_PIECE_COLOR = '#7aa2f7';
 
 const FACE_OVERHANG = 0.5;             // mm : les tracés sortent un peu du bloc pour rester visibles sur ses faces
 const FOAM_OPACITY = 0.42;             // bloc translucide : on voit la saignée à l'intérieur
+const FOAM_REAL_OPACITY = 0.15;        // bloc autour de la pièce réelle : ne pas fausser ses couleurs
 const GHOST_PIECE_OPACITY = 0.18;      // pièce pendant la coupe
 const FREED_KERF_OPACITY = 0.22;       // saignée une fois la pièce libérée
 const DASH_LENGTH = 3;                 // mm : trait et intervalle du pointillé
@@ -268,8 +270,8 @@ function createCarriageLine(path, side, w) {
 }
 
 /**
- * Montre la pièce réelle (ou la retire avec null). La mousse et la saignée sont alors cachées : elles
- * teinteraient ses couleurs.
+ * Montre la pièce réelle (ou la retire avec null). Elle remplace la surface de la saignée, et se forme
+ * avec la lecture (updateCutScene).
  * @param {CutScene} cutScene
  * @param {THREE.Mesh|null} mesh
  */
@@ -280,7 +282,7 @@ export function showRealMesh(cutScene, mesh) {
   }
   cutScene.realMesh = mesh;
   if (mesh) cutScene.holder.add(mesh);
-  cutScene.foamMesh.visible = !mesh;
+  cutScene.foamMesh.material.opacity = mesh ? FOAM_REAL_OPACITY : FOAM_OPACITY;
   cutScene.kerf.visible = !mesh;
 }
 
@@ -301,7 +303,10 @@ export function updateCutScene(cutScene, path, pose, time) {
     done.line.geometry.setDrawRange(0, Math.max(0, Math.min(done.length, passed - done.start)));
   }
   updateCurrentSegment(cutScene, pose, passed);
-  updateFreedLook(cutScene, time >= path.frames[path.cutEnd].t - FREED_TIME_TOLERANCE);
+  const freed = time >= path.frames[path.cutEnd].t - FREED_TIME_TOLERANCE;
+  updateFreedLook(cutScene, freed);
+  if (cutScene.realMesh) setRealProgress(cutScene.realMesh, time, freed);
+  cutScene.foamMesh.visible = !(cutScene.realMesh && freed); // libérée, la pièce se voit seule
   return passed;
 }
 

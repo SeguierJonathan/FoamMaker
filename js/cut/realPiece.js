@@ -30,7 +30,7 @@ const CORNER = (8 * Math.PI) / 180;
 const FAN_STEP = (12 * Math.PI) / 180;
 /** Colonnes ajoutées sur un long segment : une par `SEGMENT_STEP` mm, `SEGMENT_MAX` au plus. */
 const SEGMENT_STEP = 1;
-const SEGMENT_MAX = 6;
+const SEGMENT_MAX = 30;
 /**
  * La saignée suit la vitesse moyenne du fil sur cette distance de coupe (mm), avant et après chaque
  * point : la mousse ne réagit pas à un à-coup plus court.
@@ -50,6 +50,9 @@ const cache = new WeakMap();
  * @typedef {object} RealPiece
  * @property {Float32Array} positions  sommets dans le repère de la vue (x, le long du fil, hauteur)
  * @property {Uint32Array} indices
+ * @property {Float64Array} stripEnds  les triangles sont rangés par bandes (d'un bout à l'autre du fil), dans
+ *           l'ordre de la coupe : instant (s) où chaque bande est finie. Les bouts de la pièce viennent après.
+ * @property {number} stripSize  nombre d'indices par bande
  * @property {Float32Array} deviation  écart au modèle de chaque sommet (mm) : positif = trop de mousse,
  *           négatif = trop enlevé ; NaN dans les fentes et trous de clé d'aile (voulus)
  * @property {number} excess  plus grand surplus (mm)
@@ -114,7 +117,9 @@ function buildRealPiece(job, path) {
   }
   const sorted = Array.from(deviation, Math.abs).filter((v) => v >= 0).sort((a, b) => a - b);
   return {
-    ...closedSurface(positions, deviation, { outlines, side: wall.side, place }),
+    ...closedSurface(positions, deviation, {
+      outlines, side: wall.side, place, times: columnTimes(wire, wall, columns),
+    }),
     excess,
     loss,
     typical: sorted.length ? sorted[Math.floor((sorted.length - 1) * 0.98)] : 0,
@@ -405,6 +410,17 @@ function lastSolid(solid, gone, melted) {
   return at(lo);
 }
 
+/** Instant (s) où le fil passe devant chaque colonne. */
+function columnTimes(wire, { points }, columns) {
+  const passage = (i) => wire[points[i].at[0]].t;
+  return columns.map(({ i, along }) => {
+    if (!along) return passage(i);
+    const { at } = points[0];
+    const next = i + 1 < points.length ? passage(i + 1) : wire[at[at.length - 1]].t;
+    return passage(i) + (next - passage(i)) * along;
+  });
+}
+
 // ---------------------------------------------------------------- écart au modèle
 
 /**
@@ -454,14 +470,18 @@ function compareToModel(outline, columns, model) {
  * @param {object} o
  * @param {Array} o.outlines  contour de chaque tranche
  * @param {1|-1} o.side  +1 si les contours sont dans le sens trigo
+ * @param {number[]} o.times  instant de passage du fil devant chaque colonne
  * @param {Function} o.place  (point d'une tranche, numéro de la tranche) -> position dans la vue
  */
-function closedSurface(positions, deviation, { outlines, side, place }) {
+function closedSurface(positions, deviation, { outlines, side, place, times }) {
   const n = outlines[0].length;
   const indices = [];
   const triangle = (a, b, c, direct) => indices.push(a, direct ? b : c, direct ? c : b);
-  for (let j = 0; j + 1 < outlines.length; j++) {
-    for (let i = 0; i < n; i++) {
+  // Une bande par couple de colonnes voisines, dans l'ordre où le fil les coupe
+  const stripEnd = (i) => Math.max(times[i], times[(i + 1) % n]);
+  const strips = times.map((_, i) => i).sort((p, q) => stripEnd(p) - stripEnd(q));
+  for (const i of strips) {
+    for (let j = 0; j + 1 < outlines.length; j++) {
       const a = j * n + i, b = j * n + ((i + 1) % n);
       triangle(a, b, a + n, side < 0);
       triangle(b, b + n, a + n, side < 0);
@@ -483,7 +503,13 @@ function closedSurface(positions, deviation, { outlines, side, place }) {
   all.set(capPositions, positions.length);
   const allDeviation = new Float32Array(all.length / 3).fill(NaN);
   allDeviation.set(deviation);
-  return { positions: all, indices: Uint32Array.from(indices), deviation: allDeviation };
+  return {
+    positions: all,
+    indices: Uint32Array.from(indices),
+    deviation: allDeviation,
+    stripEnds: Float64Array.from(strips, stripEnd),
+    stripSize: (outlines.length - 1) * 6,
+  };
 }
 
 /**

@@ -250,6 +250,8 @@ cutScenario('rond vers carré, saignée selon la vitesse', piece('Tronçon', fus
   cutScenario('rond vers carré, points croisés', piece('Tronçon', fuselage, { sync: [corner(1, 1), { a: corner(-1, 1).a, b: corner(-1, -1).b }, { a: corner(-1, -1).a, b: corner(-1, 1).b }, corner(1, -1)] }));
 }
 
+// Profils dont les points ne se correspondent pas : la coupe des bouts a des points presque confondus
+cutScenario('aile à deux profils différents', piece('Aile', loft(naca(200, { n: 30 }), naca(90, { n: 45, t: 0.09 }), 400, { sweep: 40 })));
 cutScenario('sphère (silhouette)', piece('Sphère', ball));
 cutScenario('sphère, mode profils imposé', piece('Sphère', ball, { cut: { path: { mode: 'profiles' } } }));
 

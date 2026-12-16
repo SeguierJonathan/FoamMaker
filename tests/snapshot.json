@@ -27,10 +27,10 @@
       550.5,
       9.5
     ],
-    "framesHash": "309514751785",
-    "gcodeLines": 268,
-    "gcodeHash": "b6aefe66de66",
-    "real": "trop de mousse 0 mm, trop enlevé 0 mm, courant 0 mm, volume 1200 cm³ (modèle 1200)"
+    "framesHash": "f8fa8632a44a",
+    "gcodeLines": 260,
+    "gcodeHash": "28d155f434a4",
+    "real": "trop de mousse 0 mm, trop enlevé 0 mm, courant 0 mm, volume 1200.1 cm³ (modèle 1200)"
   },
   "aile effilée": {
     "block": "390 350 -5 610 850 39.319",
@@ -40,8 +40,8 @@
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [],
     "frames": 1322,
-    "length": 532.2795,
-    "duration": 147.8165,
+    "length": 531.9882,
+    "duration": 147.7458,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -55,14 +55,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      622.06,
-      15.2294,
-      530.6021,
-      14.2864
+      622.1214,
+      15.2167,
+      530.6171,
+      14.2833
     ],
-    "framesHash": "9abe4e49d92d",
-    "gcodeLines": 548,
-    "gcodeHash": "3d91b76ef7a1",
+    "framesHash": "225732ca2f39",
+    "gcodeLines": 525,
+    "gcodeHash": "903e242f8509",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, entrée par l’arrière": {
@@ -73,8 +73,8 @@
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [],
     "frames": 1324,
-    "length": 530.2753,
-    "duration": 178.5805,
+    "length": 530.0055,
+    "duration": 178.5265,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -88,14 +88,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      375.8702,
-      19.761,
-      468.7267,
-      15.3492
+      375.8476,
+      19.7435,
+      468.7315,
+      15.3529
     ],
-    "framesHash": "c9cd96d1eaa4",
-    "gcodeLines": 550,
-    "gcodeHash": "84eaea45853b",
+    "framesHash": "5e296c0c54d5",
+    "gcodeLines": 527,
+    "gcodeHash": "337e60464960",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, bloc fendu": {
@@ -108,8 +108,8 @@
       "ok: Bloc fendu au bord de fuite : le fil traverse jusqu’à la face arrière du bloc puis revient, les dépouilles du dessus et du dessous sont séparées."
     ],
     "frames": 1324,
-    "length": 639.2779,
-    "duration": 169.2162,
+    "length": 638.9866,
+    "duration": 169.1454,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -123,14 +123,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      616.7131,
+      616.6997,
       13.3846,
-      605.3635,
+      605.4388,
       13.3845
     ],
-    "framesHash": "0f86d50a6c20",
-    "gcodeLines": 550,
-    "gcodeHash": "db7ac91f854e",
+    "framesHash": "3ac3bf3d1754",
+    "gcodeLines": 527,
+    "gcodeHash": "ebee6436ce4a",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, bloc fendu par l’arrière": {
@@ -143,8 +143,8 @@
       "ok: Bloc fendu au bord d’attaque : le fil traverse jusqu’à la face avant du bloc puis revient, les dépouilles du dessus et du dessous sont séparées."
     ],
     "frames": 1326,
-    "length": 659.2779,
-    "duration": 205.381,
+    "length": 658.9866,
+    "duration": 205.3227,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -158,14 +158,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      383.4326,
-      13.4296,
-      394.5765,
-      13.6062
+      383.4454,
+      13.4811,
+      394.5015,
+      13.4812
     ],
-    "framesHash": "04dd8955f08b",
-    "gcodeLines": 552,
-    "gcodeHash": "514746c638c8",
+    "framesHash": "30bf83afb306",
+    "gcodeLines": 529,
+    "gcodeHash": "785d315c7eb4",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile sur machine 2 axes": {
@@ -178,8 +178,8 @@
       "error: Les deux bouts de la pièce ont des profils différents : il faut une machine 4 axes (ou le mode silhouette)."
     ],
     "frames": 1322,
-    "length": 532.2795,
-    "duration": 147.8165,
+    "length": 531.9882,
+    "duration": 147.7458,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -193,14 +193,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      622.06,
-      15.2294,
-      530.6021,
-      14.2864
+      622.1214,
+      15.2167,
+      530.6171,
+      14.2833
     ],
-    "framesHash": "9abe4e49d92d",
-    "gcodeLines": 540,
-    "gcodeHash": "8f03ac26e361",
+    "framesHash": "225732ca2f39",
+    "gcodeLines": 525,
+    "gcodeHash": "e912f4e51312",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, mode silhouette imposé": {
@@ -231,7 +231,7 @@
     "framesHash": "c368b90e977e",
     "gcodeLines": 597,
     "gcodeHash": "01f9f3055c8f",
-    "real": "trop de mousse 39.96 mm, trop enlevé 0.42 mm, courant 30.52 mm, volume 1634.1 cm³ (modèle 1067.1)"
+    "real": "trop de mousse 39.96 mm, trop enlevé 0.42 mm, courant 30.45 mm, volume 1634.1 cm³ (modèle 1067.1)"
   },
   "aile retournée, tournée de 180°": {
     "block": "390 350 -5 610 850 39.319",
@@ -241,8 +241,8 @@
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [],
     "frames": 1286,
-    "length": 532.7289,
-    "duration": 148.6347,
+    "length": 531.9882,
+    "duration": 148.4815,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -256,14 +256,14 @@
       4.573
     ],
     "poseAtHalf": [
-      531.3401,
-      21.391,
-      625.1972,
-      21.5572
+      531.342,
+      21.3908,
+      625.2048,
+      21.5566
     ],
-    "framesHash": "b95a8f8aeb70",
-    "gcodeLines": 548,
-    "gcodeHash": "d2b4307a695d",
+    "framesHash": "9b0b2926c888",
+    "gcodeLines": 525,
+    "gcodeHash": "0c78f126cb7c",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, saignée selon la vitesse": {
@@ -276,8 +276,8 @@
       "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,16 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,16 mm en moyenne (150 mm/min)."
     ],
     "frames": 1322,
-    "length": 532.4307,
-    "duration": 169.1356,
+    "length": 531.8489,
+    "duration": 168.9919,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
@@ -294,15 +294,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      623.1899,
-      14.7676,
-      530.9371,
-      14.4238
+      623.3549,
+      14.7337,
+      530.9783,
+      14.4153
     ],
-    "framesHash": "2e1673840ad2",
-    "gcodeLines": 547,
-    "gcodeHash": "278b6d562068",
-    "real": "trop de mousse 0.13 mm, trop enlevé 0.25 mm, courant 0.04 mm, volume 1069.5 cm³ (modèle 1067.1)"
+    "framesHash": "db52285ff546",
+    "gcodeLines": 525,
+    "gcodeHash": "bd409d80d7e7",
+    "real": "trop de mousse 0.13 mm, trop enlevé 0.25 mm, courant 0.04 mm, volume 1069.6 cm³ (modèle 1067.1)"
   },
   "aile, saignée à quatre mesures": {
     "block": "390 350 -5 610 850 39.319",
@@ -314,8 +314,8 @@
       "ok: Saignée selon la vitesse de chaque côté : de 0,85 à 1,25 mm. Côté chariot XY : 0,85 mm en moyenne (220 mm/min) ; côté chariot UV : 1,25 mm en moyenne (132 mm/min)."
     ],
     "frames": 1322,
-    "length": 532.7531,
-    "duration": 186.6487,
+    "length": 532.1078,
+    "duration": 186.4685,
     "feed": 220,
     "kerf": 0.845,
     "kerfRange": [
@@ -332,15 +332,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      623.9765,
-      14.6124,
-      531.1466,
-      14.4423
+      624.1515,
+      14.5761,
+      531.1898,
+      14.4334
     ],
-    "framesHash": "7d980cd699db",
-    "gcodeLines": 549,
-    "gcodeHash": "4752db9b5d6d",
-    "real": "trop de mousse 0.14 mm, trop enlevé 0.29 mm, courant 0.04 mm, volume 1069.4 cm³ (modèle 1067.1)"
+    "framesHash": "0f92a102ecc5",
+    "gcodeLines": 525,
+    "gcodeHash": "66fcf5f9366a",
+    "real": "trop de mousse 0.14 mm, trop enlevé 0.29 mm, courant 0.05 mm, volume 1069.5 cm³ (modèle 1067.1)"
   },
   "aile, saignée extrapolée": {
     "block": "390 350 -5 610 850 39.319",
@@ -353,8 +353,8 @@
       "warn: Un côté de la pièce avance à 150 mm/min en moyenne, moins vite que ta mesure de saignée la plus lente (200 mm/min) : sa saignée est extrapolée. Ajoute une mesure à cette vitesse dans le matériau pour plus de précision."
     ],
     "frames": 1322,
-    "length": 532.2588,
-    "duration": 169.0943,
+    "length": 531.7362,
+    "duration": 168.9649,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
@@ -371,15 +371,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      623.0938,
-      14.8072,
-      530.9025,
-      14.3828
+      623.2532,
+      14.7744,
+      530.9423,
+      14.3746
     ],
-    "framesHash": "3f1b9efc49c7",
-    "gcodeLines": 545,
-    "gcodeHash": "b0d4affd03a2",
-    "real": "trop de mousse 0.09 mm, trop enlevé 0.24 mm, courant 0.02 mm, volume 1066.6 cm³ (modèle 1067.1)"
+    "framesHash": "b47b21f9d442",
+    "gcodeLines": 525,
+    "gcodeHash": "c2d314a01bea",
+    "real": "trop de mousse 0.09 mm, trop enlevé 0.24 mm, courant 0.02 mm, volume 1066.7 cm³ (modèle 1067.1)"
   },
   "aile, bloc manuel et placement": {
     "block": "120 60 -5 380 580 55",
@@ -391,8 +391,8 @@
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [],
     "frames": 1322,
-    "length": 582.2795,
-    "duration": 131.1206,
+    "length": 581.9882,
+    "duration": 131.0458,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -406,14 +406,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      355.7198,
-      18.0093,
-      264.2619,
-      17.0664
+      355.7704,
+      17.9989,
+      264.2661,
+      17.0655
     ],
-    "framesHash": "c3aa671cb680",
-    "gcodeLines": 546,
-    "gcodeHash": "d7e299ce3b3c",
+    "framesHash": "d3afc396d6f9",
+    "gcodeLines": 522,
+    "gcodeHash": "01729ba56209",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, marges du bloc": {
@@ -424,8 +424,8 @@
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [],
     "frames": 1322,
-    "length": 562.2795,
-    "duration": 152.8165,
+    "length": 561.9882,
+    "duration": 152.7458,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -439,14 +439,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      622.06,
-      20.2294,
-      530.6021,
-      19.2864
+      622.1214,
+      20.2167,
+      530.6171,
+      19.2833
     ],
-    "framesHash": "0f0668b28676",
-    "gcodeLines": 548,
-    "gcodeHash": "cda81a9361d8",
+    "framesHash": "76cfb77a4dda",
+    "gcodeLines": 525,
+    "gcodeHash": "c84f5910c66e",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0 mm, volume 1067.1 cm³ (modèle 1067.1)"
   },
   "aile, clé ronde par l’intrados": {
@@ -459,14 +459,14 @@
       "warn: Clé d’aile 1 : il ne reste que 1,4 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
       "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,13 mm au plus)."
     ],
-    "frames": 2016,
-    "length": 649.0235,
-    "duration": 171.1653,
+    "frames": 2673,
+    "length": 567.6722,
+    "duration": 154.8826,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
     "cuts": [
-      "3 2013"
+      "3 2670"
     ],
     "holes": 1,
     "synced": 0,
@@ -475,15 +475,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      587.2558,
-      9.9681,
-      513.1817,
-      11.6297
+      615.7207,
+      12.0366,
+      527.5663,
+      12.6414
     ],
-    "framesHash": "da0854cb1762",
-    "gcodeLines": 1076,
-    "gcodeHash": "a3d8d890d4f7",
-    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0.11 mm, volume 1047.3 cm³ (modèle 1067.1)"
+    "framesHash": "f12d61b1aea4",
+    "gcodeLines": 1023,
+    "gcodeHash": "9d70396b113b",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.16 mm, courant 0.11 mm, volume 1047.2 cm³ (modèle 1067.1)"
   },
   "aile, clé ronde par l’extrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -495,14 +495,14 @@
       "warn: Clé d’aile 1 : il ne reste que 1,4 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
       "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,29 mm au plus)."
     ],
-    "frames": 2018,
-    "length": 654.4647,
-    "duration": 172.2536,
+    "frames": 2673,
+    "length": 567.672,
+    "duration": 154.8825,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
     "cuts": [
-      "3 2015"
+      "3 2670"
     ],
     "holes": 1,
     "synced": 0,
@@ -511,15 +511,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      577.6422,
-      23.3129,
-      508.2965,
-      17.9665
+      601.225,
+      19.2674,
+      521.3007,
+      16.0264
     ],
-    "framesHash": "2d2ab255aa58",
-    "gcodeLines": 1087,
-    "gcodeHash": "4714d9fdc1ed",
-    "real": "trop de mousse 0.01 mm, trop enlevé 0.29 mm, courant 0.22 mm, volume 1045.9 cm³ (modèle 1067.1)"
+    "framesHash": "450600d0d174",
+    "gcodeLines": 1017,
+    "gcodeHash": "7fc4efdaa2ff",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.29 mm, courant 0.22 mm, volume 1046 cm³ (modèle 1067.1)"
   },
   "aile, clé carrée par l’intrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -531,14 +531,14 @@
       "warn: Clé d’aile 1 : il ne reste que 1,5 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
       "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,13 mm au plus)."
     ],
-    "frames": 1985,
-    "length": 650.3354,
-    "duration": 171.4277,
+    "frames": 2642,
+    "length": 568.9842,
+    "duration": 155.145,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
     "cuts": [
-      "3 1982"
+      "3 2639"
     ],
     "holes": 1,
     "synced": 0,
@@ -547,15 +547,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      586.7077,
-      9.9296,
-      513.057,
-      11.6215
+      614.9371,
+      11.9773,
+      527.2266,
+      12.6164
     ],
-    "framesHash": "0e1fcb458b1a",
-    "gcodeLines": 1045,
-    "gcodeHash": "a535b7e3af99",
-    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0.11 mm, volume 1048.7 cm³ (modèle 1067.1)"
+    "framesHash": "7d5c23e40cdf",
+    "gcodeLines": 992,
+    "gcodeHash": "17227e244490",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.16 mm, courant 0.11 mm, volume 1048.7 cm³ (modèle 1067.1)"
   },
   "aile, clé carrée par l’extrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -567,14 +567,14 @@
       "warn: Clé d’aile 1 : il ne reste que 1,5 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
       "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,29 mm au plus)."
     ],
-    "frames": 1987,
-    "length": 655.7767,
-    "duration": 172.516,
+    "frames": 2642,
+    "length": 568.984,
+    "duration": 155.1449,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
     "cuts": [
-      "3 1984"
+      "3 2639"
     ],
     "holes": 1,
     "synced": 0,
@@ -583,14 +583,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      576.54,
-      23.4821,
-      508.7503,
-      17.8969
+      600.4517,
+      19.4077,
+      520.9649,
+      16.0824
     ],
-    "framesHash": "97d135dd18d2",
-    "gcodeLines": 1056,
-    "gcodeHash": "235267ceba16",
+    "framesHash": "d72108dcf1fc",
+    "gcodeLines": 986,
+    "gcodeHash": "cd96b3678f39",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.29 mm, courant 0.22 mm, volume 1047.4 cm³ (modèle 1067.1)"
   },
   "aile, clé rectangulaire par l’intrados": {
@@ -603,14 +603,14 @@
       "warn: Clé d’aile 1 : il ne reste que 0,9 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
       "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,13 mm au plus)."
     ],
-    "frames": 1985,
-    "length": 664.3354,
-    "duration": 174.2277,
+    "frames": 2642,
+    "length": 582.9842,
+    "duration": 157.945,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
     "cuts": [
-      "3 1982"
+      "3 2639"
     ],
     "holes": 1,
     "synced": 0,
@@ -619,15 +619,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      579.738,
-      9.4434,
-      510.7822,
-      11.4718
+      606.5747,
+      11.3562,
+      523.6008,
+      12.3521
     ],
-    "framesHash": "f28d89de6cc9",
-    "gcodeLines": 1045,
-    "gcodeHash": "19e9aeb3549a",
-    "real": "trop de mousse 0.01 mm, trop enlevé 0.15 mm, courant 0.11 mm, volume 1031.3 cm³ (modèle 1067.1)"
+    "framesHash": "672622b00865",
+    "gcodeLines": 992,
+    "gcodeHash": "17e9785b5690",
+    "real": "trop de mousse 0.01 mm, trop enlevé 0.16 mm, courant 0.11 mm, volume 1031.2 cm³ (modèle 1067.1)"
   },
   "aile, clé rectangulaire par l’extrados": {
     "block": "390 350 -5 610 850 39.319",
@@ -639,14 +639,14 @@
       "warn: Clé d’aile 1 : il ne reste que 0,9 mm de mousse autour du trou côté droit (au moins 2 mm conseillés).",
       "ok: Clés d’aile : fentes synchronisées sur les deux profils (écart de surface 0,29 mm au plus)."
     ],
-    "frames": 1987,
-    "length": 669.7767,
-    "duration": 175.316,
+    "frames": 2642,
+    "length": 582.984,
+    "duration": 157.9449,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
     "cuts": [
-      "3 1984"
+      "3 2639"
     ],
     "holes": 1,
     "synced": 0,
@@ -655,14 +655,14 @@
       -4.573
     ],
     "poseAtHalf": [
-      573.5254,
-      23.9742,
-      504.8173,
-      18.4094
+      592.1949,
+      20.8769,
+      517.3783,
+      16.6623
     ],
-    "framesHash": "ccd448bcd692",
-    "gcodeLines": 1056,
-    "gcodeHash": "14203690d15b",
+    "framesHash": "5629d6aa469f",
+    "gcodeLines": 986,
+    "gcodeHash": "60a908eae2f6",
     "real": "trop de mousse 0.01 mm, trop enlevé 0.29 mm, courant 0.22 mm, volume 1029.9 cm³ (modèle 1067.1)"
   },
   "aile en flèche": {
@@ -673,8 +673,8 @@
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [],
     "frames": 1322,
-    "length": 1052.2275,
-    "duration": 240.8061,
+    "length": 1051.9362,
+    "duration": 240.7354,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -688,14 +688,14 @@
       23.7453
     ],
     "poseAtHalf": [
-      330.1224,
-      15.2294,
-      862.5397,
-      14.2864
+      330.1838,
+      15.2167,
+      862.5547,
+      14.2833
     ],
-    "framesHash": "92614205851e",
-    "gcodeLines": 548,
-    "gcodeHash": "6fd496bbf692",
+    "framesHash": "77a9e8ded45f",
+    "gcodeLines": 525,
+    "gcodeHash": "0e48bdb8b732",
     "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée de 15,5°": {
@@ -708,8 +708,8 @@
       "ok: Aile tournée de 15,5° à plat sur la table : le bord d’attaque fait 15,5° avec la perpendiculaire au fil (31° sans rotation). La mousse est coupée jusqu’aux bouts du bloc : recoupe les extrémités le long des nervures."
     ],
     "frames": 1322,
-    "length": 748.7257,
-    "duration": 190.4451,
+    "length": 748.4416,
+    "duration": 190.3758,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -723,14 +723,14 @@
       23.7453
     ],
     "poseAtHalf": [
-      500.1362,
-      15.2122,
-      677.8922,
-      14.3409
+      500.1921,
+      15.1998,
+      677.9086,
+      14.3373
     ],
-    "framesHash": "1ecb600494be",
-    "gcodeLines": 542,
-    "gcodeHash": "c8ef1befc88f",
+    "framesHash": "f6e7f7318a6c",
+    "gcodeLines": 524,
+    "gcodeHash": "f59b90db62d6",
     "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée de 31°": {
@@ -743,8 +743,8 @@
       "ok: Aile tournée de 31° à plat sur la table : le bord d’attaque fait 0° avec la perpendiculaire au fil (31° sans rotation). La mousse est coupée jusqu’aux bouts du bloc : recoupe les extrémités le long des nervures."
     ],
     "frames": 1322,
-    "length": 396.4125,
-    "duration": 133.4084,
+    "length": 396.1673,
+    "duration": 133.3439,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -758,14 +758,14 @@
       23.7453
     ],
     "poseAtHalf": [
-      628.9001,
-      15.228,
-      479.9841,
-      14.3595
+      628.9566,
+      15.2154,
+      480.0013,
+      14.3557
     ],
-    "framesHash": "240ba9adc1e7",
-    "gcodeLines": 542,
-    "gcodeHash": "7e7b8941a82d",
+    "framesHash": "e565db36aa9c",
+    "gcodeLines": 523,
+    "gcodeHash": "747c7b7b83f9",
     "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée, avec clé": {
@@ -779,8 +779,8 @@
       "ok: Aile tournée de 20° à plat sur la table : le bord d’attaque fait 11° avec la perpendiculaire au fil (31° sans rotation). La mousse est coupée jusqu’aux bouts du bloc : recoupe les extrémités le long des nervures."
     ],
     "frames": 1322,
-    "length": 650.083,
-    "duration": 174.9932,
+    "length": 649.8035,
+    "duration": 174.9243,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -794,14 +794,14 @@
       23.7453
     ],
     "poseAtHalf": [
-      547.0835,
-      15.2136,
-      629.4374,
-      14.3496
+      547.1391,
+      15.2011,
+      629.4541,
+      14.3459
     ],
-    "framesHash": "cdf4595aeb4f",
-    "gcodeLines": 542,
-    "gcodeHash": "da4be038fe42",
+    "framesHash": "ffc7646a1750",
+    "gcodeLines": 523,
+    "gcodeHash": "5f4244adea74",
     "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
   "aile en flèche tournée, silhouette": {
@@ -834,7 +834,7 @@
     "framesHash": "35208dfd7e94",
     "gcodeLines": 475,
     "gcodeHash": "1cf6679f8ba9",
-    "real": "trop de mousse 223.47 mm, trop enlevé 0.53 mm, courant 189.39 mm, volume 2215.7 cm³ (modèle 1067.1)"
+    "real": "trop de mousse 223.47 mm, trop enlevé 0.53 mm, courant 189.14 mm, volume 2215.7 cm³ (modèle 1067.1)"
   },
   "rond vers carré": {
     "block": "440 450 -5 560 750 115",
@@ -846,8 +846,8 @@
       "error: Un chariot doit descendre à Y = -46,2 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
     ],
     "frames": 1125,
-    "length": 548.1644,
-    "duration": 166.0802,
+    "length": 460.603,
+    "duration": 148.6929,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -861,15 +861,15 @@
       1.9085
     ],
     "poseAtHalf": [
-      548.833,
-      117.4287,
-      535.4136,
-      17.9137
+      542.6185,
+      117.3752,
+      539.2292,
+      28.2778
     ],
-    "framesHash": "886815f79121",
-    "gcodeLines": 979,
-    "gcodeHash": "d0e283649522",
-    "real": "trop de mousse 1.02 mm, trop enlevé 0.45 mm, courant 1 mm, volume 2074.4 cm³ (modèle 2074)"
+    "framesHash": "603dbf1a41c9",
+    "gcodeLines": 318,
+    "gcodeHash": "6f3592f14b1a",
+    "real": "trop de mousse 0.31 mm, trop enlevé 0.47 mm, courant 0.21 mm, volume 2072.3 cm³ (modèle 2074)"
   },
   "rond vers carré, saignée selon la vitesse": {
     "block": "440 450 -5 560 750 115",
@@ -879,11 +879,11 @@
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [
       "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,37 mm. Côté chariot XY : 0,97 mm en moyenne (198 mm/min) ; côté chariot UV : 1,01 mm en moyenne (201 mm/min).",
-      "error: Un chariot doit descendre à Y = -46,2 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+      "error: Un chariot doit descendre à Y = -46,6 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
     ],
     "frames": 1125,
-    "length": 571.6676,
-    "duration": 193.6566,
+    "length": 460.0911,
+    "duration": 167.0177,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
@@ -900,15 +900,15 @@
       1.9085
     ],
     "poseAtHalf": [
-      554.6288,
-      118.1485,
-      531.8642,
-      4.9973
+      543.5933,
+      117.5438,
+      538.4844,
+      26.9076
     ],
-    "framesHash": "3fe560594180",
-    "gcodeLines": 972,
-    "gcodeHash": "994a49df8ff9",
-    "real": "trop de mousse 1.38 mm, trop enlevé 0.53 mm, courant 0.96 mm, volume 2071 cm³ (modèle 2074)"
+    "framesHash": "ac23e42ecfb3",
+    "gcodeLines": 325,
+    "gcodeHash": "9beacad5c745",
+    "real": "trop de mousse 0.26 mm, trop enlevé 0.56 mm, courant 0.25 mm, volume 2072.4 cm³ (modèle 2074)"
   },
   "rond vers carré, 4 points de synchronisation": {
     "block": "440 450 -5 560 750 115",
@@ -922,8 +922,8 @@
       "error: Un chariot doit descendre à Y = -10,5 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
     ],
     "frames": 2246,
-    "length": 596.5444,
-    "duration": 169.8842,
+    "length": 383.0984,
+    "duration": 127.12,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -937,15 +937,15 @@
       1.9085
     ],
     "poseAtHalf": [
-      563.7498,
-      46.8332,
-      526.5518,
-      46.442
+      564.8707,
+      59.8536,
+      525.8781,
+      60.0703
     ],
-    "framesHash": "9323e6803917",
-    "gcodeLines": 1767,
-    "gcodeHash": "516f4723ce67",
-    "real": "trop de mousse 6.18 mm, trop enlevé 2.38 mm, courant 4.28 mm, volume 2143 cm³ (modèle 2074)"
+    "framesHash": "496e39980453",
+    "gcodeLines": 438,
+    "gcodeHash": "ed1848728b01",
+    "real": "trop de mousse 6.24 mm, trop enlevé 2.38 mm, courant 4.44 mm, volume 2144.4 cm³ (modèle 2074)"
   },
   "rond vers carré, points croisés": {
     "block": "440 450 -5 560 750 115",
@@ -958,8 +958,8 @@
       "error: Un chariot doit descendre à Y = -46,2 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
     ],
     "frames": 1125,
-    "length": 548.1644,
-    "duration": 166.0802,
+    "length": 460.603,
+    "duration": 148.6929,
     "feed": 300,
     "kerf": 1,
     "kerfRange": null,
@@ -973,15 +973,50 @@
       1.9085
     ],
     "poseAtHalf": [
-      548.833,
-      117.4287,
-      535.4136,
-      17.9137
+      542.6185,
+      117.3752,
+      539.2292,
+      28.2778
     ],
-    "framesHash": "886815f79121",
-    "gcodeLines": 979,
-    "gcodeHash": "d0e283649522",
-    "real": "trop de mousse 1.02 mm, trop enlevé 0.45 mm, courant 1 mm, volume 2074.4 cm³ (modèle 2074)"
+    "framesHash": "603dbf1a41c9",
+    "gcodeLines": 318,
+    "gcodeHash": "6f3592f14b1a",
+    "real": "trop de mousse 0.31 mm, trop enlevé 0.47 mm, courant 0.21 mm, volume 2072.3 cm³ (modèle 2074)"
+  },
+  "aile à deux profils différents": {
+    "block": "390 400 -5 610 800 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "error: Un chariot doit descendre à Y = -1,5 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+    ],
+    "frames": 1390,
+    "length": 531.8847,
+    "duration": 147.7249,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 1387"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      5.7092,
+      -9.9238
+    ],
+    "poseAtHalf": [
+      662.8503,
+      15.5535,
+      460.5671,
+      13.7292
+    ],
+    "framesHash": "8a14fca869cb",
+    "gcodeLines": 555,
+    "gcodeHash": "65009c9bef67",
+    "real": "trop de mousse 0.05 mm, trop enlevé 0.26 mm, courant 0.01 mm, volume 672.3 cm³ (modèle 672.3)"
   },
   "sphère (silhouette)": {
     "block": "430 540 -5 570 660 135",
@@ -1011,7 +1046,7 @@
     "framesHash": "770e311e750d",
     "gcodeLines": 399,
     "gcodeHash": "5d4f8a09fb51",
-    "real": "trop de mousse 59.56 mm, trop enlevé 0.04 mm, courant 59.38 mm, volume 1353.6 cm³ (modèle 896.3)"
+    "real": "trop de mousse 59.56 mm, trop enlevé 0.04 mm, courant 59.39 mm, volume 1353.6 cm³ (modèle 896.3)"
   },
   "sphère, mode profils imposé": {
     "block": "430 540 -5 570 660 135",
@@ -1043,9 +1078,9 @@
       497.7941,
       65
     ],
-    "framesHash": "bd0efbeefe38",
-    "gcodeLines": 102,
-    "gcodeHash": "9caaed7b3045",
+    "framesHash": "b60102664f8a",
+    "gcodeLines": 118,
+    "gcodeHash": "6eb0fbd8c8a7",
     "real": "trop de mousse 0.01 mm, trop enlevé 59.54 mm, courant 59.37 mm, volume 0.1 cm³ (modèle 896.3)"
   },
   "tournage, deux passes": {
@@ -1203,7 +1238,7 @@
   "outils : calcul du fil": "{\"R\":12.4495,\"V\":18.6742,\"P\":28.0113,\"duty\":null,\"perMeter\":35.0141}",
   "géométrie : coupes et silhouette": {
     "section": "636 points, 1249b4bb9511",
-    "offset": "636 points, 5f92af8822fe",
+    "offset": "636 points, f6af1367793c",
     "silhouette": "327 points, 405b10ce01ff"
   },
   "géométrie : séparations": {
