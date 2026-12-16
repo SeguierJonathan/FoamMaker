@@ -33,7 +33,38 @@ import { createSidePanel } from './simSide.js';
 const PLAYBACK_SPEEDS = [1, 5, 10, 25, 50, 100];   // accélérations proposées (× temps réel)
 const DEFAULT_SPEED = 10;
 const SLIDER_STEPS = 1000;                         // le curseur de lecture va de 0 à 1000
+/** Bouton pas à pas maintenu : attente avant de défiler, puis temps entre deux lignes (ms). */
+const HOLD_DELAY = 400;
+const HOLD_INTERVAL = 50;
 const ARROW_KEYS = /^Arrow(Up|Down|Left|Right)$/;
+
+/** Lance `action` à l'appui sur le bouton, puis en continu tant qu'il reste appuyé. */
+function repeatWhileHeld(button, action) {
+  let timer = 0;
+  const stop = () => {
+    clearTimeout(timer);
+    timer = 0;
+  };
+  const repeat = () => {
+    action();
+    timer = setTimeout(repeat, HOLD_INTERVAL);
+  };
+  button.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    stop();
+    button.setPointerCapture(event.pointerId); // le relâchement est reçu même hors du bouton
+    action();
+    timer = setTimeout(repeat, HOLD_DELAY);
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, stop);
+  window.addEventListener('blur', stop);
+  // Appui long au doigt : pas de menu du navigateur
+  button.addEventListener('contextmenu', (event) => event.preventDefault());
+  // Clic au clavier (detail 0) ; celui de la souris est déjà traité à l'appui
+  button.addEventListener('click', (event) => {
+    if (event.detail === 0) action();
+  });
+}
 
 /**
  * Crée la page.
@@ -234,8 +265,8 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     const nextLine = h('button', { class: 'icon-btn', title: 'Ligne de G-code suivante (↓)' }, icon('chevron'));
     const el = h('div', { class: 'sim-bar hidden' }, restart, previousLine, play, nextLine, end, slider, time, speed);
 
-    previousLine.addEventListener('click', () => stepLine(-1));
-    nextLine.addEventListener('click', () => stepLine(1));
+    repeatWhileHeld(previousLine, () => stepLine(-1));
+    repeatWhileHeld(nextLine, () => stepLine(1));
     play.addEventListener('click', () => togglePlay());
     restart.addEventListener('click', () => {
       sim.time = 0;
@@ -320,11 +351,20 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     }
     const passed = updateCutScene(sim.cutScene, path, pose, sim.time);
 
-    bar.play.innerHTML = '';
-    bar.play.append(icon(sim.playing ? 'pause' : 'play'));
+    showPlayIcon(sim.playing ? 'pause' : 'play');
     bar.slider.value = path.duration ? Math.round((sim.time / path.duration) * SLIDER_STEPS) : 0;
     bar.time.textContent = `${formatDuration(sim.time)} / ${formatDuration(path.duration)}`;
     side.draw(pose, passed);
+  }
+
+  /**
+   * Icône du bouton lecture / pause. Changée seulement quand il le faut : la recréer à chaque image de la
+   * lecture ferait perdre le clic (l'icône pressée n'existerait plus au relâchement de la souris).
+   */
+  function showPlayIcon(name) {
+    if (bar.play.dataset.icon === name) return;
+    bar.play.dataset.icon = name;
+    bar.play.replaceChildren(icon(name));
   }
 
   /** Redessine la simulation à l'instant courant, s'il y en a une (onglet changé, vue redimensionnée). */

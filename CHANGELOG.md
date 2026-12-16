@@ -2,6 +2,12 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.7.3 — 17 décembre 2026
+
+### Simulation
+- **Bouton pause** : il arrête bien la lecture. Avant, le clic était souvent perdu et seule la barre d'espace marchait à coup sûr.
+- **Pas à pas en continu** : garde le bouton « ligne précédente » ou « ligne suivante » appuyé pour faire défiler le G-code, relâche pour t'arrêter.
+
 ## 1.7.2 — 17 décembre 2026
 
 ### Trajectoire du fil
