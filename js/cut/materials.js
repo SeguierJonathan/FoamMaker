@@ -14,6 +14,12 @@
 import { uid } from '../core/db.js';
 import { round } from '../core/format.js';
 
+/**
+ * La saignée suit la vitesse moyenne du fil sur cette distance de coupe (mm), avant et après chaque
+ * point : la mousse ne réagit pas à un à-coup plus court.
+ */
+export const SPEED_WINDOW = 2;
+
 /** Mesures de saignée utilisables (complètes), de la plus rapide à la plus lente. */
 export function kerfPoints(m) {
   return (m.kerfs || []).filter((p) => p.feed > 0 && p.kerf > 0).sort((a, b) => b.feed - a.feed);

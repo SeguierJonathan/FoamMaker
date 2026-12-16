@@ -5,7 +5,7 @@ import { prepareProfiles } from '../geometry/loft.js';
 import { syncLoops, nearestOnLoop } from '../geometry/sync.js';
 import { applyPoint } from '../geometry/matrix.js';
 import { frNumber } from '../core/format.js';
-import { hasKerfCurve, kerfAt, kerfPoints } from './materials.js';
+import { hasKerfCurve, kerfAt, kerfPoints, SPEED_WINDOW } from './materials.js';
 import { leadingEdgeMax } from './spars.js';
 
 /** Nombre de points de chaque profil rééchantillonné. */
@@ -14,6 +14,9 @@ const PROFILE_POINTS = 240;
 const RULED_CHECKS = [0.25, 0.5, 0.75];
 /** Nombre de points comparés sur chaque coupe de contrôle. */
 const RULED_SAMPLES = 200;
+
+/** Passes de calcul de la saignée selon la vitesse. */
+const KERF_PASSES = 8;
 
 /**
  * Coupe la pièce à ses deux bouts et met les deux profils en correspondance point à point.
@@ -130,9 +133,15 @@ export function applyKerf(A, B, { material, kerf, feed, mode, timed, checks }) {
     const outB = mode === 'silhouette' ? outA : timed('saignée', () => offsetLoop(B, kerf / 2));
     return { A: outA, B: outB, kerfRange: null };
   }
-  const k = kerfBySpeed(A, B, material, feed);
-  const outA = timed('saignée', () => offsetLoop(A, k.A.map((v) => v / 2)));
-  const outB = timed('saignée', () => offsetLoop(B, k.B.map((v) => v / 2)));
+  // La vitesse de chaque côté est celle du fil sur son trajet décalé, qui dépend lui-même de la saignée
+  // (autour d'un bord de fuite pointu, il s'allonge beaucoup) : quelques passes suffisent à l'accorder.
+  const half = (list) => list.map((v) => v / 2);
+  let k = null, outA = A, outB = B;
+  for (let pass = 0; pass < KERF_PASSES; pass++) {
+    k = kerfBySpeed(outA, outB, material, feed);
+    outA = timed('saignée', () => offsetLoop(A, half(k.A)));
+    outB = timed('saignée', () => offsetLoop(B, half(k.B)));
+  }
   if (k.range.max - k.range.min > 0.01) {
     const n = (v) => frNumber(v, 2);
     const side = (speed, mean) => `${n(mean)} mm en moyenne (${Math.round(speed)} mm/min)`;
@@ -155,27 +164,45 @@ export function applyKerf(A, B, { material, kerf, feed, mode, timed, checks }) {
 /**
  * Saignée en chaque point des profils A et B (mm), d'après la vitesse de chaque côté.
  * Sur chaque segment, le côté qui parcourt le plus de chemin va à la vitesse de coupe, l'autre
- * proportionnellement moins vite ; en un point, on prend la moyenne des deux segments voisins.
+ * proportionnellement moins vite ; en un point, on prend la moyenne sur SPEED_WINDOW mm avant et après.
  * meanA, meanB : saignée moyenne de chaque côté ; speedA, speedB : vitesse moyenne (mm/min).
  */
 export function kerfBySpeed(A, B, material, feed = material.feed) {
   const n = A.length;
-  const ratioA = [], ratioB = []; // vitesse de chaque segment, en fraction de la vitesse de coupe
+  const stepsA = [], stepsB = [], stepsCut = []; // chemin de chaque côté et du fil sur chaque segment
   let lengthA = 0, lengthB = 0, lengthCut = 0;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const da = Math.hypot(A[j].x - A[i].x, A[j].y - A[i].y);
     const db = Math.hypot(B[j].x - B[i].x, B[j].y - B[i].y);
     const longest = Math.max(da, db);
-    ratioA.push(longest > 1e-9 ? da / longest : 1);
-    ratioB.push(longest > 1e-9 ? db / longest : 1);
+    stepsA.push(da);
+    stepsB.push(db);
+    stepsCut.push(longest);
     lengthA += da;
     lengthB += db;
     lengthCut += longest;
   }
-  const kerfOf = (ratio, i) => kerfAt(material, (feed * (ratio[(i - 1 + n) % n] + ratio[i])) / 2);
-  const kA = A.map((_, i) => kerfOf(ratioA, i));
-  const kB = B.map((_, i) => kerfOf(ratioB, i));
+  const kA = [], kB = [];
+  for (let i = 0; i < n; i++) {
+    let a = 0, b = 0, cut = 0;
+    const addAround = (step) => {
+      // step = 1 : segments après le point ; -1 : avant. Le dernier n'est compté qu'en partie.
+      let left = SPEED_WINDOW;
+      for (let k = 0; k < n && left > 1e-9; k++) {
+        const segment = (i + (step > 0 ? k : -k - 1) + n) % n;
+        const part = stepsCut[segment] > left ? left / stepsCut[segment] : 1;
+        a += stepsA[segment] * part;
+        b += stepsB[segment] * part;
+        cut += stepsCut[segment] * part;
+        left -= stepsCut[segment];
+      }
+    };
+    addAround(1);
+    addAround(-1);
+    kA.push(kerfAt(material, cut > 1e-9 ? (feed * a) / cut : feed));
+    kB.push(kerfAt(material, cut > 1e-9 ? (feed * b) / cut : feed));
+  }
   const all = kA.concat(kB);
   const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
   return {

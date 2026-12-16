@@ -2,6 +2,14 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.7.2 — 17 décembre 2026
+
+### Trajectoire du fil
+- **Bord de fuite mieux compensé** : avec un matériau mesuré à plusieurs vitesses, la saignée est maintenant calculée d'après la vitesse du fil sur son vrai trajet, y compris quand il contourne la pointe. Sur une aile d'essai, la mousse en trop au bord de fuite passe de 0,76 à 0,13 mm. **Régénère le G-code des pièces qui utilisent un tel matériau.**
+
+### Simulation
+- **Pièce réelle** : quand les coupes du dessus et du dessous se rejoignent avant la pointe, le morceau détaché n'est plus dessiné.
+
 ## 1.7.1 — 16 décembre 2026
 
 ### Trajectoire du fil

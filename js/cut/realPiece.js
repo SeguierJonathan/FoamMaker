@@ -16,7 +16,7 @@ import { transformMesh, computeBounds } from '../geometry/mesh.js';
 import { applyPoint, invertRigid } from '../geometry/matrix.js';
 import { pointInPolygon } from '../geometry/split.js';
 import { signedArea } from '../geometry/curves.js';
-import { kerfAt, hasKerfCurve } from './materials.js';
+import { kerfAt, hasKerfCurve, SPEED_WINDOW } from './materials.js';
 
 /** Nombre de tranches le long du fil ; moins pour un maillage très lourd. */
 const STATIONS = 21;
@@ -24,6 +24,8 @@ const STATIONS_HEAVY = 11;
 const HEAVY_TRIANGLES = 200_000;
 /** Pénétration (mm) dans la zone fondue à partir de laquelle un point n'existe plus (arrondis de calcul). */
 const MELTED = 0.005;
+/** Distance (mm) sous laquelle deux passages fondus se rejoignent au même endroit. */
+const SEVERED = 0.1;
 /** Angle (radians) à partir duquel un changement de direction du fil est un vrai coin. */
 const CORNER = (8 * Math.PI) / 180;
 /** Pas (radians) de l'arrondi laissé par le fil dans un angle rentrant. */
@@ -31,11 +33,6 @@ const FAN_STEP = (12 * Math.PI) / 180;
 /** Colonnes ajoutées sur un long segment : une par `SEGMENT_STEP` mm, `SEGMENT_MAX` au plus. */
 const SEGMENT_STEP = 1;
 const SEGMENT_MAX = 30;
-/**
- * La saignée suit la vitesse moyenne du fil sur cette distance de coupe (mm), avant et après chaque
- * point : la mousse ne réagit pas à un à-coup plus court.
- */
-const SPEED_WINDOW = 2;
 /** Distance (mm) à partir de laquelle un pas du fil donne une direction. */
 const DIRECTION_STEP = 0.05;
 /** Hauteur (mm) minimale d'une bande pour fermer les bouts. */
@@ -364,6 +361,7 @@ function sliceOutline(slice, columns) {
   if (start < 0) return exists[0] ? raw.map((p) => ({ x: p.x / squeeze, y: p.y })) : null;
 
   const out = raw.slice();
+  const gaps = []; // parties fondues : { from, to } en rang depuis `start`, { leave, enter } points qui les bordent
   for (let k = 1; k <= m; k++) {
     if (exists[(start + k) % m]) continue;
     let end = k;
@@ -373,14 +371,40 @@ function sliceOutline(slice, columns) {
     const enter = lastSolid(raw[(start + end) % m], raw[(start + end - 1) % m], melted);
     for (let j = k; j < end; j++) out[(start + j) % m] = j - k < (end - k) / 2 ? leave : enter;
     if (end - k === 1) out[(start + k) % m] = { x: (leave.x + enter.x) / 2, y: (leave.y + enter.y) / 2 };
+    gaps.push({ from: k, to: end, leave, enter });
     k = end;
   }
+  dropSevered(out, start, gaps);
   unfold(out, start, (k) => {
     const { i, turn } = columns[k];
     const from = angle[(i - 1 + n) % n];
     return from + angleBetween(from, angle[i]) * turn;
   });
   return out.map((p) => ({ x: p.x / squeeze, y: p.y }));
+}
+
+/**
+ * Retire les morceaux détachés. Quand les passages du dessus et du dessous se rejoignent avant la pointe
+ * (bord de fuite très fin), ce qui est derrière tombe : le bord disparaît d'un côté là où il reprend de
+ * l'autre. On garde le plus grand des deux morceaux, l'autre est replié sur le point de rencontre.
+ */
+function dropSevered(outline, start, gaps) {
+  const m = outline.length;
+  const ranks = (from, to) => Array.from({ length: to - from }, (_, s) => (start + from + s) % m);
+  const apart = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  for (let g = 0; g < gaps.length; g++) {
+    if (apart(gaps[g].leave, gaps[g].enter) < SEVERED) continue;
+    const back = gaps.findIndex((gap, i) => i > g && apart(gap.enter, gaps[g].leave) < SEVERED);
+    if (back < 0) continue;
+    const inside = ranks(gaps[g].from, gaps[back].to);
+    const outside = ranks(gaps[back].to, gaps[g].from + m);
+    const area = (list) => Math.abs(signedArea(list.map((i) => outline[i])));
+    const lost = area(inside) < area(outside) ? inside : outside;
+    const meeting = lost === inside ? gaps[g].leave : gaps[g].enter;
+    for (const i of lost) outline[i] = { ...meeting };
+    if (lost === outside) return; // il ne reste que le morceau intérieur
+    g = back;
+  }
 }
 
 /**

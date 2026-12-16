@@ -261,6 +261,17 @@ cutScenario('sphère, mode profils imposé', piece('Sphère', ball, { cut: { pat
   cutScenario('tournage, passe vrillée', piece('Corps', body, { cut: { spindle: { on: true, passes: [{ angle: 0, twist: 90 }] } } }), lathe);
 }
 
+// Queue en os (rétrécie à 0,3 mm) avec une saignée réelle plus large que prévu : le bulbe du bout se détache
+scenario('pièce réelle : morceau détaché', () => {
+  const half = (x) => (x < 60 ? 10 : x < 70 ? 10 - (x - 60) * 0.985 : x < 76 ? 0.15 : x < 80 ? 0.15 + (x - 76) * 0.46 : 2);
+  const xs = Array.from({ length: 181 }, (_, i) => i / 2);
+  const outline = [...xs.map((x) => ({ x, y: half(x) })).reverse(), ...xs.map((x) => ({ x, y: -half(x) }))];
+  const job = layoutJob(piece('Os', loft(outline, outline, 300, { count: 300, align: 'none' })), machine4);
+  const path = computePath(job, machine4, {});
+  const wider = { ...path, material: { ...path.material, kerf: path.material.kerf + 0.5 } };
+  return { prevu: summarizeReal(job, path), elargi: summarizeReal(job, wider) };
+});
+
 scenario('machines : contrôles', () => [machine4, machine2, lathe].map((m) => checkMachine(m).map((c) => `${c.level}: ${c.text}`)));
 
 scenario('outils : dressage', () => {

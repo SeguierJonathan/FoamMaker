@@ -273,16 +273,16 @@
     "autoMode": "profiles",
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [
-      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,16 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,16 mm en moyenne (150 mm/min)."
+      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,16 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,15 mm en moyenne (151 mm/min)."
     ],
     "frames": 1322,
-    "length": 531.8489,
-    "duration": 168.9919,
+    "length": 531.0962,
+    "duration": 168.8112,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
       0.8,
-      1.1565
+      1.1555
     ],
     "cuts": [
       "3 1319"
@@ -294,15 +294,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      623.3549,
-      14.7337,
-      530.9783,
-      14.4153
+      622.8236,
+      14.8433,
+      530.8449,
+      14.4422
     ],
-    "framesHash": "db52285ff546",
+    "framesHash": "880530b8d8bf",
     "gcodeLines": 525,
-    "gcodeHash": "bd409d80d7e7",
-    "real": "trop de mousse 0.13 mm, trop enlevé 0.25 mm, courant 0.04 mm, volume 1069.6 cm³ (modèle 1067.1)"
+    "gcodeHash": "4d6feee9b6ad",
+    "real": "trop de mousse 0.08 mm, trop enlevé 0.14 mm, courant 0.02 mm, volume 1069.5 cm³ (modèle 1067.1)"
   },
   "aile, saignée à quatre mesures": {
     "block": "390 350 -5 610 850 39.319",
@@ -311,16 +311,16 @@
     "autoMode": "profiles",
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [
-      "ok: Saignée selon la vitesse de chaque côté : de 0,85 à 1,25 mm. Côté chariot XY : 0,85 mm en moyenne (220 mm/min) ; côté chariot UV : 1,25 mm en moyenne (132 mm/min)."
+      "ok: Saignée selon la vitesse de chaque côté : de 0,85 à 1,25 mm. Côté chariot XY : 0,85 mm en moyenne (220 mm/min) ; côté chariot UV : 1,24 mm en moyenne (133 mm/min)."
     ],
     "frames": 1322,
-    "length": 532.1078,
-    "duration": 186.4685,
+    "length": 531.2063,
+    "duration": 186.2226,
     "feed": 220,
     "kerf": 0.845,
     "kerfRange": [
       0.8455,
-      1.2463
+      1.2454
     ],
     "cuts": [
       "3 1319"
@@ -332,15 +332,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      624.1515,
-      14.5761,
-      531.1898,
-      14.4334
+      623.5286,
+      14.7056,
+      531.0336,
+      14.4647
     ],
-    "framesHash": "0f92a102ecc5",
+    "framesHash": "d66378cc0e16",
     "gcodeLines": 525,
-    "gcodeHash": "66fcf5f9366a",
-    "real": "trop de mousse 0.14 mm, trop enlevé 0.29 mm, courant 0.05 mm, volume 1069.5 cm³ (modèle 1067.1)"
+    "gcodeHash": "2691cb4be6a3",
+    "real": "trop de mousse 0.09 mm, trop enlevé 0.15 mm, courant 0.02 mm, volume 1069.3 cm³ (modèle 1067.1)"
   },
   "aile, saignée extrapolée": {
     "block": "390 350 -5 610 850 39.319",
@@ -349,12 +349,12 @@
     "autoMode": "profiles",
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [
-      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,1 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,1 mm en moyenne (150 mm/min).",
-      "warn: Un côté de la pièce avance à 150 mm/min en moyenne, moins vite que ta mesure de saignée la plus lente (200 mm/min) : sa saignée est extrapolée. Ajoute une mesure à cette vitesse dans le matériau pour plus de précision."
+      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,1 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,1 mm en moyenne (151 mm/min).",
+      "warn: Un côté de la pièce avance à 151 mm/min en moyenne, moins vite que ta mesure de saignée la plus lente (200 mm/min) : sa saignée est extrapolée. Ajoute une mesure à cette vitesse dans le matériau pour plus de précision."
     ],
     "frames": 1322,
-    "length": 531.7362,
-    "duration": 168.9649,
+    "length": 531.091,
+    "duration": 168.81,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
@@ -371,15 +371,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      623.2532,
-      14.7744,
-      530.9423,
-      14.3746
+      622.842,
+      14.8591,
+      530.8392,
+      14.3959
     ],
-    "framesHash": "b47b21f9d442",
+    "framesHash": "e6d5b7112537",
     "gcodeLines": 525,
-    "gcodeHash": "c2d314a01bea",
-    "real": "trop de mousse 0.09 mm, trop enlevé 0.24 mm, courant 0.02 mm, volume 1066.7 cm³ (modèle 1067.1)"
+    "gcodeHash": "8cd385811955",
+    "real": "trop de mousse 0.09 mm, trop enlevé 0.14 mm, courant 0.02 mm, volume 1066.7 cm³ (modèle 1067.1)"
   },
   "aile, bloc manuel et placement": {
     "block": "120 60 -5 380 580 55",
@@ -878,17 +878,17 @@
     "autoMode": "profiles",
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [
-      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,37 mm. Côté chariot XY : 0,97 mm en moyenne (198 mm/min) ; côté chariot UV : 1,01 mm en moyenne (201 mm/min).",
-      "error: Un chariot doit descendre à Y = -46,6 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,32 mm. Côté chariot XY : 0,96 mm en moyenne (198 mm/min) ; côté chariot UV : 1,01 mm en moyenne (202 mm/min).",
+      "error: Un chariot doit descendre à Y = -46,1 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
     ],
     "frames": 1125,
-    "length": 460.0911,
-    "duration": 167.0177,
+    "length": 459.9803,
+    "duration": 166.9235,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
       0.8,
-      1.3739
+      1.3219
     ],
     "cuts": [
       "3 1122"
@@ -900,15 +900,15 @@
       1.9085
     ],
     "poseAtHalf": [
-      543.5933,
-      117.5438,
-      538.4844,
-      26.9076
+      545.9095,
+      117.8473,
+      537.095,
+      22.6805
     ],
-    "framesHash": "ac23e42ecfb3",
-    "gcodeLines": 325,
-    "gcodeHash": "9beacad5c745",
-    "real": "trop de mousse 0.26 mm, trop enlevé 0.56 mm, courant 0.25 mm, volume 2072.4 cm³ (modèle 2074)"
+    "framesHash": "cfc2feb386b2",
+    "gcodeLines": 318,
+    "gcodeHash": "59954ee2b9bc",
+    "real": "trop de mousse 0.28 mm, trop enlevé 0.55 mm, courant 0.25 mm, volume 2072.4 cm³ (modèle 2074)"
   },
   "rond vers carré, 4 points de synchronisation": {
     "block": "440 450 -5 560 750 115",
@@ -1143,6 +1143,10 @@
     "gcodeLines": 510,
     "gcodeHash": "ff118c93acf4",
     "real": null
+  },
+  "pièce réelle : morceau détaché": {
+    "prevu": "trop de mousse 0.01 mm, trop enlevé 0.1 mm, courant 0 mm, volume 405.6 cm³ (modèle 405.6)",
+    "elargi": "trop de mousse 0 mm, trop enlevé 20.3 mm, courant 0.25 mm, volume 378 cm³ (modèle 405.6)"
   },
   "machines : contrôles": [
     [],
