@@ -1,7 +1,7 @@
 // Outil « Corriger la saignée » : d'après la cote mesurée sur une pièce découpée.
 import { h, toast, fmt } from './dom.js';
 import { round } from '../core/format.js';
-import { materials } from '../cut/materials.js';
+import { materials, withKerf } from '../cut/materials.js';
 import { field, numberField, segmentedField, materialSelect, smallHint, fact } from './toolsForm.js';
 
 /** Écart de cote (mm) en dessous duquel la saignée est jugée bonne. */
@@ -65,7 +65,7 @@ export function kerfResults(ctx) {
     h('button', {
       class: 'btn primary',
       onclick: () => {
-        materials.save({ ...material, kerf: round(nextKerf, 2) });
+        materials.save(withKerf(material, material.feed, round(nextKerf, 2)));
         ctx.state.kerf.used = round(nextKerf, 2);
         ctx.save();
         toast(`Saignée de « ${material.name} » : ${fmt(nextKerf, 2)} mm.`);

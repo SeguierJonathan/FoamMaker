@@ -2,6 +2,21 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.6.0 — 16 décembre 2026
+
+### Matériaux
+- **Saignée à plusieurs vitesses** : quand l'emplanture et le saumon n'ont pas la même taille, les deux côtés ne vont pas à la même vitesse, et le plus lent fond plus de mousse. Un matériau accepte maintenant autant de mesures (vitesse, saignée) qu'on veut, au lieu d'une seule vitesse lente. À partir de deux, chaque côté est compensé d'après sa vitesse réelle, tout au long du profil ; plus il y a de mesures, plus c'est précis.
+- Entre deux mesures la saignée est interpolée ; plus lent ou plus vite que les mesures, elle est extrapolée (dans une limite raisonnable). La fenêtre affiche la saignée calculée à quelques vitesses.
+- La saignée suit aussi la vitesse de coupe : si tu changes la vitesse du matériau, elle est recalculée.
+- Les matériaux qui avaient déjà une « vitesse lente » sont repris tels quels.
+
+### Outils
+- **Essai de vitesse** : « Appliquer au matériau » enregistre la saignée de toutes les vitesses mesurées, jusqu'à la vitesse retenue.
+- **Corriger la saignée** : sur un matériau à plusieurs mesures, la correction remplace celle de la vitesse de coupe.
+
+### Découpe
+- La saignée et la vitesse moyenne de chaque côté (chariots XY et UV) sont affichées, avec un avertissement si un côté va moins vite que la mesure la plus lente.
+
 ## 1.5.2 — 13 décembre 2026
 
 ### Corrections

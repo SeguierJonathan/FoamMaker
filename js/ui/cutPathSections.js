@@ -31,7 +31,9 @@ const AUTO_MODE_NAME = { profiles: 'profils aux extrémités', silhouette: 'silh
 function pathStats(path, showOffset) {
   if (!path.frames.length) return null;
   let kerfText = 'Pas de compensation de saignée.';
-  if (path.kerf) {
+  if (path.kerfRange) {
+    kerfText = `Saignée de ${fmt(path.kerfRange.min, 2)} à ${fmt(path.kerfRange.max, 2)} mm compensée selon la vitesse de chaque côté.`;
+  } else if (path.kerf) {
     kerfText = showOffset
       ? `Saignée de ${path.kerf} mm compensée (décalage de ${fmt(path.kerf / 2)} mm).`
       : `Saignée de ${path.kerf} mm compensée.`;

@@ -12,7 +12,8 @@
 import { silhouetteLoop } from '../geometry/section.js';
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
 import { invertRigid } from '../geometry/matrix.js';
-import { frNumber } from '../core/format.js';
+import { frNumber, round } from '../core/format.js';
+import { kerfAt } from './materials.js';
 import { planHoles, resolveTubes } from './spars.js';
 import { failedPath } from './pathResult.js';
 import { readEndProfiles, applyKerf, wingSweep, liftToMachine } from './pathProfiles.js';
@@ -75,10 +76,11 @@ export function buildWirePath(job, machine, material, settings, timed) {
   const turned = !!rib && mode === 'profiles'; // aile tournée à plat, nervures en biais par rapport au fil
 
   // ---------------------------------------------------------------- 2. clés d'aile et saignée
-  const kerf = material.kerf || 0;
+  const feed = Math.min(material.feed, machine.feed.rapid);
+  const kerf = round(kerfAt(material, feed), 3);
   const profiles = { A, B }; // profils de la pièce (sans saignée), pour les vues en bout
   const holes = planSparHoles(job, profiles, kerf, turned, timed, checks);
-  const offset = applyKerf(A, B, material, mode, timed, checks);
+  const offset = applyKerf(A, B, { material, kerf, feed, mode, timed, checks });
   A = offset.A;
   B = offset.B;
 
@@ -153,7 +155,7 @@ export function buildWirePath(job, machine, material, settings, timed) {
     toCarriages: carriageProjector({ parallel: mode === 'silhouette', wA, wB, span }),
     wA,
     wB,
-    feed: Math.min(material.feed, machine.feed.rapid),
+    feed,
     rapid: machine.feed.rapid,
     safeY: Math.min(machine.travel.y, block.max[2] + 10),
     preheat: material.preheat || 0,

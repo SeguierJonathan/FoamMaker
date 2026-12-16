@@ -5,7 +5,7 @@ import { prepareProfiles } from '../geometry/loft.js';
 import { syncLoops, nearestOnLoop } from '../geometry/sync.js';
 import { applyPoint } from '../geometry/matrix.js';
 import { frNumber } from '../core/format.js';
-import { hasSlowKerf, kerfAt } from './materials.js';
+import { hasKerfCurve, kerfAt, kerfPoints } from './materials.js';
 import { leadingEdgeMax } from './spars.js';
 
 /** Nombre de points de chaque profil rééchantillonné. */
@@ -118,25 +118,35 @@ function applySync(sync, matrix, A, B, wA, wB, tol) {
 
 /**
  * Décale les profils d'une demi-saignée vers l'extérieur.
- * Si le matériau donne une deuxième mesure de saignée (à vitesse lente), chaque côté reçoit la saignée
- * qui correspond à sa vitesse réelle (le saumon d'une aile effilée avance moins vite que l'emplanture).
+ * Si le matériau donne la saignée à plusieurs vitesses, chaque côté reçoit la saignée qui correspond à
+ * sa vitesse réelle (le saumon d'une aile effilée avance moins vite que l'emplanture).
+ * @param {number} kerf  saignée à la vitesse de coupe (mm)
+ * @param {number} feed  vitesse de coupe réelle (mm/min)
  * @returns {{A, B, kerfRange: {min:number, max:number}|null}}
  */
-export function applyKerf(A, B, material, mode, timed, checks) {
-  const kerf = material.kerf || 0;
-  if (mode === 'silhouette' || !hasSlowKerf(material)) {
+export function applyKerf(A, B, { material, kerf, feed, mode, timed, checks }) {
+  if (mode === 'silhouette' || !hasKerfCurve(material)) {
     const outA = timed('saignée', () => offsetLoop(A, kerf / 2));
     const outB = mode === 'silhouette' ? outA : timed('saignée', () => offsetLoop(B, kerf / 2));
     return { A: outA, B: outB, kerfRange: null };
   }
-  const k = kerfBySpeed(A, B, material);
+  const k = kerfBySpeed(A, B, material, feed);
   const outA = timed('saignée', () => offsetLoop(A, k.A.map((v) => v / 2)));
   const outB = timed('saignée', () => offsetLoop(B, k.B.map((v) => v / 2)));
   if (k.range.max - k.range.min > 0.01) {
     const n = (v) => frNumber(v, 2);
+    const side = (speed, mean) => `${n(mean)} mm en moyenne (${Math.round(speed)} mm/min)`;
     checks.push({
       level: 'ok',
-      text: `Saignée selon la vitesse des chariots : de ${n(k.range.min)} à ${n(k.range.max)} mm (côté emplanture en moyenne ${n(k.meanA)} mm, saumon ${n(k.meanB)} mm).`,
+      text: `Saignée selon la vitesse de chaque côté : de ${n(k.range.min)} à ${n(k.range.max)} mm. Côté chariot XY : ${side(k.speedA, k.meanA)} ; côté chariot UV : ${side(k.speedB, k.meanB)}.`,
+    });
+  }
+  const slowestMeasure = kerfPoints(material).pop().feed;
+  const slowestSide = Math.min(k.speedA, k.speedB);
+  if (slowestSide < slowestMeasure - 0.5) {
+    checks.push({
+      level: 'warn',
+      text: `Un côté de la pièce avance à ${Math.round(slowestSide)} mm/min en moyenne, moins vite que ta mesure de saignée la plus lente (${slowestMeasure} mm/min) : sa saignée est extrapolée. Ajoute une mesure à cette vitesse dans le matériau pour plus de précision.`,
     });
   }
   return { A: outA, B: outB, kerfRange: k.range };
@@ -146,24 +156,34 @@ export function applyKerf(A, B, material, mode, timed, checks) {
  * Saignée en chaque point des profils A et B (mm), d'après la vitesse de chaque côté.
  * Sur chaque segment, le côté qui parcourt le plus de chemin va à la vitesse de coupe, l'autre
  * proportionnellement moins vite ; en un point, on prend la moyenne des deux segments voisins.
+ * meanA, meanB : saignée moyenne de chaque côté ; speedA, speedB : vitesse moyenne (mm/min).
  */
-export function kerfBySpeed(A, B, material) {
+export function kerfBySpeed(A, B, material, feed = material.feed) {
   const n = A.length;
-  const speedA = [], speedB = []; // vitesse de chaque segment, en fraction de la vitesse de coupe
+  const ratioA = [], ratioB = []; // vitesse de chaque segment, en fraction de la vitesse de coupe
+  let lengthA = 0, lengthB = 0, lengthCut = 0;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const da = Math.hypot(A[j].x - A[i].x, A[j].y - A[i].y);
     const db = Math.hypot(B[j].x - B[i].x, B[j].y - B[i].y);
     const longest = Math.max(da, db);
-    speedA.push(longest > 1e-9 ? da / longest : 1);
-    speedB.push(longest > 1e-9 ? db / longest : 1);
+    ratioA.push(longest > 1e-9 ? da / longest : 1);
+    ratioB.push(longest > 1e-9 ? db / longest : 1);
+    lengthA += da;
+    lengthB += db;
+    lengthCut += longest;
   }
-  const kerfOf = (speed, i) => kerfAt(material, (material.feed * (speed[(i - 1 + n) % n] + speed[i])) / 2);
-  const kA = A.map((_, i) => kerfOf(speedA, i));
-  const kB = B.map((_, i) => kerfOf(speedB, i));
+  const kerfOf = (ratio, i) => kerfAt(material, (feed * (ratio[(i - 1 + n) % n] + ratio[i])) / 2);
+  const kA = A.map((_, i) => kerfOf(ratioA, i));
+  const kB = B.map((_, i) => kerfOf(ratioB, i));
   const all = kA.concat(kB);
   const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
-  return { A: kA, B: kB, range: { min: Math.min(...all), max: Math.max(...all) }, meanA: mean(kA), meanB: mean(kB) };
+  return {
+    A: kA, B: kB,
+    range: { min: Math.min(...all), max: Math.max(...all) },
+    meanA: mean(kA), meanB: mean(kB),
+    speedA: (feed * lengthA) / lengthCut, speedB: (feed * lengthB) / lengthCut,
+  };
 }
 
 /**

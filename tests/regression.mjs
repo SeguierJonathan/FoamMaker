@@ -178,6 +178,8 @@ const machine4 = { ...defaultMachine('Essai 4 axes'), id: 'm4' };
 const machine2 = { ...machine4, id: 'm2', type: '2axes', name: 'Essai 2 axes' };
 const lathe = { ...normalizeMachine({ ...defaultMachine('Essai tour'), type: '5axes', spindle: { x: 450, y: 220, w: 120, tail: true } }), id: 'm5' };
 materials.save({ id: 'lent', name: 'Mousse à saignée variable', feed: 250, kerf: 0.8, feedSlow: 100, kerfSlow: 1.6, heat: 50, preheat: 2 });
+materials.save({ id: 'courbe', name: 'Mousse à quatre mesures', feed: 220, kerfs: [{ feed: 100, kerf: 1.5 }, { feed: 300, kerf: 0.7 }, { feed: 200, kerf: 0.9 }, { feed: 150, kerf: 1.15 }], heat: 50, preheat: 2 });
+materials.save({ id: 'extrapole', name: 'Mousse à mesures trop rapides', feed: 250, kerfs: [{ feed: 250, kerf: 0.8 }, { feed: 200, kerf: 0.95 }], heat: 50, preheat: 2 });
 
 // ------------------------------------------------------------------ scénarios
 
@@ -211,6 +213,8 @@ cutScenario('aile sur machine 2 axes', piece('Aile', wing), machine2);
 cutScenario('aile, mode silhouette imposé', piece('Aile', wing, { cut: { path: { mode: 'silhouette' } } }));
 cutScenario('aile retournée, tournée de 180°', piece('Aile', wing, { cut: { flip: true, rotation: 180 } }));
 cutScenario('aile, saignée selon la vitesse', piece('Aile', wing, { cut: { materialId: 'lent' } }));
+cutScenario('aile, saignée à quatre mesures', piece('Aile', wing, { cut: { materialId: 'courbe' } }));
+cutScenario('aile, saignée extrapolée', piece('Aile', wing, { cut: { materialId: 'extrapole' } }));
 cutScenario('aile, bloc manuel et placement', piece('Aile', wing, {
   cut: { block: { mode: 'manual', size: { x: 260, w: 520, y: 60 }, offset: { x: 5, w: 0, y: 3 } }, place: { x: 120, w: 60 } },
 }));

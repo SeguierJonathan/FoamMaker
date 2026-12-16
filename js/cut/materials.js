@@ -5,28 +5,51 @@
 // Matériau : { id, name, color, feed, kerf, heat, preheat, notes, builtin }
 //   feed    : vitesse de coupe (mm/min)
 //   kerf    : largeur de la saignée (mm) à la vitesse de coupe ; la trajectoire est décalée de kerf / 2
-//   kerfSlow, feedSlow : saignée mesurée à une vitesse plus lente (facultatif). Sur une machine 4 axes,
-//             le côté qui va le moins vite (saumon d'une aile effilée) brûle plus de mousse : la saignée
-//             de chaque côté est alors calculée d'après sa vitesse réelle.
+//             (calculée d'après `kerfs` dès qu'il y a deux mesures)
+//   kerfs   : saignées mesurées à plusieurs vitesses, même chauffe : [{ feed, kerf }]. Sur une machine
+//             4 axes, le côté qui va le moins vite (saumon d'une aile effilée) brûle plus de mousse : la
+//             saignée de chaque côté est calculée d'après sa vitesse réelle.
 //   heat    : chauffe du fil (% de la puissance maxi)
 //   preheat : temps de chauffe avant de bouger (s)
 import { uid } from '../core/db.js';
+import { round } from '../core/format.js';
 
-/** Vrai si le matériau a une deuxième mesure de saignée (à vitesse lente). */
-export function hasSlowKerf(m) {
-  return m.kerfSlow > 0 && m.feedSlow > 0 && m.feedSlow < m.feed;
+/** Mesures de saignée utilisables (complètes), de la plus rapide à la plus lente. */
+export function kerfPoints(m) {
+  return (m.kerfs || []).filter((p) => p.feed > 0 && p.kerf > 0).sort((a, b) => b.feed - a.feed);
+}
+
+/** Vrai si la saignée dépend de la vitesse : il faut au moins deux mesures. */
+export function hasKerfCurve(m) {
+  return kerfPoints(m).length >= 2;
 }
 
 /**
- * Saignée (mm) quand le fil avance à `v` mm/min. Interpolation selon 1 / v entre les deux mesures
- * (la mousse fond à peu près proportionnellement au temps passé par le fil) ; en dessous de la vitesse
- * lente, l'extrapolation est limitée à un écart de plus ; au-dessus de la vitesse de coupe, saignée nominale.
+ * Saignée (mm) quand le fil avance à `v` mm/min.
+ * Entre deux mesures voisines, interpolation selon 1 / v (la mousse fond à peu près proportionnellement
+ * au temps passé par le fil). En dehors des mesures, on prolonge la pente moyenne entre la plus rapide
+ * et la plus lente, sans dépasser un écart de plus. Sans deux mesures : saignée constante.
  */
 export function kerfAt(m, v) {
-  if (!hasSlowKerf(m)) return m.kerf || 0;
-  if (!(v > 0)) return m.kerf + (m.kerfSlow - m.kerf) * 2;
-  const u = (1 / v - 1 / m.feed) / (1 / m.feedSlow - 1 / m.feed);
-  return m.kerf + (m.kerfSlow - m.kerf) * Math.max(0, Math.min(2, u));
+  const points = kerfPoints(m);
+  if (points.length < 2) return m.kerf || 0;
+  const fastest = points[0], slowest = points[points.length - 1];
+  const between = (p, q) => {
+    const u = v > 0 ? (1 / v - 1 / p.feed) / (1 / q.feed - 1 / p.feed) : Infinity;
+    return p.kerf + (q.kerf - p.kerf) * Math.max(-1, Math.min(2, u));
+  };
+  if (!(v > slowest.feed) || v >= fastest.feed) return Math.max(0, between(fastest, slowest));
+  const i = points.findIndex((p) => p.feed <= v);
+  return between(points[i - 1], points[i]);
+}
+
+/**
+ * Matériau corrigé d'une nouvelle mesure de saignée : elle remplace celle de la même vitesse dans le
+ * tableau, ou la saignée constante si le matériau n'a pas de tableau.
+ */
+export function withKerf(m, feed, kerf) {
+  if (!hasKerfCurve(m)) return { ...m, kerf };
+  return { ...m, kerfs: [...m.kerfs.filter((p) => p.feed !== feed), { feed, kerf }] };
 }
 
 // Clés de l'enregistrement dans le navigateur
@@ -49,18 +72,30 @@ export function newMaterial(name = 'Nouveau matériau') {
     color: '#cfe3ff',
     feed: 250,
     kerf: 0.8,
-    feedSlow: 0,
-    kerfSlow: 0,
+    kerfs: [],
     heat: 50,
     preheat: 2,
     notes: '',
   };
 }
 
-/** Complète un matériau lu (bibliothèque ou projet) avec les valeurs par défaut des champs absents. */
+/**
+ * Complète un matériau lu (bibliothèque ou projet) avec les valeurs par défaut des champs absents et
+ * met à jour la saignée à la vitesse de coupe d'après les mesures.
+ */
 function normalize(m) {
   const d = newMaterial(m.name || 'Matériau');
-  return { ...d, ...m, id: m.id || d.id };
+  // Avant la 1.6.0 : une seule deuxième mesure, à vitesse lente (feedSlow, kerfSlow)
+  const { feedSlow, kerfSlow, ...rest } = m;
+  const material = { ...d, ...rest, id: m.id || d.id };
+  if (!Array.isArray(m.kerfs)) {
+    const hasSlow = kerfSlow > 0 && feedSlow > 0 && feedSlow < material.feed;
+    material.kerfs = hasSlow
+      ? [{ feed: material.feed, kerf: material.kerf }, { feed: feedSlow, kerf: kerfSlow }]
+      : [];
+  }
+  if (hasKerfCurve(material)) material.kerf = round(kerfAt(material, material.feed), 3);
+  return material;
 }
 
 /** Problèmes bloquants d'un matériau (texte) ou null. */
@@ -68,14 +103,8 @@ export function checkMaterial(m) {
   if (!m.name || !m.name.trim()) return 'Donne un nom au matériau.';
   if (!(m.feed > 0)) return 'La vitesse de coupe doit être positive.';
   if (!(m.kerf >= 0)) return 'La saignée ne peut pas être négative.';
-  if (m.kerfSlow > 0 || m.feedSlow > 0) {
-    if (!(m.feedSlow > 0 && m.feedSlow < m.feed)) {
-      return 'La vitesse lente doit être plus petite que la vitesse de coupe.';
-    }
-    if (!(m.kerfSlow > 0)) {
-      return 'Indique la saignée mesurée à la vitesse lente (ou mets 0 aux deux pour une saignée constante).';
-    }
-  }
+  const feeds = kerfPoints(m).map((p) => p.feed);
+  if (new Set(feeds).size < feeds.length) return 'Deux mesures de saignée ont la même vitesse.';
   if (!(m.heat >= 0 && m.heat <= 100)) return 'La chauffe doit être entre 0 et 100 %.';
   if (!(m.preheat >= 0)) return 'Le temps de chauffe ne peut pas être négatif.';
   return null;
@@ -83,8 +112,9 @@ export function checkMaterial(m) {
 
 /** Résumé d'un matériau sur une ligne (listes de choix). */
 export function materialSummary(m) {
-  const kerf = hasSlowKerf(m)
-    ? `saignée ${m.kerf} mm (${m.kerfSlow} mm à ${m.feedSlow} mm/min)`
+  const points = kerfPoints(m);
+  const kerf = points.length >= 2
+    ? `saignée ${m.kerf} mm (${points.length} mesures, de ${points[points.length - 1].feed} à ${points[0].feed} mm/min)`
     : `saignée ${m.kerf} mm`;
   return `${m.feed} mm/min · ${kerf} · chauffe ${m.heat} %`;
 }

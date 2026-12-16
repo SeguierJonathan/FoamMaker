@@ -73,7 +73,7 @@ Les faces de coupe sont refermées automatiquement : chaque pièce reste un volu
 - Choix de la pièce (rangée par groupes), une pièce par bloc.
 - **Matériau** choisi dans une bibliothèque (EPS, XPS, EPP… modifiables, et les tiens) : vitesse de coupe, saignée (la trajectoire sera décalée de la moitié), chauffe du fil en %, temps de chauffe avant départ, notes. Bibliothèque gardée dans le navigateur ; les matériaux utilisés sont copiés dans le projet.
 - Bloc de mousse : rappel des dimensions et du sens du fil ; il se règle dans Préparation (bouton « Régler dans Préparation »).
-- **Saignée selon la vitesse** (4 axes) : avec une deuxième mesure de saignée à vitesse lente dans le matériau, la saignée de chaque côté est calculée d'après la vitesse réelle de son chariot (le saumon d'une aile effilée va moins vite et brûle plus de mousse).
+- **Saignée selon la vitesse** (4 axes) : avec la saignée mesurée à au moins deux vitesses dans le matériau (autant de mesures qu'on veut : interpolation entre elles, extrapolation au-delà), la saignée de chaque côté est calculée d'après la vitesse réelle de son chariot (le saumon d'une aile effilée va moins vite et brûle plus de mousse).
 - Placement sur la table : croix Avant / Gauche / Centre / Droite / Arrière (bloc contre un bord, combinables pour un coin), ou cotes précises.
 - Vérifications : le bloc tient entre les chariots, sur la table, et la pièce reste dans les courses X / Y.
 - « Appliquer à tout le groupe » pour régler toutes les pièces d'un groupe d'un coup.
@@ -122,7 +122,7 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 - **Dresser un bloc** : bloc brut posé centré sur la table.
   - *Aux cotes* : profondeur et hauteur finies, bloc fini à l’avant / au centre / à l’arrière ; dessus coupé à l’horizontale, avant et arrière à la verticale, saignée reportée côté chute.
   - *Coupes libres* : horizontales, verticales (du haut vers le bas, retour par la saignée), en biais (hauteur à l’avant + angle), dans l’ordre voulu.
-- **Essai de vitesse** : une encoche en U par vitesse dans la face avant (même chauffe). On mesure le trou et/ou la chute de chaque encoche : saignée = (trou − chute) / 2, on coche les coupes propres, la plus rapide est proposée et peut être appliquée au matériau (vitesse, saignée, chauffe).
+- **Essai de vitesse** : une encoche en U par vitesse dans la face avant (même chauffe). On mesure le trou et/ou la chute de chaque encoche : saignée = (trou − chute) / 2, on coche les coupes propres, la plus rapide est proposée et peut être appliquée au matériau (vitesse, chauffe et saignée de chaque vitesse mesurée).
 - **Calcul de la chauffe** : matière et diamètre du fil, longueur chauffée, courant visé (valeur conseillée selon le diamètre), tension de l’alimentation → résistance, tension, puissance, et réglage de chauffe en % pour une sortie PWM (puissance = chauffe × U²/R).
 - **Corriger la saignée** : cote prévue et cote mesurée d’une pièce (ou d’un trou) → nouvelle saignée.
 - Les programmes des outils se lisent en 3D (fil et G-code synchronisés), se téléchargent, ou s’envoient et se lancent sur la machine connectée.

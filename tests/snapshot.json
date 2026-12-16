@@ -265,7 +265,7 @@
     "autoMode": "profiles",
     "reason": "pièce réglée (profils différents aux deux bouts)",
     "checks": [
-      "ok: Saignée selon la vitesse des chariots : de 0,8 à 1,16 mm (côté emplanture en moyenne 0,8 mm, saumon 1,16 mm)."
+      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,16 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,16 mm en moyenne (150 mm/min)."
     ],
     "frames": 1322,
     "length": 532.4307,
@@ -294,6 +294,81 @@
     "framesHash": "2e1673840ad2",
     "gcodeLines": 547,
     "gcodeHash": "278b6d562068"
+  },
+  "aile, saignée à quatre mesures": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Saignée selon la vitesse de chaque côté : de 0,85 à 1,25 mm. Côté chariot XY : 0,85 mm en moyenne (220 mm/min) ; côté chariot UV : 1,25 mm en moyenne (132 mm/min)."
+    ],
+    "frames": 1322,
+    "length": 532.7531,
+    "duration": 186.6487,
+    "feed": 220,
+    "kerf": 0.845,
+    "kerfRange": [
+      0.8455,
+      1.2463
+    ],
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      623.9765,
+      14.6124,
+      531.1466,
+      14.4423
+    ],
+    "framesHash": "7d980cd699db",
+    "gcodeLines": 549,
+    "gcodeHash": "4752db9b5d6d"
+  },
+  "aile, saignée extrapolée": {
+    "block": "390 350 -5 610 850 39.319",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,1 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,1 mm en moyenne (150 mm/min).",
+      "warn: Un côté de la pièce avance à 150 mm/min en moyenne, moins vite que ta mesure de saignée la plus lente (200 mm/min) : sa saignée est extrapolée. Ajoute une mesure à cette vitesse dans le matériau pour plus de précision."
+    ],
+    "frames": 1322,
+    "length": 532.2588,
+    "duration": 169.0943,
+    "feed": 250,
+    "kerf": 0.8,
+    "kerfRange": [
+      0.8,
+      1.1
+    ],
+    "cuts": [
+      "3 1319"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      4.573,
+      -4.573
+    ],
+    "poseAtHalf": [
+      623.0938,
+      14.8072,
+      530.9025,
+      14.3828
+    ],
+    "framesHash": "3f1b9efc49c7",
+    "gcodeLines": 545,
+    "gcodeHash": "b0d4affd03a2"
   },
   "aile, bloc manuel et placement": {
     "block": "120 60 -5 380 580 55",

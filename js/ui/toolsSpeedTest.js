@@ -1,7 +1,7 @@
 // Outil « Essai de vitesse » : une encoche par vitesse dans un bloc d'essai, puis la saisie des
 // mesures pour en déduire la saignée et choisir la vitesse du matériau.
 import { h, toast, fmt } from './dom.js';
-import { materials } from '../cut/materials.js';
+import { materials, withKerf } from '../cut/materials.js';
 import { field, numberField, materialSelect, smallHint } from './toolsForm.js';
 
 /** Nombre maximal de vitesses essayées (une encoche chacune dans la hauteur du bloc). */
@@ -13,6 +13,8 @@ const KERF_STEPS_PER_MM = 20;
 export function parseSpeeds(text) {
   return String(text).split(/[^\d.]+/).map(Number).filter((v) => v > 0).slice(0, MAX_SPEEDS);
 }
+
+const roundKerf = (kerf) => Math.round(kerf * KERF_STEPS_PER_MM) / KERF_STEPS_PER_MM;
 
 /** Carte « Essai » du formulaire de gauche. */
 export function speedTestForm(ctx) {
@@ -97,6 +99,15 @@ export function measuresCard(ctx) {
     kerfCells.push({ speed, kerfCell });
   }
 
+  /**
+   * Mesures à ranger dans le matériau : jusqu'à la vitesse retenue seulement, car au-delà le fil traîne
+   * et la mesure ne vaut rien.
+   */
+  const usableKerfs = (best) => speeds
+    .filter((speed, i) => speed <= best && speeds.indexOf(speed) === i)
+    .map((feed) => ({ feed, kerf: roundKerf(kerfAt(feed)) }))
+    .filter((p) => p.kerf > 0);
+
   /** Met à jour la colonne « Saignée » et le conseil sous le tableau. */
   function update() {
     for (const { speed, kerfCell } of kerfCells) {
@@ -113,20 +124,23 @@ export function measuresCard(ctx) {
     const best = Math.max(...cleanSpeeds);
     const kerf = kerfAt(best);
     const material = ctx.material();
+    const measured = usableKerfs(best);
     adviceEl.append(h('div', { class: 'advice' },
       h('div', {},
         'Conseillé : ',
         h('b', {}, `${best} mm/min`),
         kerf != null ? [' · saignée ', h('b', {}, `${fmt(kerf, 2)} mm`)] : null,
         ' · chauffe ',
-        h('b', {}, `${state.test.heat} %`)),
+        h('b', {}, `${state.test.heat} %`),
+        measured.length >= 2 ? ` · ${measured.length} saignées mesurées` : null),
       h('button', {
         class: 'btn primary',
         onclick: () => {
-          const measuredKerf = kerf != null && kerf > 0
-            ? { kerf: Math.round(kerf * KERF_STEPS_PER_MM) / KERF_STEPS_PER_MM }
-            : {};
-          materials.save({ ...material, feed: best, heat: state.test.heat, ...measuredKerf });
+          const tuned = { ...material, feed: best, heat: state.test.heat };
+          // Des saignées mesurées avec une autre chauffe ne valent plus rien
+          if (material.heat !== state.test.heat) tuned.kerfs = [];
+          if (measured.length >= 2) materials.save({ ...tuned, kerfs: measured });
+          else materials.save(kerf > 0 ? withKerf(tuned, best, roundKerf(kerf)) : tuned);
           toast(`« ${material.name} » mis à jour.`);
         },
       }, 'Appliquer au matériau')));
@@ -137,5 +151,6 @@ export function measuresCard(ctx) {
     h('h2', {}, 'Mesures après l’essai'),
     smallHint(`Trou : hauteur de l’encoche dans le bloc. Chute : épaisseur du morceau tombé (encoche de ${notch} mm). Une seule mesure suffit, les deux sont plus précises.`),
     table,
-    adviceEl);
+    adviceEl,
+    smallHint('Avec au moins deux encoches mesurées, « Appliquer au matériau » enregistre aussi la saignée de chaque vitesse : elle sert à compenser le côté qui va moins vite sur une aile effilée (4 axes).'));
 }

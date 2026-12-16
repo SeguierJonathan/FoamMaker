@@ -1,8 +1,13 @@
 // Fenêtre « Matériaux » : gérer la bibliothèque (vitesse, saignée, chauffe…).
 // Les modifications sont enregistrées au fil de la saisie.
-import { h, icon, toast, numberInput, choiceDialog } from './dom.js';
+import { h, icon, toast, fmt, numberInput, choiceDialog } from './dom.js';
 import { createDialogBackdrop } from './dialogBackdrop.js';
-import { materials, newMaterial, checkMaterial, materialSummary } from '../cut/materials.js';
+import {
+  materials, newMaterial, checkMaterial, materialSummary, hasKerfCurve, kerfAt, kerfPoints,
+} from '../cut/materials.js';
+
+/** Fractions de la vitesse de coupe pour lesquelles la saignée calculée est affichée. */
+const KERF_PREVIEW = [1, 0.75, 0.5, 0.25];
 
 /**
  * Ouvre la fenêtre : la liste des matériaux à gauche, le formulaire du matériau choisi à droite.
@@ -100,7 +105,8 @@ export function openMaterialsDialog({ currentId = null, onUse = null } = {}) {
       const problem = checkMaterial(draft);
       errorEl.textContent = problem || '';
       if (problem) return;
-      materials.save(draft);
+      draft.kerf = materials.save(draft).kerf; // recalculée si la saignée dépend de la vitesse
+      refreshKerf();
       renderList();
     };
     /** Champ numérique lié à draft[key], avec son explication en dessous (et en infobulle). */
@@ -119,6 +125,17 @@ export function openMaterialsDialog({ currentId = null, onUse = null } = {}) {
         h('span', {}, label),
         input.wrap,
         hint ? h('span', { class: 'hint small' }, hint) : null);
+    };
+    const kerfField = numberField('Saignée (largeur de coupe)', 'kerf', 'mm', 0.1, 'La trajectoire est décalée de la moitié pour garder les cotes de la pièce.', { min: 0 });
+    const kerfInput = kerfField.querySelector('input');
+    const kerfPreview = h('p', { class: 'hint small' });
+    /** Saignée à la vitesse de coupe : saisie, ou calculée dès qu'il y a deux mesures. */
+    const refreshKerf = () => {
+      const curve = hasKerfCurve(draft);
+      kerfInput.disabled = curve;
+      kerfInput.title = curve ? 'Calculée d’après les mesures ci-dessous' : '';
+      if (curve) kerfInput.value = draft.kerf;
+      kerfPreview.textContent = kerfPreviewText(draft);
     };
     /** Relie un champ de texte (ou de couleur) à draft[key]. */
     const bindToDraft = (input, key) => {
@@ -141,15 +158,14 @@ export function openMaterialsDialog({ currentId = null, onUse = null } = {}) {
         h('label', { class: 'field' }, h('span', {}, 'Couleur'), colorInput)),
       h('div', { class: 'grid2' },
         numberField('Vitesse de coupe', 'feed', 'mm/min', 10, 'Trop rapide : le fil traîne et se courbe. Trop lent : la saignée s’élargit.'),
-        numberField('Saignée (largeur de coupe)', 'kerf', 'mm', 0.1, 'La trajectoire est décalée de la moitié pour garder les cotes de la pièce.', { min: 0 }),
+        kerfField,
         numberField('Chauffe du fil', 'heat', '%', 1, 'Puissance envoyée au fil (convertie en valeur S dans le G-code).', { min: 0, max: 100 }),
         numberField('Temps de chauffe avant départ', 'preheat', 's', 0.5, 'Pause fil chaud à l’entrée dans la mousse.', { min: 0 })),
       h('section', { class: 'sub-card' },
         h('div', { class: 'sub-title' }, 'Saignée selon la vitesse (4 axes)'),
-        h('p', { class: 'hint small' }, 'Sur une aile effilée, le chariot du saumon va moins vite que celui de l’emplanture : le fil y reste plus longtemps et la saignée est plus large. Mesure la saignée à une vitesse plus lente (outil « Essai de vitesse ») : FoamMaker calcule alors la saignée de chaque côté d’après sa vitesse réelle. Laisse 0 pour une saignée constante.'),
-        h('div', { class: 'grid2' },
-          numberField('Vitesse lente mesurée', 'feedSlow', 'mm/min', 10, null, { min: 0 }),
-          numberField('Saignée à cette vitesse', 'kerfSlow', 'mm', 0.1, null, { min: 0 }))),
+        h('p', { class: 'hint small' }, 'Quand l’emplanture et le saumon n’ont pas la même taille, les deux côtés ne vont pas à la même vitesse : le plus lent chauffe plus longtemps et sa saignée est plus large. Indique la saignée mesurée à plusieurs vitesses, avec la même chauffe : à partir de deux mesures, FoamMaker calcule celle de chaque côté d’après sa vitesse réelle. Plus il y a de mesures, plus c’est précis. L’outil « Essai de vitesse » remplit ce tableau.'),
+        kerfTable(draft, commit),
+        kerfPreview),
       h('label', { class: 'field' }, h('span', {}, 'Notes'), notesInput),
       errorEl,
       h('div', { class: 'btn-row' },
@@ -169,6 +185,56 @@ export function openMaterialsDialog({ currentId = null, onUse = null } = {}) {
           onclick: removeSelected,
         }, icon('trash'), 'Supprimer')),
     );
+    refreshKerf();
+  }
+
+  /** Tableau des saignées mesurées : une ligne par vitesse, modifiable, et un bouton pour en ajouter. */
+  function kerfTable(draft, commit) {
+    const measureInput = (point, key, step, unit, label) => {
+      const { wrap, input } = numberInput({
+        value: point[key] || '',
+        step,
+        min: 0,
+        unit,
+      });
+      input.setAttribute('aria-label', label);
+      input.addEventListener('input', () => {
+        point[key] = parseFloat(input.value) || 0; // champ vidé : mesure incomplète, ignorée
+        commit();
+      });
+      return wrap;
+    };
+    const rows = draft.kerfs.map((point) => h('div', { class: 'mt-row' },
+      measureInput(point, 'feed', 10, 'mm/min', 'Vitesse mesurée'),
+      measureInput(point, 'kerf', 0.05, 'mm', 'Saignée à cette vitesse'),
+      h('button', {
+        class: 'icon-btn',
+        title: 'Supprimer cette mesure',
+        onclick: () => {
+          draft.kerfs = draft.kerfs.filter((p) => p !== point);
+          commit();
+          redrawTable();
+        },
+      }, icon('trash'))));
+    const table = h('div', { class: 'measure-table kerf-table' },
+      rows.length ? h('div', { class: 'mt-head' }, h('span', {}, 'Vitesse'), h('span', {}, 'Saignée'), h('span', {}, '')) : null,
+      rows,
+      h('div', {}, h('button', {
+        class: 'btn',
+        onclick: () => {
+          // La première mesure est celle que l'on connaît déjà : la saignée à la vitesse de coupe
+          if (!draft.kerfs.length) draft.kerfs.push({ feed: draft.feed, kerf: draft.kerf });
+          draft.kerfs.push({ feed: 0, kerf: 0 });
+          commit();
+          redrawTable().querySelector('.mt-row:last-of-type input, .mt-row:nth-last-child(2) input').focus();
+        },
+      }, 'Ajouter une mesure')));
+    const redrawTable = () => {
+      const next = kerfTable(draft, commit);
+      table.replaceWith(next);
+      return next;
+    };
+    return table;
   }
 
   /** Supprime le matériau affiché, après confirmation, et revient au matériau par défaut. */
@@ -189,4 +255,20 @@ export function openMaterialsDialog({ currentId = null, onUse = null } = {}) {
     renderList();
     renderForm();
   }
+}
+
+/** Saignée calculée à quelques vitesses, ou ce qui manque pour la calculer. */
+function kerfPreviewText(material) {
+  if (!hasKerfCurve(material)) {
+    return material.kerfs.length ? 'Il faut au moins deux mesures complètes : la saignée reste constante pour l’instant.' : '';
+  }
+  const values = KERF_PREVIEW.map((part) => {
+    const feed = Math.round(material.feed * part);
+    return `${fmt(kerfAt(material, feed), 2)} mm à ${feed} mm/min`;
+  });
+  // Plus lent = plus large : l'inverse trahit presque toujours une erreur de mesure
+  const points = kerfPoints(material);
+  const doubtful = points.some((p, i) => i > 0 && p.kerf < points[i - 1].kerf);
+  return `Saignée calculée : ${values.join(' · ')}.`
+    + (doubtful ? ' Attention : une mesure plus lente donne une saignée plus fine, vérifie-la.' : '');
 }

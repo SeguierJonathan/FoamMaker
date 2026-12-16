@@ -54,7 +54,9 @@ function cutCard(path, machine, { onEdit, onSpindle }) {
       hasHoles ? fact('Clé d’aile', path.holes.map((hole) => hole.text || `Ø ${fmt(hole.d)}`).join(' · ')) : null,
       fact('Coupe', `${fmt(path.length)} mm`),
       fact('Vitesse', `${path.feed} mm/min`),
-      fact('Saignée', `${path.kerf} mm`),
+      fact('Saignée', path.kerfRange
+        ? `${fmt(path.kerfRange.min, 2)} à ${fmt(path.kerfRange.max, 2)} mm`
+        : `${path.kerf} mm`),
       fact('Chauffe', `${material.heat} %${preheatText}`),
       fact('Durée', formatDuration(path.duration))),
     machine.type === '5axes' ? spindleField(path, onSpindle) : null,

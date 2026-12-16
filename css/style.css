@@ -647,6 +647,7 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .mt-head, .mt-row { display: grid; grid-template-columns: 56px 1fr 1fr 56px 22px; gap: 6px; align-items: center; font-size: 12px; }
 .mt-head { color: var(--muted); font-size: 11px; }
 .mt-row input[type=number] { width: 100%; }
+.kerf-table .mt-head, .kerf-table .mt-row { grid-template-columns: 1fr 1fr 32px; }
 .advice { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); margin: 6px 0; font-size: 13px; }
 
 /* ------------------------------------------------------------ paramètres */

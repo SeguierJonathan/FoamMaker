@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=5bde693b">
+  <link rel="stylesheet" href="css/style.css?v=556c1739">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -19,7 +19,7 @@
   <script>
     // Mise à jour automatique (site en ligne) : si une nouvelle version a été publiée, la page se recharge
     // d'elle-même en contournant le cache (comme Ctrl+F5). Numéro écrit par tools/stamp.mjs.
-    window.fmBuild = '9e35f097b8';
+    window.fmBuild = 'c97a621d2f';
     (function () {
       if (!/^https?:$/.test(location.protocol)) return; // application Windows : rien à faire
       var url = new URL(location.href);
@@ -56,13 +56,13 @@
         "./js/cut/current.js": "./js/cut/current.js?v=7f650325",
         "./js/cut/gcode.js": "./js/cut/gcode.js?v=0783e43e",
         "./js/cut/job.js": "./js/cut/job.js?v=27663e11",
-        "./js/cut/materials.js": "./js/cut/materials.js?v=e86d4b25",
+        "./js/cut/materials.js": "./js/cut/materials.js?v=8286c852",
         "./js/cut/path.js": "./js/cut/path.js?v=6ed5a313",
         "./js/cut/pathContour.js": "./js/cut/pathContour.js?v=198efcc2",
-        "./js/cut/pathProfiles.js": "./js/cut/pathProfiles.js?v=0f32cc83",
+        "./js/cut/pathProfiles.js": "./js/cut/pathProfiles.js?v=5cd7360a",
         "./js/cut/pathResult.js": "./js/cut/pathResult.js?v=a1a29fe7",
         "./js/cut/pathRotary.js": "./js/cut/pathRotary.js?v=daf6f137",
-        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=da8e2688",
+        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=e8f3ada4",
         "./js/cut/spars.js": "./js/cut/spars.js?v=016ca1a7",
         "./js/cut/wireRecorder.js": "./js/cut/wireRecorder.js?v=6cecbe8b",
         "./js/geometry/curves.js": "./js/geometry/curves.js?v=682c664f",
@@ -90,7 +90,7 @@
         "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=f650b186",
         "./js/ui/controlRight.js": "./js/ui/controlRight.js?v=e4aa8654",
         "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=c89516e0",
-        "./js/ui/cutPathSections.js": "./js/ui/cutPathSections.js?v=5bd56bea",
+        "./js/ui/cutPathSections.js": "./js/ui/cutPathSections.js?v=7ab44180",
         "./js/ui/cutScene.js": "./js/ui/cutScene.js?v=565f7ae1",
         "./js/ui/cutSections.js": "./js/ui/cutSections.js?v=3daf2891",
         "./js/ui/deferred.js": "./js/ui/deferred.js?v=597be58e",
@@ -105,14 +105,14 @@
         "./js/ui/machineFormParts.js": "./js/ui/machineFormParts.js?v=60cb0816",
         "./js/ui/machinePage.js": "./js/ui/machinePage.js?v=71955ede",
         "./js/ui/machineScene.js": "./js/ui/machineScene.js?v=045d9ec8",
-        "./js/ui/materialsDialog.js": "./js/ui/materialsDialog.js?v=c5072523",
+        "./js/ui/materialsDialog.js": "./js/ui/materialsDialog.js?v=5d6e9589",
         "./js/ui/newsDialog.js": "./js/ui/newsDialog.js?v=4afc6158",
         "./js/ui/piecesPanel.js": "./js/ui/piecesPanel.js?v=0d681f97",
         "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=f208386d",
         "./js/ui/settingsDialog.js": "./js/ui/settingsDialog.js?v=9389bb15",
         "./js/ui/simCode.js": "./js/ui/simCode.js?v=03bc5831",
         "./js/ui/simFaces.js": "./js/ui/simFaces.js?v=f0d2eed9",
-        "./js/ui/simInfo.js": "./js/ui/simInfo.js?v=c22eba09",
+        "./js/ui/simInfo.js": "./js/ui/simInfo.js?v=aa27d548",
         "./js/ui/simPage.js": "./js/ui/simPage.js?v=814dc11a",
         "./js/ui/simScene.js": "./js/ui/simScene.js?v=84892b3e",
         "./js/ui/simSide.js": "./js/ui/simSide.js?v=366c54ce",
@@ -122,7 +122,7 @@
         "./js/ui/toolsDress.js": "./js/ui/toolsDress.js?v=13d62692",
         "./js/ui/toolsForm.js": "./js/ui/toolsForm.js?v=6f53c733",
         "./js/ui/toolsHeat.js": "./js/ui/toolsHeat.js?v=ace074f1",
-        "./js/ui/toolsKerf.js": "./js/ui/toolsKerf.js?v=7c21c0c7",
+        "./js/ui/toolsKerf.js": "./js/ui/toolsKerf.js?v=f0f2bce9",
         "./js/ui/toolsPage.js": "./js/ui/toolsPage.js?v=16b55c13",
         "./js/ui/toolsPanel.js": "./js/ui/toolsPanel.js?v=92a8a78d",
         "./js/ui/toolsPanelArrange.js": "./js/ui/toolsPanelArrange.js?v=388385bb",
@@ -134,7 +134,7 @@
         "./js/ui/toolsPanelSpar.js": "./js/ui/toolsPanelSpar.js?v=58450714",
         "./js/ui/toolsProgram.js": "./js/ui/toolsProgram.js?v=4eb2d674",
         "./js/ui/toolsScene.js": "./js/ui/toolsScene.js?v=8465da5b",
-        "./js/ui/toolsSpeedTest.js": "./js/ui/toolsSpeedTest.js?v=53ebe502",
+        "./js/ui/toolsSpeedTest.js": "./js/ui/toolsSpeedTest.js?v=c7d05561",
         "./js/ui/toolsState.js": "./js/ui/toolsState.js?v=29647471",
         "./js/viewer/axesGizmo.js": "./js/viewer/axesGizmo.js?v=6a1516c0",
         "./js/viewer/prewarm.js": "./js/viewer/prewarm.js?v=394ff318",
