@@ -2,6 +2,13 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.10.0 — 17 décembre 2026
+
+### Matériaux
+- **Ouvrir un projet avec d'autres réglages que les tiens** : si un fichier `.foam` contient un matériau que tu as déjà, mais avec une autre vitesse, saignée ou chauffe, FoamMaker te propose d'en **créer une copie au nom du fichier** (« aile – EPS 20 »). Les pièces du projet utilisent la copie, et tes réglages ne changent pas. Avant, les réglages du fichier étaient ignorés sans prévenir.
+- **Import d'une sauvegarde** : même choix, copier ou remplacer les tiens.
+- Le matériau par défaut de l'auteur est maintenant retenu dans le projet : une pièce sans matériau choisi ne prend plus ton matériau par défaut à la place du sien.
+
 ## 1.9.0 — 17 décembre 2026
 
 ### Matériaux

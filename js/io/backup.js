@@ -3,7 +3,7 @@
 //
 // À l'import, un matériau ou une machine déjà présent (même identifiant) est remplacé ; les autres sont
 // ajoutés, et rien n'est supprimé.
-import { materials } from '../cut/materials.js';
+import { materials, sameSettings } from '../cut/materials.js';
 import { machines } from '../machine/machineStore.js';
 import { settings } from '../core/settings.js';
 
@@ -73,23 +73,26 @@ export function readBackup(text) {
   return data;
 }
 
-/** Nombre d'éléments de la sauvegarde qui remplaceront un élément existant. */
+/** Nombre d'éléments de la sauvegarde qui remplaceront un élément existant (matériaux : réglages différents). */
 export function countReplaced(data) {
   return {
-    materials: data.materials ? data.materials.list.filter((m) => materials.get(m.id)).length : 0,
+    materials: data.materials ? data.materials.list.filter((m) => materials.get(m.id) && !sameSettings(materials.get(m.id), m)).length : 0,
     machines: data.machines ? data.machines.list.filter((m) => machines.get(m.machine.id)).length : 0,
   };
 }
 
 /**
  * Enregistre les contenus choisis d'une sauvegarde lue par readBackup.
+ * @param {string|null} [copySource]  nom du fichier : les matériaux différents des nôtres deviennent des
+ *   copies à ce nom ; null : ils remplacent les nôtres
  * @returns {Promise<{needsReload:boolean}>}  needsReload : des réglages ne seront pris en compte
  *   qu'après avoir rechargé la page
  */
-export async function restoreBackup(data, parts) {
+export async function restoreBackup(data, parts, copySource = null) {
   // D'abord les matériaux : s'ils ne sont pas valides, rien n'est enregistré
   if (parts.includes('materials') && data.materials) {
-    materials.restore(data.materials.list, data.materials.defaultId);
+    if (copySource) materials.importFrom(data.materials.list, copySource, true);
+    else materials.restore(data.materials.list, data.materials.defaultId);
   }
   if (parts.includes('machines') && data.machines) {
     await machines.ready;

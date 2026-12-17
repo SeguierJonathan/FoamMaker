@@ -4,6 +4,7 @@ import { createDialogBackdrop } from './dialogBackdrop.js';
 import { downloadBlob } from '../io/stl.js';
 import { materials } from '../cut/materials.js';
 import { machines } from '../machine/machineStore.js';
+import { askMaterialCopies } from './materialConflicts.js';
 import {
   BACKUP_EXT, BACKUP_PARTS, createBackup, readBackup, countReplaced, restoreBackup,
 } from '../io/backup.js';
@@ -103,9 +104,12 @@ export async function openImportDialog(file) {
   }
   const replaced = countReplaced(data);
   const summary = (part) => {
-    const total = data[part].list.length, updated = replaced[part], added = total - updated;
+    const total = data[part].list.length, updated = replaced[part];
+    const known = data[part].list.filter((item) => (part === 'materials' ? materials.get(item.id) : machines.get(item.machine.id))).length;
+    const added = total - known, same = known - updated;
     const names = data[part].list.map((item) => (item.machine || item).name).join(', ');
-    const counts = [added ? `${added} à ajouter` : '', updated ? `${updated} à remplacer` : ''].filter(Boolean).join(', ');
+    const counts = [added ? `${added} à ajouter` : '', updated ? (part === 'materials' ? `${updated} avec d’autres réglages que les tiens` : `${updated} à remplacer`) : '',
+      same ? `${same} déjà là` : ''].filter(Boolean).join(', ');
     return `${counts || 'vide'} : ${names}`;
   };
   const rows = BACKUP_PARTS.filter((part) => data[part]).map((part) => ({
@@ -117,12 +121,16 @@ export async function openImportDialog(file) {
   const from = date && !Number.isNaN(date.getTime()) ? ` du ${date.toLocaleDateString('fr-FR')}` : '';
   openPartsDialog({
     title: 'Importer',
-    intro: `Sauvegarde${from}. « À remplacer » : ta version actuelle est remplacée par celle du fichier. Rien d’autre n’est supprimé.`,
+    intro: `Sauvegarde${from}. « À remplacer » : ta version actuelle est remplacée par celle du fichier. Pour les matériaux différents des tiens, tu pourras créer une copie. Rien n’est supprimé.`,
     rows,
     confirmLabel: 'Importer',
     onConfirm: async (parts) => {
+      const source = file.name.replace(/\.[^.]+$/, '');
+      const conflicts = parts.includes('materials') ? materials.conflicts(data.materials.list, source) : [];
+      const choice = conflicts.length ? await askMaterialCopies(conflicts, source, 'Remplacer les miens') : 'other';
+      if (!choice) return;
       try {
-        const { needsReload } = await busy('Import en cours…', () => restoreBackup(data, parts));
+        const { needsReload } = await busy('Import en cours…', () => restoreBackup(data, parts, choice === 'copy' ? source : null));
         document.dispatchEvent(new CustomEvent('fm:restored'));
         toast(needsReload
           ? 'Import terminé. Recharge la page (F5) pour appliquer tous les réglages ; enregistre d’abord ton projet.'

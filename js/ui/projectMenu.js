@@ -6,6 +6,7 @@ import { materials } from '../cut/materials.js';
 import { store, makePiece, makeGroup } from '../core/store.js';
 import { encodeProject, decodeProject, PROJECT_EXT } from '../io/project.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
+import { askMaterialCopies } from './materialConflicts.js';
 
 const FILE_TYPES = [{ description: 'Projet FoamMaker', accept: { 'application/x-foammaker': [PROJECT_EXT] } }];
 /** Le navigateur sait-il écrire dans un fichier choisi par l'utilisateur ? */
@@ -135,7 +136,7 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
         pieces: store.pieces,
         groups: store.groups,
         view: viewer.getCameraState(),
-        data: { ...state.data, materials: usedMaterials() },
+        data: { ...state.data, materials: usedMaterials(), defaultMaterialId: materials.defaultId },
       }));
       if (canPickSaveFile) {
         if (!(await writeToPickedFile(blob, saveAs))) return false;
@@ -189,6 +190,41 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
   }
 
   /**
+   * Ajoute à la bibliothèque les matériaux d'un projet et relie ses pièces aux copies éventuelles.
+   * Rend false si l'utilisateur annule l'ouverture.
+   */
+  async function importMaterials(data, pieces, source) {
+    const conflicts = materials.conflicts(data.materials, source);
+    const choice = conflicts.length ? await askMaterialCopies(conflicts, source, 'Garder les miens') : 'other';
+    if (!choice) return false;
+    const { ids, added } = materials.importFrom(data.materials, source, choice === 'copy');
+    const projectDefault = defaultMaterialOf(data, pieces);
+    for (const { cut } of pieces) {
+      if (!cut) continue;
+      if (cut.materialId) {
+        cut.materialId = ids.get(cut.materialId) || cut.materialId;
+      } else if (projectDefault) {
+        // Pièce au matériau par défaut : celui du projet, qui n'est pas forcément le nôtre
+        const id = ids.get(projectDefault) || projectDefault;
+        if (id !== materials.defaultId && materials.get(id)) cut.materialId = id;
+      }
+    }
+    if (added.length) toast(`Ajouté à tes matériaux : ${added.join(', ')}.`, 'ok', ERROR_TOAST_MS);
+    return true;
+  }
+
+  /**
+   * Matériau par défaut de l'auteur du projet, ou null si on ne peut pas le savoir. Avant la 1.10.0 il
+   * n'était pas noté : c'est alors le seul matériau du projet qu'aucune pièce ne désigne.
+   */
+  function defaultMaterialOf(data, pieces) {
+    if (data.defaultMaterialId) return data.defaultMaterialId;
+    const named = new Set(pieces.map((piece) => piece.cut && piece.cut.materialId));
+    const others = (Array.isArray(data.materials) ? data.materials : []).filter((m) => m && !named.has(m.id));
+    return others.length === 1 ? others[0].id : null;
+  }
+
+  /**
    * Ouvre un fichier .foam (aussi utilisé par le glisser-déposer).
    * handle : accès au fichier pour le réécrire ensuite ; confirmed : l'abandon des modifications en
    * cours a déjà été confirmé.
@@ -198,8 +234,7 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
     try {
       const project = await busy(`Ouverture de ${file.name}…`, async () => decodeProject(await file.arrayBuffer()));
       const { pieces, groups } = rebuildContents(project);
-      const added = materials.mergeFromProject(project.data && project.data.materials);
-      if (added) toast(`${added} matériau(x) du projet ajouté(s) à ta bibliothèque.`);
+      if (!(await importMaterials(project.data || {}, pieces, nameFromFile(file.name)))) return;
       store.load(pieces, groups);
       Object.assign(state, { name: nameFromFile(file.name) || project.name, handle, data: project.data || {} });
       state.savedRevision = state.revision;

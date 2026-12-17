@@ -153,7 +153,9 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 
 ## Sauvegarde
 
-Matériaux, machines (modèles 3D inclus) et réglages du logiciel s’exportent, au choix, dans un fichier `.fmbackup` (Paramètres, ou page Matériaux). À l’import, les éléments déjà présents sont remplacés, les autres ajoutés, rien n’est supprimé.
+Matériaux, machines (modèles 3D inclus) et réglages du logiciel s’exportent, au choix, dans un fichier `.fmbackup` (Paramètres, ou page Matériaux). À l’import, les machines déjà présentes sont remplacées, les autres éléments ajoutés, rien n’est supprimé.
+
+Si un projet `.foam` ou une sauvegarde contient un matériau déjà présent avec d’autres réglages, FoamMaker propose d’en créer une copie au nom du fichier (« aile – EPS 20 »), sans toucher à l’original.
 
 ## Projet
 

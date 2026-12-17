@@ -116,6 +116,22 @@ export function checkMaterial(m) {
   return null;
 }
 
+/** Vrai si deux matériaux coupent pareil (nom, couleur et notes ne comptent pas). */
+export function sameSettings(a, b) {
+  const settings = (m) => JSON.stringify([m.feed, m.kerf, m.heat, m.preheat, kerfPoints(m).map((p) => [p.feed, p.kerf])]);
+  return settings(a) === settings(b);
+}
+
+/** Nom de la copie d'un matériau venu d'un fichier : « fichier – nom ». */
+export function copyName(m, source) {
+  return `${source} – ${m.name}`;
+}
+
+/** Matériaux d'un fichier, complétés ; les entrées illisibles sont ignorées. */
+function readable(list) {
+  return (Array.isArray(list) ? list : []).filter((m) => m && m.id).map(normalize);
+}
+
 /** Résumé d'un matériau sur une ligne (listes de choix). */
 export function materialSummary(m) {
   const points = kerfPoints(m);
@@ -212,18 +228,50 @@ class MaterialStore extends EventTarget {
     this.persist();
   }
 
-  /** Ajoute à la bibliothèque les matériaux d'un projet qui n'y sont pas encore. Retourne le nombre ajouté. */
-  mergeFromProject(list) {
-    if (!Array.isArray(list)) return 0;
-    let added = 0;
-    for (const m of list) {
-      if (m && m.id && !this.get(m.id)) {
-        this.list.push(normalize(m));
-        added++;
+  /** Copie d'un matériau de fichier déjà présente dans la bibliothèque (même nom, mêmes réglages), ou null. */
+  findCopy(m, source) {
+    return this.list.find((x) => x.name === copyName(m, source) && sameSettings(x, m)) || null;
+  }
+
+  /**
+   * Matériaux d'un fichier que la bibliothèque a déjà, avec d'autres réglages, et dont la copie n'existe
+   * pas encore. source : nom du fichier, sans extension.
+   */
+  conflicts(list, source) {
+    return readable(list).filter((m) => {
+      const mine = this.get(m.id);
+      return mine && !sameSettings(mine, m) && !this.findCopy(m, source);
+    });
+  }
+
+  /**
+   * Ajoute les matériaux d'un fichier sans jamais modifier ceux de la bibliothèque. Un matériau présent
+   * avec d'autres réglages devient une copie « fichier – nom » si `copy` est vrai ; sinon on garde le sien.
+   * Rend { ids, added } : ids, identifiant dans le fichier -> identifiant de la copie ; added, noms ajoutés.
+   */
+  importFrom(list, source, copy) {
+    const ids = new Map(), added = [];
+    const add = (material) => {
+      this.list.push(material);
+      added.push(material.name);
+    };
+    for (const m of readable(list)) {
+      const mine = this.get(m.id);
+      if (mine && sameSettings(mine, m)) continue;
+      if (!mine) {
+        // Inconnu : ajouté tel quel, préfixé seulement si un autre matériau porte déjà ce nom
+        add(this.list.some((x) => x.name === m.name) ? { ...m, name: copyName(m, source) } : m);
+        continue;
       }
+      let twin = this.findCopy(m, source);
+      if (!twin && copy) {
+        twin = { ...m, id: uid(), name: copyName(m, source) };
+        add(twin);
+      }
+      if (twin) ids.set(m.id, twin.id);
     }
-    if (added) this.persist();
-    return added;
+    if (added.length) this.persist();
+    return { ids, added };
   }
 }
 
