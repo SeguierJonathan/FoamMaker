@@ -276,8 +276,8 @@
       "ok: Saignée selon la vitesse de chaque côté : de 0,8 à 1,16 mm. Côté chariot XY : 0,8 mm en moyenne (250 mm/min) ; côté chariot UV : 1,15 mm en moyenne (151 mm/min)."
     ],
     "frames": 1322,
-    "length": 531.0962,
-    "duration": 168.8112,
+    "length": 529.9684,
+    "duration": 168.5406,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
@@ -294,15 +294,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      622.8236,
-      14.8433,
-      530.8449,
-      14.4422
+      622.1169,
+      14.9887,
+      530.6678,
+      14.4788
     ],
-    "framesHash": "880530b8d8bf",
+    "framesHash": "c914e091604a",
     "gcodeLines": 525,
-    "gcodeHash": "4d6feee9b6ad",
-    "real": "trop de mousse 0.08 mm, trop enlevé 0.14 mm, courant 0.02 mm, volume 1069.5 cm³ (modèle 1067.1)"
+    "gcodeHash": "7bc37ba3eebf",
+    "real": "trop de mousse 0.08 mm, trop enlevé 0.22 mm, courant 0.02 mm, volume 1069.5 cm³ (modèle 1067.1)"
   },
   "aile, saignée à quatre mesures": {
     "block": "390 350 -5 610 850 39.319",
@@ -314,8 +314,8 @@
       "ok: Saignée selon la vitesse de chaque côté : de 0,85 à 1,25 mm. Côté chariot XY : 0,85 mm en moyenne (220 mm/min) ; côté chariot UV : 1,24 mm en moyenne (133 mm/min)."
     ],
     "frames": 1322,
-    "length": 531.2063,
-    "duration": 186.2226,
+    "length": 530.0557,
+    "duration": 185.9088,
     "feed": 220,
     "kerf": 0.845,
     "kerfRange": [
@@ -332,15 +332,55 @@
       -4.573
     ],
     "poseAtHalf": [
-      623.5286,
-      14.7056,
-      531.0336,
-      14.4647
+      622.8076,
+      14.8539,
+      530.8528,
+      14.5024
     ],
-    "framesHash": "d66378cc0e16",
+    "framesHash": "23ce70a52464",
     "gcodeLines": 525,
-    "gcodeHash": "2691cb4be6a3",
-    "real": "trop de mousse 0.09 mm, trop enlevé 0.15 mm, courant 0.02 mm, volume 1069.3 cm³ (modèle 1067.1)"
+    "gcodeHash": "5fc79cc28529",
+    "real": "trop de mousse 0.09 mm, trop enlevé 0.22 mm, courant 0.02 mm, volume 1069.3 cm³ (modèle 1067.1)"
+  },
+  "aile très effilée, saignée large": {
+    "block": "375 450 -5 625 750 42.967",
+    "layoutChecks": [],
+    "mode": "profiles",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Saignée selon la vitesse de chaque côté : de 1,2 à 6,8 mm. Côté chariot XY : 1,22 mm en moyenne (147 mm/min) ; côté chariot UV : 6,5 mm en moyenne (31 mm/min).",
+      "warn: Un côté de la pièce avance à 31 mm/min en moyenne, moins vite que ta mesure de saignée la plus lente (50 mm/min) : sa saignée est extrapolée. Ajoute une mesure à cette vitesse dans le matériau pour plus de précision.",
+      "error: Un chariot doit descendre à Y = -4,4 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
+    ],
+    "frames": 1539,
+    "length": 521.8206,
+    "duration": 249.7061,
+    "feed": 150,
+    "kerf": 1.2,
+    "kerfRange": [
+      1.2,
+      6.8
+    ],
+    "cuts": [
+      "3 1536"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      0,
+      -32.3388
+    ],
+    "poseAtHalf": [
+      897.4181,
+      14.1756,
+      143.4218,
+      19.1478
+    ],
+    "framesHash": "258824cdbaf1",
+    "gcodeLines": 612,
+    "gcodeHash": "62e445c756be",
+    "real": "trop de mousse 2.09 mm, trop enlevé 0.76 mm, courant 1.2 mm, volume 551.6 cm³ (modèle 507.5)"
   },
   "aile, saignée extrapolée": {
     "block": "390 350 -5 610 850 39.319",
@@ -353,8 +393,8 @@
       "warn: Un côté de la pièce avance à 151 mm/min en moyenne, moins vite que ta mesure de saignée la plus lente (200 mm/min) : sa saignée est extrapolée. Ajoute une mesure à cette vitesse dans le matériau pour plus de précision."
     ],
     "frames": 1322,
-    "length": 531.091,
-    "duration": 168.81,
+    "length": 529.9675,
+    "duration": 168.5403,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
@@ -371,15 +411,15 @@
       -4.573
     ],
     "poseAtHalf": [
-      622.842,
-      14.8591,
-      530.8392,
-      14.3959
+      622.1379,
+      15.004,
+      530.6627,
+      14.4322
     ],
-    "framesHash": "e6d5b7112537",
+    "framesHash": "bc49312667c9",
     "gcodeLines": 525,
-    "gcodeHash": "8cd385811955",
-    "real": "trop de mousse 0.09 mm, trop enlevé 0.14 mm, courant 0.02 mm, volume 1066.7 cm³ (modèle 1067.1)"
+    "gcodeHash": "76a30e95cdbe",
+    "real": "trop de mousse 0.09 mm, trop enlevé 0.22 mm, courant 0.02 mm, volume 1066.7 cm³ (modèle 1067.1)"
   },
   "aile, bloc manuel et placement": {
     "block": "120 60 -5 380 580 55",
@@ -882,8 +922,8 @@
       "error: Un chariot doit descendre à Y = -46,1 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table."
     ],
     "frames": 1125,
-    "length": 459.9803,
-    "duration": 166.9235,
+    "length": 459.9561,
+    "duration": 166.9177,
     "feed": 250,
     "kerf": 0.8,
     "kerfRange": [
@@ -900,14 +940,14 @@
       1.9085
     ],
     "poseAtHalf": [
-      545.9095,
-      117.8473,
-      537.095,
-      22.6805
+      545.9129,
+      117.8476,
+      537.0929,
+      22.674
     ],
-    "framesHash": "cfc2feb386b2",
+    "framesHash": "d38a989d3c6e",
     "gcodeLines": 318,
-    "gcodeHash": "59954ee2b9bc",
+    "gcodeHash": "23e9342686ea",
     "real": "trop de mousse 0.28 mm, trop enlevé 0.55 mm, courant 0.25 mm, volume 2072.4 cm³ (modèle 2074)"
   },
   "rond vers carré, 4 points de synchronisation": {

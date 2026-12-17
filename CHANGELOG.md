@@ -2,6 +2,11 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.7.4 — 17 décembre 2026
+
+### Trajectoire du fil
+- **Petit saumon et saignée large** : le trajet ne fait plus de dents de scie au bord d'attaque et au bord de fuite. Avec un matériau mesuré à plusieurs vitesses, le calcul de la saignée s'emballait quand elle était grande par rapport au profil. Le décalage du fil varie maintenant en douceur ; dans le doute, il reste un peu trop de mousse plutôt que pas assez. **Régénère le G-code des pièces qui utilisent un tel matériau.**
+
 ## 1.7.3 — 17 décembre 2026
 
 ### Simulation

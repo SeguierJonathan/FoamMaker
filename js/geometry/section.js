@@ -248,14 +248,23 @@ function simplifyOpen(pts, tol) {
  * enverrait le point décalé n'importe où, et le fil ferait de petits allers-retours.
  */
 const DIRECTION_STEP = 0.05;
+/** Prolongement maxi d'un angle vif, en multiple du décalage. */
+const MITER_MAX = 3;
+/**
+ * Le même quand la saignée varie avec la vitesse (la diagonale d'un angle droit) : une longue pointe au
+ * bord de fuite ferait accélérer le petit côté, qui fondrait moins et garderait trop de mousse.
+ */
+const MITER_MAX_VARIABLE = 1.4;
 
 /**
  * Décale un contour fermé (sens trigo) vers l'extérieur de `r` mm (compensation de saignée).
  * Les points restent en correspondance un à un (indispensable pour les profils A / B).
  * r : décalage commun, ou tableau d'un décalage par point (saignée qui varie avec la vitesse).
+ * rCorner : décalage qui sert à prolonger les angles vifs (bord de fuite), s'il est plus petit que `r`.
  */
-export function offsetLoop(pts, r) {
-  const rAt = Array.isArray(r) ? (i) => r[i] : () => r;
+export function offsetLoop(pts, r, rCorner = r) {
+  const miterMax = Array.isArray(r) ? MITER_MAX_VARIABLE : MITER_MAX;
+  const at = (list, i) => (Array.isArray(list) ? list[i] : list);
   if (Array.isArray(r) ? r.every((v) => !v) : !r) return pts.map((p) => ({ ...p }));
   const n = pts.length;
   const dir = (i, step) => {
@@ -287,8 +296,9 @@ export function offsetLoop(pts, r) {
       my /= ml;
     }
     const cos = mx * nb.x + my * nb.y;
-    const k = Math.min(3, 1 / Math.max(cos, 1e-3)); // onglet limité à 3 × r
-    return { x: p.x + mx * rAt(i) * k, y: p.y + my * rAt(i) * k };
+    const k = Math.min(miterMax, 1 / Math.max(cos, 1e-3)); // angle vif prolongé
+    const d = Math.max(at(r, i), at(rCorner, i) * k);
+    return { x: p.x + mx * d, y: p.y + my * d };
   });
 }
 

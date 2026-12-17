@@ -16,7 +16,11 @@ const RULED_CHECKS = [0.25, 0.5, 0.75];
 const RULED_SAMPLES = 200;
 
 /** Passes de calcul de la saignée selon la vitesse. */
-const KERF_PASSES = 8;
+const KERF_PASSES = 12;
+/** Part de la correction appliquée à chaque passe : en entier, le calcul s'emballe si la saignée est large. */
+const KERF_DAMPING = 0.4;
+/** Baisse maxi du décalage du fil par mm de profil : au-delà, le trajet ferait des marches. */
+const OFFSET_SLOPE = 0.2;
 
 /**
  * Coupe la pièce à ses deux bouts et met les deux profils en correspondance point à point.
@@ -136,11 +140,16 @@ export function applyKerf(A, B, { material, kerf, feed, mode, timed, checks }) {
   // La vitesse de chaque côté est celle du fil sur son trajet décalé, qui dépend lui-même de la saignée
   // (autour d'un bord de fuite pointu, il s'allonge beaucoup) : quelques passes suffisent à l'accorder.
   const half = (list) => list.map((v) => v / 2);
-  let k = null, outA = A, outB = B;
+  const offset = (profile, wanted) => timed('saignée', () =>
+    offsetLoop(profile, limitDrop(profile, half(wanted), OFFSET_SLOPE), half(wanted)));
+  const blend = (old, next) => old.map((v, i) => v + KERF_DAMPING * (next[i] - v));
+  let k = null, kerfA = null, kerfB = null, outA = A, outB = B;
   for (let pass = 0; pass < KERF_PASSES; pass++) {
     k = kerfBySpeed(outA, outB, material, feed);
-    outA = timed('saignée', () => offsetLoop(A, half(k.A)));
-    outB = timed('saignée', () => offsetLoop(B, half(k.B)));
+    kerfA = kerfA ? blend(kerfA, k.A) : k.A;
+    kerfB = kerfB ? blend(kerfB, k.B) : k.B;
+    outA = offset(A, kerfA);
+    outB = offset(B, kerfB);
   }
   if (k.range.max - k.range.min > 0.01) {
     const n = (v) => frNumber(v, 2);
@@ -159,6 +168,25 @@ export function applyKerf(A, B, { material, kerf, feed, mode, timed, checks }) {
     });
   }
   return { A: outA, B: outB, kerfRange: k.range };
+}
+
+/**
+ * Adoucit les baisses de décalage le long du profil : en s'éloignant d'un point, le décalage ne baisse pas
+ * de plus de `slope` par mm. Il n'est jamais réduit : dans le doute on laisse un peu trop de mousse.
+ */
+function limitDrop(profile, offsets, slope) {
+  const n = profile.length;
+  const out = offsets.slice();
+  for (const step of [1, -1]) {
+    let i = 0;
+    for (let k = 0; k < 2 * n; k++) { // deux tours : le contour est fermé
+      const j = (i + step + n) % n;
+      const distance = Math.hypot(profile[j].x - profile[i].x, profile[j].y - profile[i].y);
+      out[j] = Math.max(out[j], out[i] - slope * distance);
+      i = j;
+    }
+  }
+  return out;
 }
 
 /**

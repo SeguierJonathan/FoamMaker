@@ -224,6 +224,9 @@ cutScenario('aile, mode silhouette imposé', piece('Aile', wing, { cut: { path: 
 cutScenario('aile retournée, tournée de 180°', piece('Aile', wing, { cut: { flip: true, rotation: 180 } }));
 cutScenario('aile, saignée selon la vitesse', piece('Aile', wing, { cut: { materialId: 'lent' } }));
 cutScenario('aile, saignée à quatre mesures', piece('Aile', wing, { cut: { materialId: 'courbe' } }));
+// Petit saumon et saignée très large à basse vitesse : la compensation ne doit pas s'emballer
+materials.save({ id: 'large', name: 'Mousse à saignée large', feed: 150, kerfs: [{ feed: 150, kerf: 1.2 }, { feed: 50, kerf: 4 }], heat: 70, preheat: 3 });
+cutScenario('aile très effilée, saignée large', piece('Aile', loft(naca(230), naca(40, { n: 45, t: 0.09 }), 300), { cut: { materialId: 'large' } }));
 cutScenario('aile, saignée extrapolée', piece('Aile', wing, { cut: { materialId: 'extrapole' } }));
 cutScenario('aile, bloc manuel et placement', piece('Aile', wing, {
   cut: { block: { mode: 'manual', size: { x: 260, w: 520, y: 60 }, offset: { x: 5, w: 0, y: 3 } }, place: { x: 120, w: 60 } },
