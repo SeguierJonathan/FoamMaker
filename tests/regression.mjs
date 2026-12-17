@@ -241,6 +241,15 @@ cutScenario('aile en flèche', piece('Aile en flèche', sweptWing));
 cutScenario('aile en flèche tournée de 15,5°', piece('Aile en flèche', sweptWing, { cut: { yaw: 15.5 } }));
 cutScenario('aile en flèche tournée de 31°', piece('Aile en flèche', sweptWing, { cut: { yaw: 31 } }));
 cutScenario('aile en flèche tournée, avec clé', piece('Aile en flèche', sweptWing, { cut: { yaw: 20 }, spars: [sparThrough(sweptWing, { shape: 'round', d: 6 })] }));
+cutScenario('aile en flèche, mode Delta', piece('Aile en flèche', sweptWing, { cut: { yaw: 31, path: { mode: 'delta' } } }));
+{
+  const deltaWing = loft(naca(300), naca(50, { t: 0.07 }), 300, { sweep: 250 });
+  for (const entry of ['front', 'back']) {
+    cutScenario(`aile delta, mode Delta, entrée ${entry}`, piece('Delta', deltaWing, { cut: { wireAxis: 'y', yaw: 39.8, block: { marginBottom: 90 }, path: { mode: 'delta', entry, split: true } } }));
+  }
+  cutScenario('aile delta retournée, mode Delta', piece('Delta', deltaWing, { cut: { wireAxis: 'y', yaw: 39.8, flip: true, path: { mode: 'delta' } } }));
+  cutScenario('aile delta tournée d’un demi-tour, mode Delta', piece('Delta', deltaWing, { cut: { wireAxis: 'y', rotation: 180, yaw: -39.8, path: { mode: 'delta' } } }));
+}
 cutScenario('aile en flèche tournée, silhouette', piece('Aile en flèche', sweptWing, { cut: { yaw: 20, path: { mode: 'silhouette' } } }));
 
 const fuselage = loft(circle(50), square(80), 300, { count: 240, align: 'none' });

@@ -33,7 +33,7 @@
 /**
  * Résultat de computePath.
  * @typedef {object} WirePath
- * @property {'profiles'|'silhouette'|'rotary'} mode  mode utilisé
+ * @property {'profiles'|'delta'|'silhouette'|'rotary'} mode  mode utilisé
  * @property {string} autoMode  mode que le calcul aurait choisi seul
  * @property {string} reason  pourquoi (texte affiché)
  * @property {Frame[]} frames
@@ -49,8 +49,9 @@
  * @property {Check[]} checks
  * @property {{wA:number, wB:number}} faces  position des deux faces de la pièce le long du fil
  * @property {{A:ProfilePoint[], B:ProfilePoint[]}} profiles  profils de la pièce, sans la saignée
- * @property {{first:number, kinds:string[]}} [contour]  rôle des images à partir de `first` : 'contour',
- *           'slot' (fente et tour d'un trou de clé) ou 'split' (aller pour fendre le bloc) ; absent en tournage
+ * @property {{first:number, kinds:string[], keep?:number}} [contour]  rôle des images à partir de `first` : 'contour',
+ *           'slot' (fente et tour d'un trou de clé) ou 'split' (aller pour fendre le bloc) ; absent en tournage.
+ *           keep : rang d'un point qui borde la pièce à coup sûr (mode Delta : le reste est de la chute)
  * @property {object[]} holes  trous de clé d'aile coupés pendant le contour
  */
 

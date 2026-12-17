@@ -1,8 +1,10 @@
 // Trajectoire du fil pour une pièce placée sur la machine : point d'entrée du calcul.
 //
-// Trois modes :
+// Quatre modes :
 //  - « profils » : la pièce est une surface réglée le long du fil (aile, empennage…) ;
 //    chaque extrémité du fil suit le profil de son côté (4 axes : profils différents possibles).
+//  - « delta » : aile très effilée ; le fil reste parallèle au bord d'attaque et les deux chariots vont
+//    presque à la même vitesse (pathDelta.js).
 //  - « silhouette » : le fil suit le contour de la pièce vue dans l'axe du fil (fuselage…) ;
 //    les deux extrémités font le même mouvement.
 //  - « tournage » : le bloc est tenu par la broche rotative d'une machine 5 axes.
@@ -20,7 +22,7 @@ export { kerfBySpeed } from './pathProfiles.js';
 
 /**
  * Réglages de trajectoire d'une pièce (cut.path).
- *  mode  : 'auto' | 'profiles' | 'silhouette'
+ *  mode  : 'auto' | 'profiles' | 'delta' | 'silhouette' (« delta » n'est jamais choisi tout seul)
  *  lead  : distance d'entrée, hors du bloc (mm)
  *  entry : 'front' | 'back', côté du bloc par où le fil entre
  *  split : fendre le bloc au point opposé à l'entrée (bord de fuite si entrée par l'avant) : le fil sort

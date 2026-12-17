@@ -26,6 +26,8 @@ const HEAVY_TRIANGLES = 200_000;
 const MELTED = 0.005;
 /** Distance (mm) sous laquelle deux passages fondus se rejoignent au même endroit. */
 const SEVERED = 0.1;
+/** Longueur (mm) minimale du morceau gardé quand on en retire la chute. */
+const KEPT_MIN = 2;
 /** Angle (radians) à partir duquel un changement de direction du fil est un vrai coin. */
 const CORNER = (8 * Math.PI) / 180;
 /** Pas (radians) de l'arrondi laissé par le fil dans un angle rentrant. */
@@ -72,7 +74,7 @@ export function realPiece(job, path) {
 
 function buildRealPiece(job, path) {
   // Repère des nervures : les tranches sont parallèles aux bouts de la pièce, même tournée à plat
-  const toMachine = path.mode === 'profiles' && job.rib ? job.rib.toMachine : null;
+  const toMachine = path.mode !== 'silhouette' && job.rib ? job.rib.toMachine : null;
   const mesh = toMachine ? transformMesh(job.mesh, invertRigid(toMachine)) : job.mesh;
   const bounds = computeBounds(mesh);
   const faceA = bounds.min[1], faceB = bounds.max[1];
@@ -90,6 +92,7 @@ function buildRealPiece(job, path) {
     return wireSlice(wire, wall, { u, squeeze, material: path.material });
   });
   const columns = planColumns(slices, wall);
+  const keep = keptColumn(columns, wall, wire, path.contour);
 
   const n = columns.length;
   const positions = new Float32Array(n * count * 3);
@@ -102,7 +105,7 @@ function buildRealPiece(job, path) {
   };
   let excess = 0, loss = 0;
   for (let j = 0; j < count; j++) {
-    const outline = sliceOutline(slices[j], columns);
+    const outline = sliceOutline(slices[j], columns, keep);
     if (!outline) return null;
     outlines.push(outline);
     const model = sectionLoops(mesh, Math.max(faceA + inset, Math.min(faceB - inset, sliceW(j))));
@@ -333,12 +336,20 @@ function planColumns(slices, { points, side }) {
   return columns;
 }
 
+/** Colonne qui borde la pièce à coup sûr (path.contour.keep), -1 si la trajectoire n'en indique pas. */
+function keptColumn(columns, { points }, wire, { first, keep }) {
+  if (keep === undefined) return -1;
+  const index = first + keep - wire[0].index;
+  const point = points.findIndex(({ at }) => at.includes(index));
+  return columns.findIndex(({ i }) => i === point);
+}
+
 /**
  * Contour de la pièce dans une tranche : un point par colonne.
  * Les colonnes fondues par un autre passage sont repliées sur les bouts de la partie qui existe.
  * @returns {Array<{x:number, y:number}>|null}  null s'il ne reste rien
  */
-function sliceOutline(slice, columns) {
+function sliceOutline(slice, columns, keep) {
   const { points, radius, angle, side, melted, squeeze } = slice;
   const n = points.length, m = columns.length;
   const raw = columns.map(({ i, turn, along }) => {
@@ -374,7 +385,8 @@ function sliceOutline(slice, columns) {
     gaps.push({ from: k, to: end, leave, enter });
     k = end;
   }
-  dropSevered(out, start, gaps);
+  if (keep >= 0) keepAround(out, start, gaps, keep);
+  else dropSevered(out, start, gaps);
   unfold(out, start, (k) => {
     const { i, turn } = columns[k];
     const from = angle[(i - 1 + n) % n];
@@ -405,6 +417,31 @@ function dropSevered(outline, start, gaps) {
     if (lost === outside) return; // il ne reste que le morceau intérieur
     g = back;
   }
+}
+
+/**
+ * Comme dropSevered, quand on connaît une colonne de la pièce (mode Delta : la chute derrière le bord de
+ * fuite peut être plus grosse que le morceau gardé). En partant d'elle dans les deux sens, on s'arrête au
+ * premier endroit où les deux passages se rejoignent ; tout le reste est replié dessus.
+ */
+function keepAround(outline, start, gaps, keep) {
+  const m = outline.length;
+  const rank = (keep - start + m) % m;
+  // Nombre de colonnes gardées de chaque côté de `keep` avant chaque partie fondue
+  const ahead = gaps.map((gap) => ({ steps: (gap.from - 1 - rank + m) % m, point: gap.leave }));
+  const behind = gaps.map((gap) => ({ steps: (rank - gap.to + m) % m, point: gap.enter }));
+  const apart = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  let best = null;
+  for (const a of ahead) {
+    if (apart(a.point, outline[keep]) < KEPT_MIN) continue; // petit repli juste à côté, pas une séparation
+    for (const b of behind) {
+      const size = a.steps + b.steps;
+      if (size >= m || (best && size >= best.size)) continue;
+      if (apart(a.point, b.point) < SEVERED) best = { size, a, b };
+    }
+  }
+  if (!best) return;
+  for (let s = best.a.steps + 1; s < m - best.b.steps; s++) outline[(keep + s) % m] = { ...best.a.point };
 }
 
 /**

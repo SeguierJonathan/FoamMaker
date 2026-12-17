@@ -2,6 +2,17 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.8.0 — 17 décembre 2026
+
+### Mode Delta (4 axes)
+- **Nouveau mode « Delta »** dans Découpe, Trajectoire du fil : pour les ailes très effilées ou à forte flèche. Le fil reste parallèle au bord d'attaque et les deux chariots avancent presque à la même vitesse : la saignée est la même des deux côtés, et le petit bout n'est plus brûlé.
+- Les deux bouts de l'aile sont exacts. Entre les deux, la surface s'écarte un peu du modèle : l'écart est affiché dans les vérifications et se voit avec « Pièce réelle ».
+- Derrière le bord de fuite, le fil penche et peut descendre plus bas que la pièce : FoamMaker indique de combien augmenter la marge sous la pièce.
+
+### Merci aux auteurs
+- **Christophe Lauverjat**, pour l'utilitaire « Delta » dont ce mode reprend la méthode, **PapyKilowatt** pour ses feuilles « Delta6.6 » et « rotation14 », avec **Roland Poidevin** et **Alain Denis**, et **Ph. Villard** (Model Club de Jonage) pour son support de formation.
+- **À propos** : nouvelle fenêtre dans les Paramètres, avec la version, la licence et ces remerciements.
+
 ## 1.7.4 — 17 décembre 2026
 
 ### Trajectoire du fil

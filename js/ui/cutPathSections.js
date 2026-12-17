@@ -53,9 +53,12 @@ export function rotaryPathSection({ path }) {
   );
 }
 
-/** Explication du mode de trajectoire affiché sous le choix Auto / Profils / Silhouette. */
+/** Explication du mode de trajectoire affiché sous le choix Auto / Profils / Delta / Silhouette. */
 function pathModeHint(settings, path) {
   if (settings.mode === 'auto') return `Automatique : ${AUTO_MODE_NAME[path.autoMode]} (${path.reason}).`;
+  if (path.mode === 'delta') {
+    return 'Pour une aile très effilée ou à forte flèche : le fil reste parallèle au bord d’attaque et les deux chariots vont presque à la même vitesse, la saignée est donc la même des deux côtés. Entre les deux bouts, la surface s’écarte un peu du modèle (voir les vérifications et « Pièce réelle » dans la simulation). Méthode de Christophe Lauverjat.';
+  }
   if (path.mode === 'profiles') {
     return 'Chaque bout du fil suit le profil de son côté de la pièce (ailes, empennages).';
   }
@@ -63,21 +66,28 @@ function pathModeHint(settings, path) {
 }
 
 /**
- * Trajectoire du fil sur la table : mode (auto, profils, silhouette), côté d'entrée dans le bloc,
+ * Trajectoire du fil sur la table : mode (auto, profils, delta, silhouette), côté d'entrée dans le bloc,
  * fente du bloc, rotation de l'aile à plat, distance de départ et chiffres de la coupe.
  */
 export function pathSection(ctx) {
-  const { cut, path, update } = ctx;
+  const { cut, path, update, machine } = ctx;
   const settings = pathSettings(cut);
   const setPath = (patch, label = 'Trajectoire', key) => update((draft) => {
     draft.path = { ...pathSettings(draft), ...patch };
   }, label, key);
+  // Le mode Delta demande une machine 4 axes ; l'aile est tournée pour mettre le bord d'attaque parallèle au fil
+  const modes = [['auto', 'Auto'], ['profiles', 'Profils']];
+  if (machine.type !== '2axes' || settings.mode === 'delta') modes.push(['delta', 'Delta']);
+  modes.push(['silhouette', 'Silhouette']);
+  const setMode = (mode) => update((draft) => {
+    draft.path = { ...pathSettings(draft), mode };
+    if (mode === 'delta' && !draft.yaw && path.sweep) draft.yaw = fullYaw(path.sweep);
+  }, 'Trajectoire');
   // En entrant par l'arrière, le fil finit au bord d'attaque : c'est là que le bloc est fendu
   const fromBack = settings.entry === 'back';
   const splitEdge = fromBack ? 'bord d’attaque' : 'bord de fuite';
   return toolSection('Trajectoire du fil', 'slice',
-    segmented([['auto', 'Auto'], ['profiles', 'Profils'], ['silhouette', 'Silhouette']], settings.mode,
-      (v) => setPath({ mode: v })),
+    segmented(modes, settings.mode, setMode),
     h('p', { class: 'hint small' }, pathModeHint(settings, path)),
     h('div', { class: 'field' },
       h('span', {}, 'Entrée dans le bloc'),
@@ -104,6 +114,9 @@ export function pathSection(ctx) {
 
 // ---------------------------------------------------------------- rotation de l'aile à plat
 
+/** Rotation (degrés) qui met le bord d'attaque parallèle au fil. */
+const fullYaw = (sweep) => Math.max(-MAX_YAW, Math.min(MAX_YAW, round(sweep.le, 1)));
+
 /**
  * Rotation de l'aile à plat (méthode Lauverjat) : utile pour les ailes à forte flèche, machine
  * 4 axes. Rend null quand elle n'a pas lieu d'être (machine 2 axes, aile sans flèche et non tournée).
@@ -111,8 +124,8 @@ export function pathSection(ctx) {
 function yawField({ machine, cut, path, update }) {
   const sweep = path.sweep; // flèches (degrés) : le = bord d'attaque, te = bord de fuite
   if (machine.type === '2axes' || !sweep || (Math.abs(sweep.le) < MIN_SWEEP_FOR_YAW && !cut.yaw)) return null;
-  const fullYaw = round(sweep.le, 1); // rotation qui met le bord d'attaque parallèle au fil
-  const halfYaw = Math.round(fullYaw * 5) / 10;
+  const full = fullYaw(sweep);
+  const halfYaw = Math.round(full * 5) / 10;
   const setYaw = (v, key) => update((draft) => {
     draft.yaw = v;
   }, 'Rotation de l’aile', key);
@@ -133,9 +146,9 @@ function yawField({ machine, cut, path, update }) {
       field.wrap,
       quickButton('Aucune', 0),
       quickButton('Moitié', halfYaw),
-      quickButton('BA parallèle au fil', fullYaw)),
+      quickButton('BA parallèle au fil', full)),
     h('p', { class: 'hint small' },
-      `Flèche du bord d’attaque : ${degrees(sweep.le)}°, du bord de fuite : ${degrees(sweep.te)}°. On tourne l’aile sur la table pour rapprocher le bord d’attaque de la direction du fil : les deux chariots avancent plus ensemble et la coupe est plus régulière. De 0° (aile comme dessinée) à ${degrees(fullYaw)}° (bord d’attaque parallèle au fil) : cherche le meilleur compromis.`));
+      `Flèche du bord d’attaque : ${degrees(sweep.le)}°, du bord de fuite : ${degrees(sweep.te)}°. On tourne l’aile sur la table pour rapprocher le bord d’attaque de la direction du fil : les deux chariots avancent plus ensemble et la coupe est plus régulière. De 0° (aile comme dessinée) à ${degrees(full)}° (bord d’attaque parallèle au fil) : cherche le meilleur compromis.`));
 }
 
 // ---------------------------------------------------------------- points de synchronisation

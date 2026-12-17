@@ -69,6 +69,7 @@ function modeLabel(path) {
     const passCount = path.rotary.passes.length;
     return `Broche rotative (${passCount} passe${passCount > 1 ? 's' : ''})`;
   }
+  if (path.mode === 'delta') return 'Delta (vitesses égales)';
   return path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette';
 }
 

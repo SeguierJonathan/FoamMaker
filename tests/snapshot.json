@@ -844,6 +844,189 @@
     "gcodeHash": "5f4244adea74",
     "real": "trop de mousse 0 mm, trop enlevé 0.17 mm, courant 0.04 mm, volume 1066.8 cm³ (modèle 1067.1)"
   },
+  "aile en flèche, mode Delta": {
+    "block": "404.099 277.55 -5 595.901 922.45 39.319",
+    "layoutChecks": [],
+    "mode": "delta",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Mode Delta : le fil reste parallèle au bord d’attaque, les deux côtés font le même chemin. La surface s’écarte de 0,8 mm au plus du modèle entre les deux bouts. Recoupe les extrémités le long des nervures et sépare la chute derrière le bord de fuite.",
+      "error: Un chariot doit descendre à Y = -9,5 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table.",
+      "warn: Mode Delta : derrière le bord de fuite, le fil penche et descend plus bas que la pièce, c’est normal. Ajoute 10 mm à la marge sous la pièce, ou rapproche le bloc du chariot côté saumon."
+    ],
+    "frames": 493,
+    "length": 420.4956,
+    "duration": 126.8571,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 490"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      30.9587,
+      23.7453
+    ],
+    "poseAtHalf": [
+      588.6975,
+      22.3427,
+      587.8325,
+      -4.5158
+    ],
+    "framesHash": "3526ce82f067",
+    "gcodeLines": 503,
+    "gcodeHash": "24c63902c853",
+    "real": "trop de mousse 0.27 mm, trop enlevé 0.78 mm, courant 0.6 mm, volume 1041.9 cm³ (modèle 1067.1)"
+  },
+  "aile delta, mode Delta, entrée front": {
+    "block": "374.757 388.741 -5 625.243 811.259 131.479",
+    "layoutChecks": [],
+    "mode": "delta",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Mode Delta : le fil reste parallèle au bord d’attaque, les deux côtés font le même chemin. La surface s’écarte de 2,9 mm au plus du modèle entre les deux bouts. Recoupe les extrémités le long des nervures et sépare la chute derrière le bord de fuite.",
+      "ok: Bloc fendu au bord de fuite : le fil traverse jusqu’à la face arrière du bloc puis revient, les dépouilles du dessus et du dessous sont séparées."
+    ],
+    "frames": 495,
+    "length": 588.3391,
+    "duration": 165.916,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 492"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      39.7962,
+      0
+    ],
+    "poseAtHalf": [
+      617.7829,
+      174.6875,
+      617.7029,
+      16.6992
+    ],
+    "framesHash": "68e0ad809929",
+    "gcodeLines": 503,
+    "gcodeHash": "25052a6a5465",
+    "real": "trop de mousse 0.23 mm, trop enlevé 2.95 mm, courant 2.38 mm, volume 772.3 cm³ (modèle 843.7)"
+  },
+  "aile delta, mode Delta, entrée back": {
+    "block": "374.757 388.741 -5 625.243 811.259 131.479",
+    "layoutChecks": [],
+    "mode": "delta",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Mode Delta : le fil reste parallèle au bord d’attaque, les deux côtés font le même chemin. La surface s’écarte de 2,9 mm au plus du modèle entre les deux bouts. Recoupe les extrémités le long des nervures et sépare la chute derrière le bord de fuite.",
+      "ok: Bloc fendu au bord d’attaque : le fil traverse jusqu’à la face avant du bloc puis revient, les dépouilles du dessus et du dessous sont séparées."
+    ],
+    "frames": 497,
+    "length": 588.3391,
+    "duration": 209.8232,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "4 493"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      39.7962,
+      0
+    ],
+    "poseAtHalf": [
+      382.3187,
+      97.7243,
+      382.2314,
+      97.7188
+    ],
+    "framesHash": "65bc92942055",
+    "gcodeLines": 505,
+    "gcodeHash": "96bdf0b06ddb",
+    "real": "trop de mousse 0.23 mm, trop enlevé 2.95 mm, courant 2.38 mm, volume 772.2 cm³ (modèle 843.7)"
+  },
+  "aile delta retournée, mode Delta": {
+    "block": "374.757 388.741 -5 625.243 811.259 51.479",
+    "layoutChecks": [],
+    "mode": "delta",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Mode Delta : le fil reste parallèle au bord d’attaque, les deux côtés font le même chemin. La surface s’écarte de 2,9 mm au plus du modèle entre les deux bouts. Recoupe les extrémités le long des nervures et sépare la chute derrière le bord de fuite.",
+      "error: Un chariot doit descendre à Y = -63,4 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table.",
+      "warn: Mode Delta : derrière le bord de fuite, le fil penche et descend plus bas que la pièce, c’est normal. Ajoute 64 mm à la marge sous la pièce, ou rapproche le bloc du chariot côté saumon."
+    ],
+    "frames": 493,
+    "length": 559.2816,
+    "duration": 159.8058,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 490"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      39.7962,
+      0
+    ],
+    "poseAtHalf": [
+      607.3253,
+      23.7608,
+      607.8377,
+      2.1579
+    ],
+    "framesHash": "8a4eb5de6df5",
+    "gcodeLines": 501,
+    "gcodeHash": "702a785e8e47",
+    "real": "trop de mousse 0.23 mm, trop enlevé 2.95 mm, courant 2.38 mm, volume 772.3 cm³ (modèle 843.7)"
+  },
+  "aile delta tournée d’un demi-tour, mode Delta": {
+    "block": "374.757 388.741 -5 625.243 811.259 51.479",
+    "layoutChecks": [],
+    "mode": "delta",
+    "autoMode": "profiles",
+    "reason": "pièce réglée (profils différents aux deux bouts)",
+    "checks": [
+      "ok: Mode Delta : le fil reste parallèle au bord d’attaque, les deux côtés font le même chemin. La surface s’écarte de 2,9 mm au plus du modèle entre les deux bouts. Recoupe les extrémités le long des nervures et sépare la chute derrière le bord de fuite.",
+      "error: Un chariot doit descendre à Y = -49,8 mm, sous l’origine : augmente la marge sous la pièce (bloc de mousse) ou vérifie la hauteur de la table.",
+      "warn: Mode Delta : derrière le bord de fuite, le fil penche et descend plus bas que la pièce, c’est normal. Ajoute 50 mm à la marge sous la pièce, ou rapproche le bloc du chariot côté saumon."
+    ],
+    "frames": 493,
+    "length": 559.2848,
+    "duration": 156.1266,
+    "feed": 300,
+    "kerf": 1,
+    "kerfRange": null,
+    "cuts": [
+      "3 490"
+    ],
+    "holes": 0,
+    "synced": 0,
+    "sweep": [
+      -39.7962,
+      0
+    ],
+    "poseAtHalf": [
+      604.0449,
+      6.7104,
+      603.4759,
+      35.3949
+    ],
+    "framesHash": "636a89d9d9ae",
+    "gcodeLines": 501,
+    "gcodeHash": "87c0d7d82d66",
+    "real": "trop de mousse 0.23 mm, trop enlevé 2.95 mm, courant 2.38 mm, volume 772.3 cm³ (modèle 843.7)"
+  },
   "aile en flèche tournée, silhouette": {
     "block": "378.17 293.253 -5 621.83 906.747 39.319",
     "layoutChecks": [],

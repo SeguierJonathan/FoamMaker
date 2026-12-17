@@ -11,12 +11,13 @@
 // points d'attache du fil (w = 0 : chariot XY, w = span : chariot UV).
 import { silhouetteLoop } from '../geometry/section.js';
 import { transformMesh, computeBounds } from '../geometry/mesh.js';
-import { invertRigid } from '../geometry/matrix.js';
+import { applyPoint, invertRigid } from '../geometry/matrix.js';
 import { frNumber, round } from '../core/format.js';
 import { kerfAt } from './materials.js';
 import { planHoles, resolveTubes } from './spars.js';
 import { failedPath } from './pathResult.js';
 import { readEndProfiles, applyKerf, wingSweep, liftToMachine } from './pathProfiles.js';
+import { deltaProfiles, deltaOrder, squareCaps } from './pathDelta.js';
 import { travelOrder, findSlots, syncSlots, splitIndex, contourPoints } from './pathContour.js';
 import { WireRecorder } from './wireRecorder.js';
 
@@ -56,7 +57,8 @@ export function buildWirePath(job, machine, material, settings, timed) {
   const mode = settings.mode === 'auto' ? autoMode : settings.mode;
 
   let A, B; // profils suivis par le fil sur chaque face
-  if (mode === 'profiles') {
+  let delta = null; // mode Delta : profils projetés (pathDelta.js)
+  if (mode === 'profiles' || mode === 'delta') {
     if (!ruled) return failedPath('Impossible de lire les profils aux extrémités de la pièce.', mode, autoMode, reason);
     if (!isRuled) checks.push(notRuledWarning(ruled.dev, synced));
     if (machine.type === '2axes' && ruled.diff > tol) {
@@ -67,6 +69,19 @@ export function buildWirePath(job, machine, material, settings, timed) {
     }
     A = ruled.A;
     B = ruled.B;
+    if (mode === 'delta') {
+      // Point (x, hauteur) d'une nervure -> machine
+      const toPlace = (p, face) => {
+        const q = [p.x, face === 'A' ? faceA : faceB, p.y];
+        const [x, w, y] = rib ? applyPoint(rib.toMachine, q) : q;
+        return { x, w, y };
+      };
+      delta = deltaProfiles(ruled, { toPlace, wA, wB });
+      if (!delta) return failedPath('Mode Delta impossible : le fil ne peut pas rester parallèle au bord d’attaque de cette pièce.', mode, autoMode, reason);
+      checks.push(...deltaNotes(delta, synced));
+      A = delta.A;
+      B = delta.B;
+    }
   } else {
     const silhouette = timed('silhouette', () => silhouetteLoop(job.mesh));
     if (!silhouette) return failedPath('Impossible de calculer la silhouette de la pièce.', mode, autoMode, reason);
@@ -79,20 +94,21 @@ export function buildWirePath(job, machine, material, settings, timed) {
   const feed = Math.min(material.feed, machine.feed.rapid);
   const kerf = round(kerfAt(material, feed), 3);
   const profiles = { A, B }; // profils de la pièce (sans saignée), pour les vues en bout
-  const holes = planSparHoles(job, profiles, kerf, turned, timed, checks);
+  const holes = delta ? noSparHoles(job, checks) : planSparHoles(job, profiles, kerf, turned, timed, checks);
   const offset = applyKerf(A, B, { material, kerf, feed, mode, timed, checks });
+  if (delta) squareCaps(delta, offset);
   A = offset.A;
   B = offset.B;
 
   // Flèche de l'aile (repère des nervures)
-  const sweep = ruled && mode === 'profiles' ? wingSweep(ruled, faceB - faceA) : null;
+  const sweep = ruled && mode !== 'silhouette' ? wingSweep(ruled, faceB - faceA) : null;
   if (turned) {
     A = liftToMachine(A, faceA, rib.toMachine);
     B = liftToMachine(B, faceB, rib.toMachine);
     profiles.A = liftToMachine(profiles.A, faceA, rib.toMachine);
     profiles.B = liftToMachine(profiles.B, faceB, rib.toMachine);
     checks.push(turnedWingNote(rib.yaw, sweep));
-  } else if (rib) {
+  } else if (rib && !delta) {
     checks.push({
       level: 'warn',
       text: 'La rotation de l’aile ne sert qu’en mode « Profils » : en silhouette, la pièce est simplement coupée tournée.',
@@ -102,7 +118,7 @@ export function buildWirePath(job, machine, material, settings, timed) {
   // ---------------------------------------------------------------- 3. contour
   const fromBack = settings.entry === 'back';
   const entrySign = fromBack ? -1 : 1;
-  const order = travelOrder(A, B, entrySign);
+  const order = delta ? deltaOrder(delta, entrySign) : travelOrder(A, B, entrySign);
   // Profils dans l'ordre du parcours (le dernier point referme sur le premier)
   let contourA = order.map((i) => A[i]), contourB = order.map((i) => B[i]);
 
@@ -170,12 +186,17 @@ export function buildWirePath(job, machine, material, settings, timed) {
 
   const { frames, cuts } = recorder;
   checks.push(...travelChecks(frames, machine, fromBack));
+  if (delta) checks.push(...deltaHeightNote(frames));
 
   return {
     mode, autoMode, reason,
     frames, cuts, cutStart: cuts[0][0], cutEnd: cuts[cuts.length - 1][1],
     holes: contour.holes,
-    contour: { first: firstFrame + 1, kinds: contour.kinds },
+    contour: {
+      first: firstFrame + 1,
+      kinds: contour.kinds,
+      ...(delta && { keep: contour.points.findIndex(([a]) => a === A[delta.leading]) }),
+    },
     length: cutLength(frames, cuts), duration: recorder.time, feed: recorder.feed,
     kerf, kerfRange: offset.kerfRange,
     checks, faces: { wA, wB }, material, profiles, block, span,
@@ -190,6 +211,33 @@ function notRuledWarning(dev, synced) {
     ? `Avec les points de synchronisation, la surface coupée s'écarte de ${dev.toFixed(1).replace('.', ',')} mm du modèle 3D au milieu de la pièce (normal si la pièce vient d'un modèle qui n'est pas une surface réglée, ou si ses points ne se correspondent pas).`
     : `La pièce n'est pas réglée (écart de ${dev.toFixed(1)} mm au milieu) : le mode « profils » ne la reproduira pas exactement.`;
   return { level: 'warn', text };
+}
+
+function deltaNotes(delta, synced) {
+  const notes = [{
+    level: delta.deviation > 3 ? 'warn' : 'ok',
+    text: `Mode Delta : le fil reste parallèle au bord d’attaque, les deux côtés font le même chemin. La surface s’écarte de ${frNumber(delta.deviation, 1)} mm au plus du modèle entre les deux bouts. Recoupe les extrémités le long des nervures et sépare la chute derrière le bord de fuite.`,
+  }];
+  if (synced) notes.push({ level: 'warn', text: 'Les points de synchronisation ne servent pas en mode Delta.' });
+  return notes;
+}
+
+/** Derrière le bord de fuite, le fil en pente descend plus bas que la pièce : de combien la monter ? */
+function deltaHeightNote(frames) {
+  const lowest = Math.min(...frames.map((frame) => Math.min(frame.L.y, frame.R.y)));
+  if (lowest >= -0.01) return [];
+  return [{
+    level: 'warn',
+    text: `Mode Delta : derrière le bord de fuite, le fil penche et descend plus bas que la pièce, c’est normal. Ajoute ${Math.ceil(-lowest)} mm à la marge sous la pièce, ou rapproche le bloc du chariot côté saumon.`,
+  }];
+}
+
+/** Mode Delta : le fil ne suit pas les nervures, il ne peut pas percer un trou de clé d'aile. */
+function noSparHoles(job, checks) {
+  if ((job.spars || []).length) {
+    checks.push({ level: 'warn', text: 'Mode Delta : le trou de la clé d’aile n’est pas coupé. Choisis le mode Profils, sans rotation, pour le percer.' });
+  }
+  return [];
 }
 
 function turnedWingNote(yaw, sweep) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=f52b8aa5">
+  <link rel="stylesheet" href="css/style.css?v=ae4b497f">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -19,7 +19,7 @@
   <script>
     // Mise à jour automatique (site en ligne) : si une nouvelle version a été publiée, la page se recharge
     // d'elle-même en contournant le cache (comme Ctrl+F5). Numéro écrit par tools/stamp.mjs.
-    window.fmBuild = '144a0a2075';
+    window.fmBuild = '5f37a01375';
     (function () {
       if (!/^https?:$/.test(location.protocol)) return; // application Windows : rien à faire
       var url = new URL(location.href);
@@ -57,13 +57,14 @@
         "./js/cut/gcode.js": "./js/cut/gcode.js?v=0783e43e",
         "./js/cut/job.js": "./js/cut/job.js?v=27663e11",
         "./js/cut/materials.js": "./js/cut/materials.js?v=6c56eff9",
-        "./js/cut/path.js": "./js/cut/path.js?v=6ed5a313",
+        "./js/cut/path.js": "./js/cut/path.js?v=77a02f62",
         "./js/cut/pathContour.js": "./js/cut/pathContour.js?v=9464aa0f",
+        "./js/cut/pathDelta.js": "./js/cut/pathDelta.js?v=e8c948f9",
         "./js/cut/pathProfiles.js": "./js/cut/pathProfiles.js?v=b2e40351",
-        "./js/cut/pathResult.js": "./js/cut/pathResult.js?v=a33fe0df",
+        "./js/cut/pathResult.js": "./js/cut/pathResult.js?v=e8fa1fb0",
         "./js/cut/pathRotary.js": "./js/cut/pathRotary.js?v=daf6f137",
-        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=e2ad0dd9",
-        "./js/cut/realPiece.js": "./js/cut/realPiece.js?v=b4de5dd4",
+        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=209cccf5",
+        "./js/cut/realPiece.js": "./js/cut/realPiece.js?v=ad59c73f",
         "./js/cut/spars.js": "./js/cut/spars.js?v=016ca1a7",
         "./js/cut/wireRecorder.js": "./js/cut/wireRecorder.js?v=6cecbe8b",
         "./js/geometry/curves.js": "./js/geometry/curves.js?v=682c664f",
@@ -86,12 +87,13 @@
         "./js/machine/tableRuler.js": "./js/machine/tableRuler.js?v=cc0b384b",
         "./js/main.js": "./js/main.js?v=83ce4530",
         "./js/tools/toolPaths.js": "./js/tools/toolPaths.js?v=471db9b8",
+        "./js/ui/aboutDialog.js": "./js/ui/aboutDialog.js?v=f079ef4a",
         "./js/ui/controlCommands.js": "./js/ui/controlCommands.js?v=2cc44385",
         "./js/ui/controlLeft.js": "./js/ui/controlLeft.js?v=d67adaf4",
         "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=f650b186",
         "./js/ui/controlRight.js": "./js/ui/controlRight.js?v=e4aa8654",
         "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=c89516e0",
-        "./js/ui/cutPathSections.js": "./js/ui/cutPathSections.js?v=7ab44180",
+        "./js/ui/cutPathSections.js": "./js/ui/cutPathSections.js?v=72e006c4",
         "./js/ui/cutScene.js": "./js/ui/cutScene.js?v=565f7ae1",
         "./js/ui/cutSections.js": "./js/ui/cutSections.js?v=3daf2891",
         "./js/ui/deferred.js": "./js/ui/deferred.js?v=597be58e",
@@ -107,13 +109,13 @@
         "./js/ui/machinePage.js": "./js/ui/machinePage.js?v=71955ede",
         "./js/ui/machineScene.js": "./js/ui/machineScene.js?v=045d9ec8",
         "./js/ui/materialsDialog.js": "./js/ui/materialsDialog.js?v=5d6e9589",
-        "./js/ui/newsDialog.js": "./js/ui/newsDialog.js?v=4afc6158",
+        "./js/ui/newsDialog.js": "./js/ui/newsDialog.js?v=59f29522",
         "./js/ui/piecesPanel.js": "./js/ui/piecesPanel.js?v=0d681f97",
         "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=f208386d",
-        "./js/ui/settingsDialog.js": "./js/ui/settingsDialog.js?v=9389bb15",
+        "./js/ui/settingsDialog.js": "./js/ui/settingsDialog.js?v=accf21a9",
         "./js/ui/simCode.js": "./js/ui/simCode.js?v=03bc5831",
         "./js/ui/simFaces.js": "./js/ui/simFaces.js?v=f0d2eed9",
-        "./js/ui/simInfo.js": "./js/ui/simInfo.js?v=aa27d548",
+        "./js/ui/simInfo.js": "./js/ui/simInfo.js?v=251b8e92",
         "./js/ui/simPage.js": "./js/ui/simPage.js?v=34668d27",
         "./js/ui/simReal.js": "./js/ui/simReal.js?v=bdaceb39",
         "./js/ui/simScene.js": "./js/ui/simScene.js?v=3b68ea99",

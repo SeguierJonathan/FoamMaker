@@ -73,7 +73,7 @@ function inline(text) {
 }
 
 /** Télécharge et lit le journal (sans cache : il doit refléter la version en ligne). */
-async function loadChangelog() {
+export async function loadChangelog() {
   const response = await fetch('CHANGELOG.md', { cache: 'no-cache' });
   if (!response.ok) throw new Error('journal introuvable');
   return parseChangelog(await response.text());

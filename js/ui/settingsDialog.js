@@ -1,6 +1,7 @@
 // Fenêtre « Paramètres » du logiciel (affichage des vues 3D).
 import { h, icon, segmented } from './dom.js';
 import { createDialogBackdrop } from './dialogBackdrop.js';
+import { openAboutDialog } from './aboutDialog.js';
 import { settings } from '../core/settings.js';
 
 /** Ouvre la fenêtre. Chaque réglage est appliqué et enregistré dès qu'il est modifié. */
@@ -53,6 +54,14 @@ export function openSettingsDialog() {
       h('h2', {}, 'Paramètres'),
       h('button', { class: 'icon-btn', title: 'Fermer (Échap)', onclick: close }, icon('close'))),
     body,
-    h('div', { class: 'modal-foot' }, h('button', { class: 'btn primary', onclick: close }, 'Fermer'))));
+    h('div', { class: 'modal-foot' },
+      h('button', {
+        class: 'btn ghost',
+        onclick: () => {
+          close();
+          openAboutDialog();
+        },
+      }, 'À propos'),
+      h('button', { class: 'btn primary', onclick: close }, 'Fermer'))));
   document.body.append(root);
 }
