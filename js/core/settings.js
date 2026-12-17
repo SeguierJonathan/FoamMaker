@@ -18,6 +18,12 @@ class Settings extends EventTarget {
     this.values = { ...DEFAULTS, ...saved };
   }
 
+  /** Relit les paramètres enregistrés (après l'import d'une sauvegarde) et signale ceux qui ont changé. */
+  reload() {
+    const saved = new Settings().values;
+    for (const key of Object.keys(DEFAULTS)) this.set(key, saved[key]);
+  }
+
   get(key) {
     return this.values[key];
   }

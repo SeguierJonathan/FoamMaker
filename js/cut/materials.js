@@ -198,6 +198,20 @@ class MaterialStore extends EventTarget {
     this.persist();
   }
 
+  /** Reprend les matériaux d'une sauvegarde : ceux de même identifiant sont remplacés, les autres ajoutés. */
+  restore(list, defaultId) {
+    const restored = list.map(normalize);
+    const problem = restored.map(checkMaterial).find(Boolean);
+    if (problem) throw new Error(problem);
+    for (const material of restored) {
+      const i = this.list.findIndex((m) => m.id === material.id);
+      if (i >= 0) this.list[i] = material;
+      else this.list.push(material);
+    }
+    if (this.get(defaultId)) this.defaultId = defaultId;
+    this.persist();
+  }
+
   /** Ajoute à la bibliothèque les matériaux d'un projet qui n'y sont pas encore. Retourne le nombre ajouté. */
   mergeFromProject(list) {
     if (!Array.isArray(list)) return 0;

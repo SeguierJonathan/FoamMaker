@@ -18,6 +18,9 @@ import { createToolsPanel } from './ui/toolsPanel.js';
 import { openLoftDialog, readProfileFile, PROFILE_EXT } from './ui/loftDialog.js';
 import { createCutPage } from './ui/cutPage.js';
 import { createMachinePage } from './ui/machinePage.js';
+import { createMaterialsPage } from './ui/materialsPage.js';
+import { openImportDialog } from './ui/backupDialog.js';
+import { BACKUP_EXT } from './io/backup.js';
 import { createSimPage } from './ui/simPage.js';
 import { createControlPage } from './ui/controlPage.js';
 import { createToolsPage } from './ui/toolsPage.js';
@@ -34,8 +37,9 @@ const PAGE_TITLES = {
   control: 'Commande',
   outils: 'Outils',
   machine: 'Machine',
+  materials: 'Matériaux',
 };
-const PAGE_IDS = ['prep', 'cut', 'sim', 'control', 'outils', 'machine'];
+const PAGE_IDS = ['prep', 'cut', 'sim', 'control', 'outils', 'machine', 'materials'];
 /** Pages qui ne s'ouvrent pas sans machine enregistrée. */
 const PAGES_NEEDING_MACHINE = ['cut', 'sim', 'control', 'outils'];
 
@@ -163,6 +167,7 @@ async function showSection(name) {
   perfTime('ouverture de la page', () => {
     if (name === 'cut') cutPage.open();
     if (name === 'machine') machinePage.open();
+    if (name === 'materials') materialsPage.open();
     if (name === 'sim') simPage.open();
     if (name === 'control') controlPage.open();
     if (name === 'outils') toolsPage.open();
@@ -176,6 +181,8 @@ const machinePage = createMachinePage({
   axesEl: $('machine-axes'),
   onUse: () => {},
 });
+const materialsPage = createMaterialsPage({ listEl: $('materials-list'), formEl: $('materials-form') });
+document.addEventListener('fm:restored', materialsPage.open);
 const cutPage = createCutPage({
   machineEl: $('cut-machine'),
   listEl: $('cut-list'),
@@ -308,12 +315,14 @@ async function importProfileFile(file) {
   openLoftDialog({ fileName: file.name, drawing });
 }
 
-/** Importe un fichier choisi ou déposé, selon son extension (projet .foam, 3D, profils). */
+/** Importe un fichier choisi ou déposé, selon son extension (projet .foam, sauvegarde, 3D, profils). */
 async function importFile(file) {
   const ext = file.name.toLowerCase().split('.').pop();
   try {
     if (ext === 'foam') {
       await project.openFile(file);
+    } else if (ext === BACKUP_EXT) {
+      await openImportDialog(file);
     } else if (STEP_EXT.includes(ext)) {
       await importStepFile(file);
     } else if (PROFILE_EXT.includes(ext)) {

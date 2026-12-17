@@ -1,13 +1,19 @@
-// Fenêtre « Paramètres » du logiciel (affichage des vues 3D).
+// Fenêtre « Paramètres » du logiciel : affichage des vues 3D, sauvegarde, « À propos ».
 import { h, icon, segmented } from './dom.js';
 import { createDialogBackdrop } from './dialogBackdrop.js';
 import { openAboutDialog } from './aboutDialog.js';
+import { openExportDialog, pickBackupFile } from './backupDialog.js';
 import { settings } from '../core/settings.js';
 
 /** Ouvre la fenêtre. Chaque réglage est appliqué et enregistré dès qu'il est modifié. */
 export function openSettingsDialog() {
   const { root, close } = createDialogBackdrop();
   const body = h('div', { class: 'settings-body' });
+  /** Ferme cette fenêtre puis en ouvre une autre. */
+  const leaveTo = (open) => {
+    close();
+    open();
+  };
 
   /** Case à cocher liée au réglage `key`, avec son titre et une explication facultative. */
   const toggle = (key, label, hint) => {
@@ -45,6 +51,11 @@ export function openSettingsDialog() {
       toggle('floorGrid', 'Grille au sol', 'Quadrillage sous la machine et sous les pièces.'),
       toggle('tableRuler', 'Graduations sur le plateau', 'Quadrillage tous les centimètres et règles graduées au millimètre le long des bords avant et gauche, avec les centimètres écrits.'),
       settings.get('tableRuler') ? rulerOriginOptions() : null,
+      h('h3', {}, 'Sauvegarde'),
+      h('p', { class: 'hint small' }, 'Matériaux, machines et réglages sont gardés dans ce navigateur. Exporte-les dans un fichier pour les mettre à l’abri, changer d’ordinateur ou les partager.'),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn', onclick: () => leaveTo(() => openExportDialog()) }, icon('download'), 'Exporter…'),
+        h('button', { class: 'btn', onclick: () => leaveTo(pickBackupFile) }, icon('folder'), 'Importer…')),
     );
   }
   render();
@@ -57,10 +68,7 @@ export function openSettingsDialog() {
     h('div', { class: 'modal-foot' },
       h('button', {
         class: 'btn ghost',
-        onclick: () => {
-          close();
-          openAboutDialog();
-        },
+        onclick: () => leaveTo(openAboutDialog),
       }, 'À propos'),
       h('button', { class: 'btn primary', onclick: close }, 'Fermer'))));
   document.body.append(root);

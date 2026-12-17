@@ -146,6 +146,15 @@ Une seule page : la simulation au centre, à droite la position du fil puis, au 
 - Export / import d'une machine (fichier `.fmmachine`, modèles 3D inclus) pour la sauvegarder ou la partager.
 - Sans machine enregistrée, la page Découpe ouvre la création de machine.
 
+### ≋ Matériaux
+
+- Bibliothèque de matériaux en pleine page : vitesse, saignée (et saignées mesurées à plusieurs vitesses), chauffe, notes, matériau par défaut.
+- Export / import des matériaux.
+
+## Sauvegarde
+
+Matériaux, machines (modèles 3D inclus) et réglages du logiciel s’exportent, au choix, dans un fichier `.fmbackup` (Paramètres, ou page Matériaux). À l’import, les éléments déjà présents sont remplacés, les autres ajoutés, rien n’est supprimé.
+
 ## Projet
 
 Le bouton **Enregistrer** (Ctrl+S) crée un fichier `.foam` qui contient toutes les pièces (géométrie exacte, noms, couleurs, groupes) et la vue 3D. **Ouvrir** (Ctrl+O), ou glisser le fichier `.foam` dans la fenêtre, pour reprendre le travail. Maj+clic sur Enregistrer (ou Ctrl+Maj+S) : enregistrer sous.

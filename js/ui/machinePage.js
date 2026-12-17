@@ -275,6 +275,14 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
     if (listEl.isConnected) renderList();
   });
 
+  // Sauvegarde importée : la machine affichée a pu être remplacée, on relit la version enregistrée
+  // (sauf si elle a des modifications en cours, pour ne pas les perdre)
+  document.addEventListener('fm:restored', () => {
+    if (editor.draft && editor.isDirty()) return;
+    editor.draft = null;
+    if (formEl.offsetParent) open();
+  });
+
   /** Ouvre la page : édite la machine active, ou propose d'en créer une. */
   async function open() {
     await machines.ready;

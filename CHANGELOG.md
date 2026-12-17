@@ -2,6 +2,18 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.9.0 — 17 décembre 2026
+
+### Matériaux
+- **Nouvelle page « Matériaux »**, à côté de Machine : toute la bibliothèque en pleine page. Le bouton « Gérer » de Découpe ouvre toujours la même liste en fenêtre.
+
+### Sauvegarde
+- **Exporter et importer** les matériaux, les machines (avec leurs modèles 3D) et les réglages du logiciel dans un seul fichier `.fmbackup` : dans Paramètres, ou depuis la page Matériaux. Tu coches ce que tu veux mettre dans le fichier, et ce que tu veux en reprendre.
+- À l'import, la fenêtre montre ce qui sera ajouté et ce qui sera remplacé ; rien d'autre n'est supprimé. Le fichier peut aussi être glissé dans la fenêtre.
+
+### Affichage
+- Sur un écran étroit, les onglets du haut n'affichent plus leur pastille, pour laisser la place aux noms.
+
 ## 1.8.0 — 17 décembre 2026
 
 ### Mode Delta (4 axes)

@@ -81,12 +81,17 @@ class MachineStore extends EventTarget {
     const machine = this.get(id);
     if (!machine) return;
     await db.delete('machines', id);
-    for (const ref of Object.values(machine.models)) {
-      if (ref && ref.meshId && !this.meshUsedElsewhere(ref.meshId, id)) await db.delete('meshes', ref.meshId);
-    }
+    await this.deleteMeshes(machine);
     this.machines = this.machines.filter((other) => other.id !== id);
     if (this.currentId === id) this.setCurrent(this.firstId());
     else this.emit();
+  }
+
+  /** Supprime les fichiers 3D d'un profil retiré ou remplacé, sauf ceux qu'une autre machine utilise. */
+  async deleteMeshes(machine) {
+    for (const ref of Object.values(machine.models)) {
+      if (ref && ref.meshId && !this.meshUsedElsewhere(ref.meshId, machine.id)) await db.delete('meshes', ref.meshId);
+    }
   }
 
   /** Vrai si une autre machine que `exceptMachineId` utilise ce fichier 3D (cas d'une copie). */
@@ -128,8 +133,8 @@ class MachineStore extends EventTarget {
 
   // ---------------------------------------------------------------- export / import (.fmmachine)
 
-  /** Fichier .fmmachine (JSON) : le profil et ses fichiers 3D, encodés en base64. */
-  async exportMachine(id) {
+  /** Profil et ses fichiers 3D encodés en base64 : { machine, meshes }. */
+  async packMachine(id) {
     const machine = this.get(id);
     const meshes = {};
     for (const ref of Object.values(machine.models)) {
@@ -137,7 +142,12 @@ class MachineStore extends EventTarget {
       const record = await this.getMesh(ref.meshId);
       if (record) meshes[ref.meshId] = { positions: toBase64(record.positions), indices: toBase64(record.indices) };
     }
-    const json = JSON.stringify({ format: EXPORT_FORMAT, version: 1, machine, meshes });
+    return { machine, meshes };
+  }
+
+  /** Fichier .fmmachine (JSON). */
+  async exportMachine(id) {
+    const json = JSON.stringify({ format: EXPORT_FORMAT, version: 1, ...(await this.packMachine(id)) });
     return new Blob([json], { type: 'application/json' });
   }
 
@@ -145,8 +155,24 @@ class MachineStore extends EventTarget {
   async importMachine(text) {
     const data = JSON.parse(text);
     if (data.format !== EXPORT_FORMAT || !data.machine) throw new Error('Ce fichier n\'est pas une machine FoamMaker.');
-    const machine = normalizeMachine(data.machine);
+    const machine = await this.unpackMachine(data);
     machine.id = uid();
+    if (this.machines.some((other) => other.name === machine.name)) machine.name += ' (importée)';
+    return this.save(machine);
+  }
+
+  /** Reprend une machine d'une sauvegarde ; elle remplace celle qui a le même identifiant. */
+  async restoreMachine(packed) {
+    const machine = await this.unpackMachine(packed);
+    const previous = this.get(machine.id);
+    const saved = await this.save(machine);
+    if (previous) await this.deleteMeshes(previous);
+    return saved;
+  }
+
+  /** Profil normalisé d'un { machine, meshes } ; ses fichiers 3D sont enregistrés, pas encore la machine. */
+  async unpackMachine(data) {
+    const machine = normalizeMachine(data.machine);
     // Les fichiers 3D reçoivent de nouveaux identifiants ; une partie dont le fichier manque
     // revient à sa forme par défaut, une partie seulement masquée le reste.
     const models = {};
@@ -164,8 +190,7 @@ class MachineStore extends EventTarget {
       models[partId] = { ...ref, meshId };
     }
     machine.models = models;
-    if (this.machines.some((other) => other.name === machine.name)) machine.name += ' (importée)';
-    return this.save(machine);
+    return machine;
   }
 }
 
