@@ -30,6 +30,7 @@ Les projets, machines et matériaux de l’app sont séparés de ceux de la vers
 | 3 | **Simulation & G-code** : lecture sur la machine, G-code synchronisé, pas à pas, export | ✅ disponible |
 | 4 | **Commande** : piloter la machine FluidNC en WiFi, envoyer et lancer les fichiers | ✅ disponible |
 | ⚒ | **Outils** : dresser un bloc, essai de vitesse, calcul de la chauffe, correction de la saignée | ✅ disponible |
+| ∿ | **Soufflerie** : polaires et décrochage d’un profil, portance et stabilité d’une aile ou d’un avion complet, soufflerie 3D sur carte graphique (avion, voiture) | ✅ disponible |
 | ⚙ | **Machine** : dimensions, table, axes, modèle 3D | ✅ disponible |
 
 ### 1. Préparation

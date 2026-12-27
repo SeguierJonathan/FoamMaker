@@ -24,6 +24,7 @@ import { BACKUP_EXT } from './io/backup.js';
 import { createSimPage } from './ui/simPage.js';
 import { createControlPage } from './ui/controlPage.js';
 import { createToolsPage } from './ui/toolsPage.js';
+import { createAeroPage } from './ui/aeroPage.js';
 import { openSettingsDialog } from './ui/settingsDialog.js';
 import { openNewsDialog, showNewsIfUpdated } from './ui/newsDialog.js';
 import { machines } from './machine/machineStore.js';
@@ -38,8 +39,9 @@ const PAGE_TITLES = {
   outils: 'Outils',
   machine: 'Machine',
   materials: 'Matériaux',
+  aero: 'Soufflerie',
 };
-const PAGE_IDS = ['prep', 'cut', 'sim', 'control', 'outils', 'machine', 'materials'];
+const PAGE_IDS = ['prep', 'cut', 'sim', 'control', 'outils', 'aero', 'machine', 'materials'];
 /** Pages qui ne s'ouvrent pas sans machine enregistrée. */
 const PAGES_NEEDING_MACHINE = ['cut', 'sim', 'control', 'outils'];
 
@@ -132,7 +134,7 @@ themeButtons.forEach((button) => {
 
 /** Les vues 3D de toutes les pages (Préparation en premier). */
 function allViewers() {
-  return [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer, controlPage.viewer, toolsPage.viewer];
+  return [viewer, cutPage.viewer, machinePage.viewer, simPage.viewer, controlPage.viewer, toolsPage.viewer, aeroPage.viewer];
 }
 
 /** Applique le thème courant : bouton allumé dans la barre, couleurs des vues 3D. */
@@ -156,6 +158,7 @@ async function showSection(name) {
   }
   if (section === 'sim') simPage.pause(); // on quitte la simulation : lecture en pause
   if (section === 'outils') toolsPage.pause();
+  if (section === 'aero') aeroPage.pause();
   perfBegin(`Passage ${PAGE_TITLES[section]} → ${PAGE_TITLES[name]}`);
   section = name;
   perfTime('changement de page', () => {
@@ -171,6 +174,7 @@ async function showSection(name) {
     if (name === 'sim') simPage.open();
     if (name === 'control') controlPage.open();
     if (name === 'outils') toolsPage.open();
+    if (name === 'aero') aeroPage.open();
   });
 }
 
@@ -211,6 +215,7 @@ const controlPage = createControlPage({
   onMachine: () => showSection('machine'),
 });
 const toolsPage = createToolsPage({ leftEl: $('tools-left'), viewEl: $('tools-view'), rightEl: $('tools-right') });
+const aeroPage = createAeroPage({ leftEl: $('aero-left'), viewEl: $('aero-view'), rightEl: $('aero-right') });
 
 // Pages machine : vue de face = devant la machine (on voit les deux tours), droite = côté de la tour droite
 for (const pageViewer of [cutPage.viewer, machinePage.viewer, simPage.viewer, controlPage.viewer, toolsPage.viewer]) {
@@ -219,6 +224,7 @@ for (const pageViewer of [cutPage.viewer, machinePage.viewer, simPage.viewer, co
 
 // Boutons de vue (Iso, Face, Dessus…) et d'affichage de chaque page
 onClickAll('[data-tools-view]', (button) => toolsPage.setView(button.dataset.toolsView));
+onClickAll('[data-aero-view]', (button) => aeroPage.setView(button.dataset.aeroView));
 onClickAll('[data-ctl-view]', (button) => controlPage.setView(button.dataset.ctlView));
 onClickAll('[data-sim-view]', (button) => simPage.setView(button.dataset.simView));
 onClickAll('[data-sim-show]', (button) => {
@@ -251,6 +257,7 @@ function bindOppositeView(key, apply) {
   });
 }
 bindOppositeView('toolsView', (name) => toolsPage.setView(name));
+bindOppositeView('aeroView', (name) => aeroPage.setView(name));
 bindOppositeView('ctlView', (name) => controlPage.setView(name));
 bindOppositeView('simView', (name) => simPage.setView(name));
 bindOppositeView('cutView', (name) => cutPage.setView(name));
@@ -450,7 +457,7 @@ function whenIdle() {
  */
 async function prewarmOtherPages() {
   await whenIdle();
-  const viewers = [cutPage.viewer, simPage.viewer, machinePage.viewer, toolsPage.viewer, controlPage.viewer];
+  const viewers = [cutPage.viewer, simPage.viewer, machinePage.viewer, toolsPage.viewer, controlPage.viewer, aeroPage.viewer];
   for (const pageViewer of viewers) {
     await pageViewer.prewarm();
     await whenIdle();

@@ -699,3 +699,37 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .yaw-row .num-wrap, .yaw-row > :first-child { width: 96px; flex: none; }
 .yaw-row .btn.small { padding: 4px 8px; font-size: 12px; }
 .yaw-row .btn.on { border-color: var(--accent); color: var(--accent); }
+
+/* ------------------------------------------------------------ page Soufflerie */
+.workspace#aero { grid-template-columns: 320px 1fr 390px; }
+.aero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+.aero-canvas.hidden { display: none; }
+.viewport.aero-2d > canvas:not(.aero-canvas), .viewport.aero-2d > .view-toolbar { display: none; }
+.aero-facts { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 12.5px; }
+.aero-facts .fact { display: contents; }
+.aero-facts .fact span { color: var(--muted); }
+.aero-facts .fact b { font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
+.aero-ok { color: var(--ok); }
+.aero-warn { color: var(--warn); }
+.aero-error { color: var(--danger); }
+.aero-graphs { gap: 14px; }
+.aero-chart-box { display: flex; flex-direction: column; gap: 4px; }
+.aero-chart-head { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); }
+.aero-readout { font-family: var(--mono); font-size: 10.5px; color: var(--text); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aero-chart { width: 100%; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: crosshair; }
+.aero-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+.aero-legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.aero-alpha { display: flex; gap: 8px; align-items: center; }
+.aero-alpha input[type="range"] { flex: 1; }
+.aero-alpha .unit-input { width: 86px; flex: none; }
+.aero-speed { display: flex; gap: 10px; align-items: center; }
+.aero-speed .unit-input { flex: 1; }
+.aero-kmh { font-style: normal; color: var(--faint); font-size: 12px; white-space: nowrap; }
+.aero-role { display: flex; align-items: center; gap: 8px; }
+.aero-role .p-name { flex: 1; min-width: 0; }
+.aero-role select { width: 132px; flex: none; height: 28px; font-size: 12px; }
+.aero-scale { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.aero-scale i { width: 12px; height: 12px; border-radius: 3px; margin-left: 4px; }
+.aero-scale i.ok { background: #40a035; }
+.aero-scale i.mid { background: #f2cc33; }
+.aero-scale i.bad { background: #d6364f; }

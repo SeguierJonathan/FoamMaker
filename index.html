@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=1f0ee09e">
+  <link rel="stylesheet" href="css/style.css?v=665795ff">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -19,7 +19,7 @@
   <script>
     // Mise à jour automatique (site en ligne) : si une nouvelle version a été publiée, la page se recharge
     // d'elle-même en contournant le cache (comme Ctrl+F5). Numéro écrit par tools/stamp.mjs.
-    window.fmBuild = 'de856989e8';
+    window.fmBuild = 'c13ba42664';
     (function () {
       if (!/^https?:$/.test(location.protocol)) return; // application Windows : rien à faire
       var url = new URL(location.href);
@@ -47,6 +47,10 @@
     {
       "imports": {
         "three": "./vendor/three/three.module.js",
+        "./js/aero/airfoil2d.js": "./js/aero/airfoil2d.js?v=b06d1765",
+        "./js/aero/lbm.js": "./js/aero/lbm.js?v=9366a1c4",
+        "./js/aero/voxelize.js": "./js/aero/voxelize.js?v=4faaa72d",
+        "./js/aero/wing3d.js": "./js/aero/wing3d.js?v=6d951b3e",
         "./js/core/db.js": "./js/core/db.js?v=d488633b",
         "./js/core/format.js": "./js/core/format.js?v=73016159",
         "./js/core/operations.js": "./js/core/operations.js?v=87e82cbe",
@@ -86,9 +90,14 @@
         "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=4c55e074",
         "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=dffc37bd",
         "./js/machine/tableRuler.js": "./js/machine/tableRuler.js?v=cc0b384b",
-        "./js/main.js": "./js/main.js?v=859f3c9d",
+        "./js/main.js": "./js/main.js?v=e854dd3e",
         "./js/tools/toolPaths.js": "./js/tools/toolPaths.js?v=471db9b8",
         "./js/ui/aboutDialog.js": "./js/ui/aboutDialog.js?v=f079ef4a",
+        "./js/ui/aeroChart.js": "./js/ui/aeroChart.js?v=38deda02",
+        "./js/ui/aeroPage.js": "./js/ui/aeroPage.js?v=f6185bac",
+        "./js/ui/aeroPlane.js": "./js/ui/aeroPlane.js?v=24287a1d",
+        "./js/ui/aeroProfile.js": "./js/ui/aeroProfile.js?v=9734777f",
+        "./js/ui/aeroTunnel.js": "./js/ui/aeroTunnel.js?v=55ea1e36",
         "./js/ui/backupDialog.js": "./js/ui/backupDialog.js?v=2f7217e2",
         "./js/ui/controlCommands.js": "./js/ui/controlCommands.js?v=2cc44385",
         "./js/ui/controlLeft.js": "./js/ui/controlLeft.js?v=d67adaf4",
@@ -171,6 +180,7 @@
       <button class="step" data-step="sim"><span class="num">3</span>Simulation &amp; G-code</button>
       <button class="step" data-step="control"><span class="num">4</span>Commande</button>
       <button class="step" data-step="outils"><span class="num">⚒</span>Outils</button>
+      <button class="step" data-step="aero"><span class="num">∿</span>Soufflerie</button>
       <button class="step" data-step="machine"><span class="num">⚙</span>Machine</button>
       <button class="step" data-step="materials"><span class="num">≋</span>Matériaux</button>
     </nav>
@@ -334,6 +344,22 @@
     <aside class="panel right gc-side" id="tools-right"></aside>
   </main>
 
+  <main class="workspace hidden" id="aero">
+    <aside class="panel left" id="aero-left"></aside>
+    <section class="viewport" id="aero-view">
+      <div class="view-toolbar">
+        <button class="chip" data-aero-view="iso">Iso</button>
+        <button class="chip" data-aero-view="face">Face</button>
+        <button class="chip" data-aero-view="dessus">Dessus</button>
+        <button class="chip" data-aero-view="droite">Droite</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+    </section>
+    <aside class="panel right" id="aero-right"></aside>
+  </main>
+
   <main class="workspace hidden" id="machine">
     <aside class="panel left">
       <section class="card grow-card">
@@ -374,6 +400,6 @@
   <div class="toasts" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script type="module" src="js/main.js?v=859f3c9d"></script>
+  <script type="module" src="js/main.js?v=e854dd3e"></script>
 </body>
 </html>
