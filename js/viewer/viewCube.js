@@ -19,6 +19,8 @@ const FEATURE_THRESHOLD = 0.3;
 const FACE_LABELS = {
   piece: { px: 'DROITE', nx: 'GAUCHE', py: 'ARRIÈRE', ny: 'FACE', pz: 'DESSUS', nz: 'DESSOUS' },
   machine: { px: 'FACE', nx: 'ARRIÈRE', py: 'DROITE', ny: 'GAUCHE', pz: 'DESSUS', nz: 'DESSOUS' },
+  // origine devant l'opérateur : il regarde depuis X = 0
+  machineFront: { px: 'ARRIÈRE', nx: 'FACE', py: 'GAUCHE', ny: 'DROITE', pz: 'DESSUS', nz: 'DESSOUS' },
 };
 
 /**
@@ -70,17 +72,20 @@ function cubeFaceTexture(text, dark, rotation = 0) {
 
 /**
  * Maillage du cube de vues, avec un matériau (et une texture de libellé) par face.
- * @param {boolean} machine  vrai pour les pages machine (face = devant la machine), faux en Préparation
- * @param {boolean} dark     thème sombre
+ * @param {string} mode   'piece' (Préparation), 'machine' (pages machine, face = devant la machine, côté +X)
+ *                        ou 'machineFront' (pages machine, origine devant l'opérateur : face côté -X)
+ * @param {boolean} dark  thème sombre
  */
-export function createViewCubeMesh(machine, dark) {
-  const labels = machine ? FACE_LABELS.machine : FACE_LABELS.piece;
+export function createViewCubeMesh(mode, dark) {
+  const labels = FACE_LABELS[mode] || FACE_LABELS.piece;
+  const machine = mode !== 'piece';
   // Ordre des matériaux de BoxGeometry : +x, -x, +y, -y, +z, -z (géométrie). Le cube est tourné de 90°
   // autour de X pour que le haut des textes suive Z : géométrie +y -> monde +Z, +z -> monde -Y,
   // -z -> monde +Y, -y -> monde -Z.
   const faceTexts = [labels.px, labels.nx, labels.pz, labels.nz, labels.ny, labels.py];
   // Dessus / dessous en mode machine : texte tourné pour être lisible avec la face avant en bas de l'écran
-  const textRotations = machine ? [0, 0, -Math.PI / 2, Math.PI / 2, 0, 0] : [0, 0, 0, 0, 0, 0];
+  const turn = mode === 'machineFront' ? -1 : 1; // face de l'autre côté : textes du dessus / dessous retournés
+  const textRotations = machine ? [0, 0, -turn * Math.PI / 2, turn * Math.PI / 2, 0, 0] : [0, 0, 0, 0, 0, 0];
   const materials = faceTexts.map((text, i) => (
     new THREE.MeshLambertMaterial({ map: cubeFaceTexture(text, dark, textRotations[i]) })
   ));

@@ -7,6 +7,8 @@ import { h } from './dom.js';
 import { cssVar } from './theme.js';
 import { shapeOutline } from '../cut/spars.js';
 import { HOT_WIRE_COLOR, COLD_WIRE_COLOR } from './machineScene.js';
+import { machines } from '../machine/machineStore.js';
+import { wireEnds } from '../machine/machine.js';
 
 const MARGIN = 14;                 // px : marge autour du dessin
 const BLOCK_SIDE_MARGIN = 40;      // mm : place gardée à gauche et à droite du bloc pour choisir la hauteur
@@ -64,10 +66,16 @@ export function createFaceViews(pane, sim, redraw) {
     const rotary = sim.path && sim.path.mode === 'rotary';
     faceA.card.classList.toggle('hidden', !pose);
     faceB.card.classList.toggle('hidden', !pose || rotary);
-    faceA.head.textContent = rotary ? 'Passe en cours' : faceA.title;
+    // Côté où l'opérateur voit chaque face (l'origine peut être devant lui, voir machine.js)
+    const ends = machines.current ? wireEnds(machines.current) : null;
+    const faceTitle = (end, fallback) => (end ? `Côté ${end.side}` : fallback);
+    const faceSub = (end, fallback) => (end ? `face de la pièce côté chariot ${end.letters.replace('/', ' / ')}` : fallback);
+    faceA.head.textContent = rotary ? 'Passe en cours' : faceTitle(ends && ends.L, faceA.title);
     faceA.subEl.textContent = rotary
       ? 'vue dans l’axe du fil, bloc tourné à l’angle de la broche'
-      : faceA.subtitle;
+      : faceSub(ends && ends.L, faceA.subtitle);
+    faceB.head.textContent = faceTitle(ends && ends.R, faceB.title);
+    faceB.subEl.textContent = faceSub(ends && ends.R, faceB.subtitle);
     if (!pose) return;
     drawFace(faceA, 'a', sim, pose, passed);
     if (!rotary) drawFace(faceB, 'b', sim, pose, passed);

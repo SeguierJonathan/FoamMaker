@@ -8,6 +8,7 @@ import { readDrawing } from '../io/cad2d.js';
 import { readAirfoil, AIRFOIL_EXT } from '../io/airfoil.js';
 import { prepareProfiles, loftProfiles } from '../geometry/loft.js';
 import { transformMesh } from '../geometry/mesh.js';
+import { transformSync } from '../geometry/sync.js';
 import { store, makePiece } from '../core/store.js';
 import { cssVar } from './theme.js';
 import { createSyncEditor } from './syncEditor.js';
@@ -31,7 +32,11 @@ const ALIGN_HINTS = {
 };
 
 /** Réglages de la fenêtre, mémorisés d'une ouverture à l'autre (et d'une session à l'autre). */
-const options = loadOptions();
+const savedOptions = loadOptions();
+
+/** Réglages gardés sur la pièce (piece.loft.options) pour la modifier ensuite. */
+const LOFT_OPTION_KEYS = ['length', 'sweep', 'dihedral', 'twist', 'points', 'align', 'extrude'];
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 function loadOptions() {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
@@ -108,12 +113,28 @@ function profileThumbnail(pts, width, height) {
   return canvas;
 }
 
+/** Profil gardé sur la pièce -> dessin d'un seul contour, comme ceux que rend readProfileFile. */
+function drawingOfSaved(saved) {
+  return {
+    name: saved.name || '',
+    airfoil: !!saved.airfoil,
+    normalized: !!saved.normalized,
+    loops: [{ pts: saved.pts.map(([x, y]) => ({ x, y })) }],
+    openChains: [],
+  };
+}
+
 /**
  * Ouvre la fenêtre de création d'un volume depuis des profils.
  * @param {object} [initial]  profil A déjà lu : { drawing (résultat de readProfileFile), fileName (nom du
  *                            fichier source, facultatif) }
+ * @param {object} [edit]     pièce créée par cette fenêtre (piece.loft) : la fenêtre s'ouvre avec ses
+ *                            profils et ses réglages, et « Mettre à jour » remplace son volume.
  */
-export function openLoftDialog(initial) {
+export function openLoftDialog(initial, edit = null) {
+  const loft = edit && edit.loft;
+  // En modification, les réglages sont ceux de la pièce (ils ne changent pas ceux proposés par défaut)
+  const options = loft ? { ...savedOptions, ...loft.options } : savedOptions;
   // Un emplacement par profil. B utilise par défaut le fichier de A (sameFile) : un DXF avec deux contours.
   const slots = {
     A: { file: null, drawing: null, loop: 0, chord: null },
@@ -126,10 +147,17 @@ export function openLoftDialog(initial) {
     slots.B.loop = loopCount > 1 ? 1 : 0;
     options.extrude = loopCount < 2;
   }
+  if (loft) {
+    for (const side of ['A', 'B']) {
+      const saved = loft[side];
+      Object.assign(slots[side], { file: saved.file || null, drawing: drawingOfSaved(saved), loop: 0, chord: saved.chord });
+    }
+    slots.B.sameFile = false;
+  }
 
   const root = document.getElementById('modal-root');
   // Points de synchronisation : { ta, tb } = position relative (longueur parcourue) sur chaque profil
-  let syncPairs = [];
+  let syncPairs = loft ? structuredClone(loft.sync || []) : [];
   let syncError = null;
   // Profils prêts pour le loft (voir prepare), ou null tant qu'il manque un profil
   let prepared = null;
@@ -457,7 +485,7 @@ export function openLoftDialog(initial) {
 
   /** À appeler après tout changement : mémorise les réglages, recalcule les profils, redessine l'aperçu. */
   function update() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+    if (!loft) localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
     prepared = prepare();
     createBtn.disabled = !prepared || !(options.length > 0) || !!syncError;
     syncBox.style.display = options.extrude ? 'none' : '';
@@ -493,13 +521,38 @@ export function openLoftDialog(initial) {
     if (syncError) info.append(h('span', { style: { color: 'var(--danger)' } }, syncError));
   }
 
-  /** Construit le volume entre les deux profils et l'ajoute au projet comme nouvelle pièce. */
+  /** Profil retenu, tel qu'il est gardé sur la pièce : contour du fichier (avant mise à l'échelle) et corde. */
+  function savedProfile(side) {
+    const likeA = side === 'B' && options.extrude;
+    const drawing = drawingOf(likeA ? 'A' : side);
+    const file = likeA || (side === 'B' && slots.B.sameFile) ? slots.A.file : slots[side].file;
+    return {
+      file: file || null,
+      name: drawing.name || '',
+      airfoil: !!drawing.airfoil,
+      normalized: !!drawing.normalized,
+      pts: loopOf(side).pts.map((p) => [p.x, p.y]),
+      chord: chordOf(side),
+    };
+  }
+
+  /** Ce qu'il faut garder sur la pièce pour rouvrir cette fenêtre avec les mêmes profils et réglages. */
+  function loftRecord(matrix) {
+    const kept = Object.fromEntries(LOFT_OPTION_KEYS.map((key) => [key, options[key]]));
+    return { A: savedProfile('A'), B: savedProfile('B'), options: kept, sync: structuredClone(syncPairs), matrix };
+  }
+
+  /**
+   * Construit le volume entre les deux profils. En création, l'ajoute au projet comme nouvelle pièce ;
+   * en modification, remplace le volume de la pièce (rotations et miroirs faits depuis compris).
+   */
   function addLoftPiece() {
     const mesh = loftProfiles(
       prepared.A.pts, prepared.B.pts, options.length, { x: options.sweep, y: options.dihedral },
     );
     // Profil dans le plan XZ (épaisseur vers le haut), envergure le long de +Y
-    const world = transformMesh(mesh, PROFILE_TO_WORLD);
+    const matrix = loft && Array.isArray(loft.matrix) ? loft.matrix : IDENTITY;
+    const world = transformMesh(transformMesh(mesh, PROFILE_TO_WORLD), matrix);
     const drawingA = slots.A.drawing;
     const baseName = (drawingA && drawingA.airfoil && drawingA.name)
       || (slots.A.file || 'Profil').replace(/\.[^.]+$/, '');
@@ -510,17 +563,28 @@ export function openLoftDialog(initial) {
       const b = loopAtFraction(prepared.base.B, pair.tb).p;
       return { a: [a.x, 0, a.y], b: [b.x + options.sweep, options.length, b.y + options.dihedral] };
     });
+    if (loft) {
+      store.updatePiece(edit.id, {
+        mesh: world,
+        sync: transformSync(sync, matrix),
+        loft: loftRecord(matrix),
+      }, 'Modifier les profils');
+      return;
+    }
     const name = options.extrude ? `${baseName} (extrusion)` : `${baseName} (A→B)`;
-    store.addPieces([makePiece({ name, mesh: world, source: 'Profils 2D', sync })], 'Volume depuis profils');
+    store.addPieces([makePiece({ name, mesh: world, source: 'Profils 2D', sync, loft: loftRecord(IDENTITY) })],
+      'Volume depuis profils');
   }
 
-  const createBtn = h('button', { class: 'btn primary' }, 'Créer le volume');
+  const createBtn = h('button', { class: 'btn primary' }, loft ? 'Mettre à jour le volume' : 'Créer le volume');
   createBtn.addEventListener('click', async () => {
     if (!prepared) return;
     try {
-      await busy('Création du volume…', async () => addLoftPiece());
+      await busy(loft ? 'Mise à jour du volume…' : 'Création du volume…', async () => addLoftPiece());
       close();
-      toast('Volume créé. Tu peux maintenant le couper ou le diviser.');
+      toast(loft
+        ? 'Volume mis à jour avec les nouveaux profils.'
+        : 'Volume créé. Tu peux maintenant le couper ou le diviser (outils à droite).');
       document.dispatchEvent(new CustomEvent('fm:fit'));
     } catch (e) {
       console.error(e);
@@ -532,7 +596,7 @@ export function openLoftDialog(initial) {
   const modal = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal' },
       h('div', { class: 'modal-head' },
-        h('h2', {}, 'Créer un volume depuis des profils'),
+        h('h2', {}, loft ? `Modifier les profils · ${edit.name}` : 'Créer un volume depuis des profils'),
         h('button', { class: 'icon-btn', title: 'Fermer', onclick: close }, icon('close')),
       ),
       h('div', { class: 'modal-body' },

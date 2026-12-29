@@ -18,6 +18,7 @@ import { materials, materialSummary } from '../cut/materials.js';
 import { openMaterialsDialog } from './materialsDialog.js';
 import { cutSettings, defaultCut, rotaryAxisOf, blockMembers } from '../cut/job.js';
 import { resolveTubes, SPAR_ACCESS, SPAR_ACCESS_HINT, sparAccessOf, sparTitle, sparText } from '../cut/spars.js';
+import { wireEnds, originFront } from '../machine/machine.js';
 
 /** Écart (mm) en dessous duquel le bloc est considéré comme « contre le bord » de la table. */
 const PLACE_TOLERANCE = 0.01;
@@ -236,13 +237,14 @@ export function blockSection({ piece, cut, job, update, onEditBlock }) {
 
 /** Placement du bloc sur la table : distances saisies et croix de placement contre les bords. */
 export function placementSection({ machine, cut, job, update }) {
+  const end = wireEnds(machine).L; // bout W = 0 du fil, d'où se mesure la position du bloc
   return toolSection('Placement sur la table', 'cursor',
     h('div', { class: 'grid2' },
-      numberField('Depuis le chariot gauche', job.block.min[1], (v) => update((draft) => {
+      numberField(`Depuis le chariot ${end.side} (${end.letters})`, job.block.min[1], (v) => update((draft) => {
         draft.place.w = v;
       }, 'Placement', 'pw'), {
         step: 5,
-        hint: 'Distance entre l\'attache gauche du fil et la face gauche du bloc',
+        hint: `Distance entre l'attache ${end.side} du fil et la face ${end.sideF} du bloc`,
       }),
       numberField('Depuis l\'origine X', job.block.min[0], (v) => update((draft) => {
         draft.place.x = v;
@@ -250,7 +252,7 @@ export function placementSection({ machine, cut, job, update }) {
         step: 5,
         hint: 'Distance entre X = 0 et la face avant du bloc',
       })),
-    placePad(machine.table, job, cut.place, update),
+    placePad(machine, job, cut.place, update),
   );
 }
 
@@ -258,7 +260,8 @@ export function placementSection({ machine, cut, job, update }) {
  * Croix de placement : avant (en haut) / gauche / centre / droite / arrière (en bas)
  * (bloc contre le bord de la table). `place` : { x, w }, null = centré sur cet axe.
  */
-function placePad(table, job, place, update) {
+function placePad(machine, job, place, update) {
+  const table = machine.table;
   const size = job.block.size;
   const edge = {
     front: table.offsetX,
@@ -278,24 +281,34 @@ function placePad(table, job, place, update) {
       target.x = roundOrZero(edge.front);
     }),
     h('span'),
-    button('Gauche', 'Bloc contre le bord gauche de la table (côté chariot gauche)', near(place.w, edge.left),
-      (target) => {
-        target.w = roundOrZero(edge.left);
-      }),
-    button('Centre', 'Bloc centré sur la table', place.x === null && place.w === null, (target) => {
-      target.x = null;
-      target.w = null;
-    }),
-    button('Droite', 'Bloc contre le bord droit de la table (côté chariot droit)', near(place.w, edge.right),
-      (target) => {
-        target.w = roundOrZero(edge.right);
-      }),
+    // Origine devant l'opérateur : le bord W = 0 de la table est à sa droite
+    ...sideButtons(machine, edge, place, near, button),
     h('span'),
     button('Arrière', 'Bloc contre le bord arrière de la table', near(place.x, edge.back), (target) => {
       target.x = roundOrZero(edge.back);
     }),
     h('span'),
   );
+}
+
+/** Boutons Gauche, Centre, Droite de la croix de placement, d'après le côté où l'opérateur voit chaque bord. */
+function sideButtons(machine, edge, place, near, button) {
+  const ends = wireEnds(machine);
+  const sideButton = (w, end) => button(
+    end.sideF === 'gauche' ? 'Gauche' : 'Droite',
+    `Bloc contre le bord ${end.side} de la table (côté chariot ${end.letters})`,
+    near(place.w, w),
+    (target) => {
+      target.w = roundOrZero(w);
+    },
+  );
+  const center = button('Centre', 'Bloc centré sur la table', place.x === null && place.w === null, (target) => {
+    target.x = null;
+    target.w = null;
+  });
+  const low = sideButton(edge.left, ends.L);   // bord W = 0
+  const high = sideButton(edge.right, ends.R); // bord W = span
+  return originFront(machine) ? [high, center, low] : [low, center, high];
 }
 
 // ---------------------------------------------------------------- clés d'aile
@@ -311,7 +324,8 @@ const SPAR_COVERAGE_TEXT = {
  * Clé d'aile : les tubes se définissent dans Préparation ; ici, on choisit la fente d'accès de
  * chaque tube.
  */
-export function sparSection({ piece, cut, job, path, update }) {
+export function sparSection({ piece, machine, cut, job, path, update }) {
+  const ends = wireEnds(machine);
   const tubes = resolveTubes(job).tubes;
   const sparRow = (spar, i) => {
     const tube = tubes.find((item) => item.id === spar.id) || { coverage: 'none' };
@@ -330,7 +344,7 @@ export function sparSection({ piece, cut, job, path, update }) {
       tube.coverage === 'none' ? null : h('p', { class: 'hint small' }, SPAR_ACCESS_HINT[access]),
       hole
         ? h('p', { class: 'hint small' },
-          `Axe à ${fmt(hole.A.x)} mm (X) sur la face gauche, ${fmt(hole.B.x)} mm sur la face droite.`)
+          `Axe à ${fmt(hole.A.x)} mm (X) sur la face ${ends.L.sideF} (${ends.L.letters}), ${fmt(hole.B.x)} mm sur la face ${ends.R.sideF} (${ends.R.letters}).`)
         : null);
   };
   const spars = piece.spars || [];

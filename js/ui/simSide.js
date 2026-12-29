@@ -4,6 +4,7 @@ import { h } from './dom.js';
 import { round } from '../core/format.js';
 import { createCodeList } from './simCode.js';
 import { createFaceViews } from './simFaces.js';
+import { modelPose } from '../machine/machine.js'; // l'échange des chariots marche dans les deux sens
 
 const TAB_STORAGE_KEY = 'fm.simTab';   // onglet choisi, retenu d'une visite à l'autre
 const TABS = [['code', 'G-code'], ['faces', 'Vues en bout']];
@@ -67,14 +68,16 @@ function renderReadout(readout, machine, path, pose, time) {
   const phase = phaseLabel(path, pose, time);
   const hasRightCarriage = machine.type !== '2axes';
   const axis = (letter, text) => h('span', {}, h('b', {}, letter), text);
+  // Position de chaque axe moteur (origine devant l'opérateur : chariots échangés, voir machine.js)
+  const motor = modelPose(machine, { x: pose.L.x, y: pose.L.y, u: pose.R.x, v: pose.R.y });
   readout.innerHTML = '';
   readout.append(
     h('div', { class: 'phase ' + (phase === 'Coupe' || phase === 'Chauffe du fil' ? 'hot' : '') }, phase),
     h('div', { class: 'axes-grid' },
-      axis(letters.x, oneDecimal(pose.L.x)),
-      axis(letters.y, oneDecimal(pose.L.y)),
-      hasRightCarriage ? axis(letters.u, oneDecimal(pose.R.x)) : null,
-      hasRightCarriage ? axis(letters.v, oneDecimal(pose.R.y)) : null,
+      axis(letters.x, oneDecimal(motor.x)),
+      axis(letters.y, oneDecimal(motor.y)),
+      hasRightCarriage ? axis(letters.u, oneDecimal(motor.u)) : null,
+      hasRightCarriage ? axis(letters.v, oneDecimal(motor.v)) : null,
       path.mode === 'rotary' ? axis(machine.spindle.axis, oneDecimal(pose.r || 0) + '°') : null),
   );
 }

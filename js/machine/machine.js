@@ -7,6 +7,13 @@
 // Dans la vue 3D (Z vers le haut) : X machine -> x, W -> y, Y machine -> z.
 //
 // Axes moteurs : x, y (chariot gauche), u, v (chariot droit), r (plateau tournant), a (broche rotative).
+//
+// Origine de la machine (machine.origin) :
+//   'back'  : l'opérateur est du côté X = travel.x, l'origine au fond ; le chariot XY (W = 0) est à sa gauche.
+//   'front' : l'origine est devant l'opérateur (côté X = 0), le chariot XY toujours à sa gauche. Vue de là,
+//             le bout W = 0 du fil est à droite : c'est le chariot UV qui le porte, et le chariot XY porte le
+//             bout W = span. Le G-code et la commande échangent donc les deux chariots (voir wireAxes),
+//             et les vues 3D sont prises depuis X = 0. La pièce coupée est la même que dans l'autre cas.
 
 import { uid } from '../core/db.js';
 import { round } from '../core/format.js';
@@ -115,6 +122,65 @@ export function axisLetter(machine, axis) {
   return machine.axes[axis];
 }
 
+/** Vrai si l'origine de la machine est devant l'opérateur (voir l'en-tête du fichier). */
+export const originFront = (machine) => !!machine && machine.origin === 'front';
+
+/**
+ * Vrai si les deux chariots sont échangés : le bout W = 0 du fil (L dans les trajectoires) est porté par
+ * les axes U V, et le bout W = span (R) par X Y. Seulement avec deux chariots et l'origine devant.
+ */
+export const carriagesSwapped = (machine) => originFront(machine) && machine.type !== '2axes';
+
+/**
+ * Axes moteurs de chaque bout du fil : { L: { x, y }, R: { x, y } } où chaque valeur est un rôle d'axe
+ * ('x', 'y', 'u', 'v'). L : bout W = 0 du fil (côté face A de la pièce), R : bout W = span.
+ */
+export function wireAxes(machine) {
+  if (machine.type === '2axes') return { L: { x: 'x', y: 'y' }, R: { x: 'x', y: 'y' } };
+  return carriagesSwapped(machine)
+    ? { L: { x: 'u', y: 'v' }, R: { x: 'x', y: 'y' } }
+    : { L: { x: 'x', y: 'y' }, R: { x: 'u', y: 'v' } };
+}
+
+/**
+ * Pose du modèle 3D (chariot W = 0 en x, y ; chariot W = span en u, v) d'après la position des axes
+ * moteurs { x, y, u, v, … } ; les autres axes (r, a) passent tels quels.
+ */
+export function modelPose(machine, axes) {
+  if (!carriagesSwapped(machine)) return { ...axes };
+  return { ...axes, x: axes.u, y: axes.v, u: axes.x, v: axes.y };
+}
+
+/**
+ * Noms, tels que l'opérateur les voit, des deux bouts du fil : { L, R } avec pour chacun
+ * side ('gauche' | 'droit'), sideF ('gauche' | 'droite'), letters (ex. 'X/Y').
+ */
+export function wireEnds(machine) {
+  const front = originFront(machine);
+  const ends = wireAxes(machine);
+  const lettersOf = (end) => `${machine.axes[end.x]}/${machine.axes[end.y]}`;
+  const named = (isLeft, end) => ({
+    side: isLeft ? 'gauche' : 'droit',
+    sideF: isLeft ? 'gauche' : 'droite',
+    letters: lettersOf(end),
+  });
+  return { L: named(!front, ends.L), R: named(front, ends.R) };
+}
+
+/** Libellé d'une partie du modèle 3D (tours et chariots : selon le côté où l'opérateur les voit). */
+export function partLabel(machine, part) {
+  if (!originFront(machine)) return part.label;
+  const ends = wireEnds(machine);
+  const letter = (end) => end.letters.split('/')[0];
+  const labels = {
+    leftTower: `Tour ${ends.L.sideF} (${letter(ends.L)})`,
+    leftCarriage: `Chariot ${ends.L.side} (${ends.L.letters.replace('/', ' + ')})`,
+    rightTower: `Tour ${ends.R.sideF} (${letter(ends.R)})`,
+    rightCarriage: `Chariot ${ends.R.side} (${ends.R.letters.replace('/', ' + ')})`,
+  };
+  return labels[part.id] || part.label;
+}
+
 /** Pas par mm (ou par degré pour le plateau tournant et la broche). */
 export function stepsPerUnit(machine, axis) {
   const motor = machine.motors[axis];
@@ -130,6 +196,7 @@ export function defaultMachine(name = 'Ma machine') {
     type: '4axes',
     controller: 'fluidnc',
     travel: { x: 1000, y: 500 }, // courses utiles des chariots
+    origin: 'back', // origine au fond ('back') ou devant l'opérateur ('front'), voir l'en-tête du fichier
     span: 1200, // distance entre les deux chariots (longueur du fil)
     // centerW / centerX : table centrée entre les chariots / sur la course X (sinon offsetW / offsetX saisis)
     table: {

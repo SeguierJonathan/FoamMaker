@@ -2,6 +2,7 @@
 import { makePiece, nextColor } from './store.js';
 import { transformSpars, mergeSpars } from '../cut/spars.js';
 import { transformSync } from '../geometry/sync.js';
+import { multiply } from '../geometry/matrix.js';
 import { splitByPlane, sliceAlong } from '../geometry/split.js';
 import {
   splitConnected, mergeMeshes, weldMesh, transformMesh, boundsOfMany, computeBounds, countOpenEdges,
@@ -198,7 +199,13 @@ export function transformPieces(pieces, m) {
     mesh: transformMesh(p.mesh, m),
     spars: transformSpars(p.spars, m),
     sync: transformSync(p.sync, m),
+    loft: followLoft(p.loft, m),
   }));
+}
+
+/** Profils d'un volume créé depuis des profils : la transformation s'ajoute à celles déjà subies. */
+function followLoft(loft, m) {
+  return loft ? { ...loft, matrix: multiply(m, loft.matrix) } : null;
 }
 
 /** Copies en miroir des pièces, posées à côté des originaux le long de l'axe. */
@@ -218,5 +225,6 @@ export function mirrorCopies(pieces, axis) {
     groupId: p.groupId,
     spars: transformSpars(transformSpars(p.spars, m, ids), t), // le miroir de la clé suit le miroir de l'aile
     sync: transformSync(transformSync(p.sync, m), t),
+    loft: followLoft(followLoft(p.loft, m), t),
   }));
 }

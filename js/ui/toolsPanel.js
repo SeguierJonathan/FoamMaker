@@ -13,6 +13,7 @@ import { sparBody, sparTubes } from './toolsPanelSpar.js';
 import { blockBody, blockPreview } from './toolsPanelBlock.js';
 import { arrangeBody } from './toolsPanelArrange.js';
 import { organizeBody } from './toolsPanelOrganize.js';
+import { openLoftDialog } from './loftDialog.js';
 
 /** Les plans d'aperçu dépassent de la sélection : côté = plus grande dimension × facteur + marge (mm). */
 const PLANE_SIZE_FACTOR = 1.25;
@@ -172,7 +173,17 @@ function selectionHeader(selection, bounds) {
       ? h('div', { class: 'warn' }, `⚠ ${subject} pas fermé(s) : les faces de coupe risquent d'être incomplètes.`)
       : null,
     groupField(selection),
+    selection.length === 1 && selection[0].loft ? loftButton(selection[0]) : null,
   );
+}
+
+/** Volume créé depuis des profils : rouvre la fenêtre des profils pour changer une corde, la longueur… */
+function loftButton(piece) {
+  return h('button', {
+    class: 'btn block',
+    title: 'Rouvre la fenêtre « Profils → 3D » avec les profils et les réglages de ce volume',
+    onclick: () => openLoftDialog(null, piece),
+  }, icon('wing'), 'Modifier les profils (cordes, longueur…)');
 }
 
 /** Sélecteur « Groupe » de la sélection : ranger, retirer, ou créer un nouveau groupe. */

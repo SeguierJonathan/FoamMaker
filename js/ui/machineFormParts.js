@@ -5,6 +5,7 @@
 import { h, icon, toast, busy, numberInput } from './dom.js';
 import { machines } from '../machine/machineStore.js';
 import { readMeshFile } from '../io/meshImport.js';
+import { partLabel } from '../machine/machine.js';
 
 const DEFAULT_PART_COLOR = '#8a929e'; // couleur proposée pour une partie importée sans couleur choisie
 const NO_VECTOR = [0, 0, 0];
@@ -45,7 +46,7 @@ export function partRow(form, part) {
     : null;
 
   row.append(h('div', { class: 'part-head' },
-    h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, part.label), h('div', { class: 'p-sub' }, status)),
+    h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, partLabel(form.editor.draft, part)), h('div', { class: 'p-sub' }, status)),
     resetButton,
     hideButton,
     fileButton));

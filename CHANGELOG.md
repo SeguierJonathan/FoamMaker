@@ -2,12 +2,22 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.12.0 — 29 décembre 2026
+
+### Préparation
+- Après **« Créer le volume »**, plus aucun outil ne s'ouvre d'office : avant, « Couper par un plan » s'ouvrait toujours, avec son plan de coupe affiché. Les outils restent repliés jusqu'à ce que tu en choisisses un.
+- **Modifier les profils d'un volume déjà créé** : un volume fait avec « Profils → 3D » garde ses deux profils et ses réglages. Le bouton **« Modifier les profils (cordes, longueur…) »**, sous le nom de la pièce, rouvre la fenêtre telle que tu l'avais laissée : change une corde, la longueur, la flèche, le vrillage… puis **« Mettre à jour le volume »**. Les rotations et miroirs faits depuis sont gardés, et le projet enregistré garde aussi les profils. Un morceau issu d'une coupe ne les garde pas (le volume entier serait recréé).
+
+### Machine
+- **Origine des chariots : « Au fond » ou « Devant moi »** (section Courses et fil). Avec « Devant moi », l'origine (X = 0) est de ton côté, le chariot X/Y à ta gauche et U/V à ta droite : les vues 3D (Face, Droite, Iso…) sont prises depuis l'origine, et le G-code, la simulation et la page Commande envoient chaque chariot sur ses propres axes. La pièce coupée est la même qu'avec l'origine au fond.
+
 ## 1.11.0 — 27 décembre 2026
 
 ### Soufflerie (nouvelle page)
 - **Profil 2D** : polaires d'un profil (coupe d'une de tes pièces, fichier `.dat` / `.cor` ou NACA 4 chiffres) au Reynolds de ta vitesse : Cz, Cx, finesse, Cm, Cz max et angle de décrochage. L'écoulement est animé (pression ou vitesse en couleurs, lignes de courant, fumée), avec la transition (T), le décollement (D) et la zone décollée quand le profil décroche.
 - **Aile / avion** : aile seule ou avion complet d'après les pièces (ailes, stabilisateur, dérive, fuselage reconnus automatiquement, demi-aile complétée en miroir). Portance et traînée en grammes, vitesse de décrochage selon la masse, charge alaire, foyer et marge statique selon le centre de gravité, et endroit où le décrochage commence (emplanture ou bout d'aile). En 3D, les surfaces sont colorées selon leur marge au décrochage.
 - **Soufflerie 3D** : écoulement calculé sur la carte graphique autour de n'importe quel objet, avion ou voiture (sol qui défile) : lignes de courant, fumée, tranche de vitesse ou de pression, traînée, portance ou appui. Les efforts sont des ordres de grandeur (grille grossière, Reynolds plus faible que le vrai), utiles pour comparer deux versions d'une forme.
+
 ## 1.10.0 — 17 décembre 2026
 
 ### Matériaux

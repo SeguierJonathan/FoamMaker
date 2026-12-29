@@ -6,7 +6,9 @@
 // désigné par son chemin dans le profil : 'travel.x', 'table.top', 'spindle.axisY'…
 import { h, icon, numberInput, segmented } from './dom.js';
 import { round } from '../core/format.js';
-import { placeTable, checkMachine, machineSummary, MACHINE_TYPES, CONTROLLERS, PARTS } from '../machine/machine.js';
+import {
+  placeTable, checkMachine, machineSummary, wireEnds, MACHINE_TYPES, CONTROLLERS, PARTS,
+} from '../machine/machine.js';
 import { motorsGrid, updateMotorsInfo } from './machineFormMotors.js';
 import { heatFields, updateHeatInfo } from './machineFormHeat.js';
 import { connectionFields } from './machineFormConnection.js';
@@ -153,8 +155,21 @@ export function createMachineForm({ formEl, editor, onChange, onSave, onDuplicat
     );
   }
 
+  /** Où est l'origine (la prise d'origine) par rapport à l'opérateur, chariot X / Y à sa gauche. */
+  function originField(draft) {
+    const choices = [['back', 'Au fond'], ['front', 'Devant moi']];
+    const hint = draft.origin === 'front'
+      ? `Tu es du côté de l’origine (X = 0), chariot ${draft.axes.x}/${draft.axes.y} à ta gauche${draft.type === '2axes' ? '' : `, ${draft.axes.u}/${draft.axes.v} à ta droite`} : X augmente en s’éloignant de toi. Les vues 3D (Face, Droite…) sont prises de ce côté.`
+      : `L’origine (X = 0) est au fond de la machine, à l’opposé de toi, chariot ${draft.axes.x}/${draft.axes.y} à ta gauche : X augmente en venant vers toi.`;
+    return h('div', { class: 'field' },
+      h('span', {}, 'Origine des chariots (prise d’origine)'),
+      segmented(choices, draft.origin === 'front' ? 'front' : 'back', (origin) => set('origin', origin, true)),
+      h('p', { class: 'hint small', style: { margin: 0 } }, hint));
+  }
+
   function travelSection() {
     return section('Courses et fil',
+      originField(editor.draft),
       h('div', { class: 'grid2' },
         numberField('Course X (horizontale)', 'travel.x', 'mm', 10,
           'Déplacement utile des chariots perpendiculairement au fil'),
@@ -180,8 +195,8 @@ export function createMachineForm({ formEl, editor, onChange, onSave, onDuplicat
         axis: 'W',
         title: 'Position le long du fil',
         offsetPath: 'table.offsetW',
-        offsetLabel: 'Depuis le chariot gauche',
-        hint: 'Distance entre le point d’attache gauche du fil et le bord gauche de la table',
+        offsetLabel: `Depuis le chariot ${wireEnds(draft).L.side} (${wireEnds(draft).L.letters})`,
+        hint: `Distance entre le point d’attache ${wireEnds(draft).L.side} du fil et le bord ${wireEnds(draft).L.side} de la table`,
       }),
       tablePlacement(draft, {
         axis: 'X',
@@ -218,7 +233,8 @@ export function createMachineForm({ formEl, editor, onChange, onSave, onDuplicat
     const table = draft.table;
     const alongWire = formEl.querySelector('#tbl-info-W');
     if (alongWire) {
-      alongWire.textContent = `Centrée entre les chariots : bord gauche à ${round(table.offsetW, 1)} mm du chariot gauche.`;
+      const end = wireEnds(draft).L;
+      alongWire.textContent = `Centrée entre les chariots : bord ${end.side} à ${round(table.offsetW, 1)} mm du chariot ${end.side} (${end.letters}).`;
     }
     const alongX = formEl.querySelector('#tbl-info-X');
     if (alongX) alongX.textContent = `Centrée sur la course X : bord avant à X = ${round(table.offsetX, 1)} mm.`;
@@ -249,7 +265,7 @@ export function createMachineForm({ formEl, editor, onChange, onSave, onDuplicat
         numberField('Face du mandrin (X)', 'spindle.faceX', 'mm', 5,
           'Position X de la face avant du mandrin (là où commencent les mors), dans le repère du fil'),
         numberField('Axe : le long du fil', 'spindle.axisW', 'mm', 5,
-          'Position de l’axe de rotation depuis l’attache gauche du fil'),
+          `Position de l’axe de rotation depuis l’attache ${wireEnds(draft).L.side} du fil (${wireEnds(draft).L.letters})`),
         numberField('Axe : hauteur Y', 'spindle.axisY', 'mm', 5,
           'Hauteur de l’axe de rotation, dans le repère du fil (Y = 0 : fil en bas)'),
         numberField('Longueur des mors', 'spindle.jaws', 'mm', 1,

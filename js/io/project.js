@@ -59,6 +59,7 @@ export async function encodeProject(project) {
       cut: p.cut || null,
       spars: p.spars || [],
       sync: p.sync || [],
+      loft: p.loft || null,
       positions: addArray(asFloat64(p.mesh.positions)),
       indices: addArray(asUint32(p.mesh.indices)),
     })),
@@ -118,6 +119,7 @@ export async function decodeProject(buffer) {
     cut: p.cut || null,
     spars: Array.isArray(p.spars) ? p.spars : [],
     sync: Array.isArray(p.sync) ? p.sync : [],
+    loft: p.loft && p.loft.A && p.loft.B ? p.loft : null,
     mesh: { positions: f64(p.positions), indices: u32(p.indices) },
   }));
 

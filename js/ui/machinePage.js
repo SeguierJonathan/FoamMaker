@@ -7,7 +7,9 @@ import { h, icon, toast, busy, choiceDialog } from './dom.js';
 import { Viewer } from '../viewer/viewer.js';
 import { machines } from '../machine/machineStore.js';
 import { MachineModel } from '../machine/machineModel.js';
-import { defaultMachine, normalizeMachine, placeTable, checkMachine, machineSummary } from '../machine/machine.js';
+import {
+  defaultMachine, normalizeMachine, placeTable, checkMachine, machineSummary, modelPose, originFront,
+} from '../machine/machine.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
 import { createMachineForm } from './machineForm.js';
 
@@ -234,7 +236,8 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
     model = new MachineModel(normalizeMachine(structuredClone(editor.draft)));
     viewer.scene.add(model.root);
     await model.ready;
-    model.setPose(testPose);
+    model.setPose(modelPose(model.machine, testPose));
+    viewer.setMachineFront(originFront(model.machine));
     if (firstFit) {
       viewer.setView('iso', model.bounds());
       firstFit = false;
@@ -265,7 +268,7 @@ export function createMachinePage({ listEl, formEl, viewEl, axesEl, onUse }) {
           testPose.v = testPose.y;
         }
         valueEl.textContent = slider.value;
-        if (model) model.setPose(testPose);
+        if (model) model.setPose(modelPose(model.machine, testPose));
       });
       axesEl.append(h('label', { class: 'axis-slider' }, h('b', {}, label), slider, valueEl));
     }

@@ -1,7 +1,7 @@
 // Génération du G-code (FluidNC / GRBL) à partir de la trajectoire calculée (path.js).
 // Chaque ligne garde l'intervalle de temps de simulation qu'elle couvre : la page G-code
 // fait défiler le code en même temps que la machine, et permet le pas à pas.
-import { heatGcode, CONTROLLERS } from '../machine/machine.js';
+import { heatGcode, CONTROLLERS, wireAxes, carriagesSwapped, originFront } from '../machine/machine.js';
 import { formatDuration } from '../core/format.js';
 
 /** Nombre pour le G-code : arrondi à `decimals` chiffres, sans zéros inutiles ni « -0 ». */
@@ -43,7 +43,11 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   const fourAxes = machine.type !== '2axes';
   // Broche rotative (tournage) : angle en degrés sur son axe, sens inversé au besoin
   const lathe = path.mode === 'rotary' && machine.type === '5axes';
-  const spindleSign = lathe && machine.spindle.invert ? -1 : 1;
+  // Origine devant l'opérateur : les chariots sont échangés (voir machine.js), ce qui inverse aussi le
+  // sens de rotation vu par la pièce
+  const swapped = carriagesSwapped(machine);
+  const spindleSign = (lathe && machine.spindle.invert ? -1 : 1) * (lathe && swapped ? -1 : 1);
+  const ends = wireAxes(machine);
   const heat = heatGcode(machine, material.heat);
 
   const lines = [];
@@ -53,8 +57,13 @@ export function generateGcode(path, machine, { name = 'pièce', decimals = 3, mi
   };
 
   const coords = (frame) => {
-    let text = `${axes.x}${num(frame.L.x, decimals)} ${axes.y}${num(frame.L.y, decimals)}`;
-    if (fourAxes) text += ` ${axes.u}${num(frame.R.x, decimals)} ${axes.v}${num(frame.R.y, decimals)}`;
+    // Position de chaque axe moteur : bout W = 0 du fil (L) et bout W = span (R). Machine 2 axes : les
+    // deux bouts ont les mêmes axes, c'est L qui compte (écrit en dernier).
+    const at = {
+      [ends.R.x]: frame.R.x, [ends.R.y]: frame.R.y, [ends.L.x]: frame.L.x, [ends.L.y]: frame.L.y,
+    };
+    let text = `${axes.x}${num(at.x, decimals)} ${axes.y}${num(at.y, decimals)}`;
+    if (fourAxes) text += ` ${axes.u}${num(at.u, decimals)} ${axes.v}${num(at.v, decimals)}`;
     if (lathe) text += ` ${machine.spindle.axis}${num(spindleSign * (frame.r || 0), decimals)}`;
     return text;
   };
@@ -134,6 +143,9 @@ function headerComments(path, machine, name, { fourAxes, lathe }) {
     `Coupe ${num(path.length, 1)} mm, durée ≈ ${formatDuration(path.duration)}`,
     'Origine : fil en X0 Y0 (prise d’origine faite avant de lancer)',
   ];
+  if (originFront(machine)) {
+    comments.push(`Origine devant l'operateur, chariot ${axes.x}${axes.y} a gauche${fourAxes ? `, ${axes.u}${axes.v} a droite` : ''}`);
+  }
   if (lathe) {
     const spindle = machine.spindle;
     comments.push(`Broche : bloc serre dans le mandrin (face a X${num(spindle.faceX, 1)}), axe le long de X a Y${num(spindle.axisY, 1)}, angle ${spindle.axis}0 au depart`);

@@ -73,8 +73,13 @@ const VIEW_DIRECTIONS = {
     dessous: [0, 0, -1],
   },
 };
+// Machine dont l'origine est devant l'opérateur : il regarde depuis X = 0, la machine est tournée d'un
+// demi-tour autour de la verticale.
+VIEW_DIRECTIONS.machineFront = Object.fromEntries(
+  Object.entries(VIEW_DIRECTIONS.machine).map(([name, [x, y, z]]) => [name, [-x, -y, z]]),
+);
 // Côté de la face (en x, y) : là où penchent les vues verticales, selon le mode de vue.
-const FRONT_SIDE = { piece: [0, -1], machine: [1, 0] };
+const FRONT_SIDE = { piece: [0, -1], machine: [1, 0], machineFront: [-1, 0] };
 
 /** Pas de grille « rond » (1, 2 ou 5 fois une puissance de dix) proche de `x`. */
 function niceStep(x) {
@@ -118,6 +123,7 @@ export class Viewer {
     this.buildGrid(DEFAULT_GRID_SIZE);
     this.buildAxesGizmo();
     this.viewMode = 'piece';
+    this.machineFront = false; // vues machine prises depuis X = 0 (origine devant l'opérateur)
     this.buildViewCube();
     settings.addEventListener('change', (e) => {
       if (e.detail.key === 'floorGrid' && this.grid) this.grid.visible = !!e.detail.value;
@@ -645,16 +651,39 @@ export class Viewer {
     this.buildViewCube();
   }
 
+  /**
+   * Pages machine : `front` vrai quand l'origine de la machine est devant l'opérateur. Les vues nommées et
+   * le cube sont alors pris depuis X = 0 ; la caméra fait le demi-tour si l'orientation change.
+   */
+  setMachineFront(front) {
+    front = !!front;
+    if (front === this.machineFront) return;
+    this.machineFront = front;
+    if (this.viewMode !== 'machine') return;
+    this.buildViewCube();
+    // Même cadrage, vu de l'autre côté : demi-tour de la caméra autour de la verticale de la cible
+    const target = this.controls.target;
+    const position = this.camera.position;
+    position.set(2 * target.x - position.x, 2 * target.y - position.y, position.z);
+    this.controls.update();
+  }
+
+  /** Clé des tables de vues selon le mode : 'piece', 'machine' ou 'machineFront'. */
+  viewKey() {
+    if (this.viewMode !== 'machine') return 'piece';
+    return this.machineFront ? 'machineFront' : 'machine';
+  }
+
   /** Direction (depuis la cible vers la caméra) d'une vue nommée ('iso', 'face', 'dessus'… ; 'iso' par défaut). */
   viewDir(name) {
-    const directions = this.viewMode === 'machine' ? VIEW_DIRECTIONS.machine : VIEW_DIRECTIONS.piece;
+    const directions = VIEW_DIRECTIONS[this.viewKey()];
     return this.tiltVertical([...(directions[name] || directions.iso)]);
   }
 
   /** Vue de dessus / dessous : très légère inclinaison vers la face, pour que la face soit en bas de l'écran. */
   tiltVertical(direction) {
     if (Math.abs(direction[0]) > 1e-9 || Math.abs(direction[1]) > 1e-9) return direction;
-    const front = this.viewMode === 'machine' ? FRONT_SIDE.machine : FRONT_SIDE.piece;
+    const front = FRONT_SIDE[this.viewKey()];
     return [front[0] * VERTICAL_TILT, front[1] * VERTICAL_TILT, direction[2]];
   }
 
@@ -698,8 +727,8 @@ export class Viewer {
       // Directions opposées : on passe par le dessus (ou par la face si l'on part du dessus ou du dessous)
       const middle = new THREE.Vector3(0, 0, 1);
       if (Math.abs(from.z) > 0.9) {
-        const machine = this.viewMode === 'machine';
-        middle.set(machine ? 1 : 0, machine ? 0 : -1, 0);
+        const front = FRONT_SIDE[this.viewKey()];
+        middle.set(front[0], front[1], 0);
       }
       return progress < 0.5
         ? from.clone().lerp(middle, progress * 2)
@@ -717,7 +746,7 @@ export class Viewer {
     if (this.cube) disposeViewCubeMesh(this.cube);
     this.cubeScene = this.cubeScene || new THREE.Scene();
     this.cubeScene.clear();
-    const cube = createViewCubeMesh(this.viewMode === 'machine', this.theme === THEMES.dark);
+    const cube = createViewCubeMesh(this.viewKey(), this.theme === THEMES.dark);
     this.cubeScene.add(cube);
     // Éclairage doux venant de la caméra du cube
     if (!this.cubeCamera) this.cubeCamera = createViewCubeCamera();

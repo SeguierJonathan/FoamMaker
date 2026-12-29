@@ -18,6 +18,7 @@ import { layoutJob } from '../cut/job.js';
 import { generateGcode, gcodeFileName } from '../cut/gcode.js';
 import { current } from '../cut/current.js';
 import { fluidnc } from '../machine/fluidnc.js';
+import { modelPose } from '../machine/machine.js';
 import {
   HOT_WIRE_COLOR, COLD_WIRE_COLOR, createMachineModelSlot, clearGroup, foamBlockMeshes,
 } from './machineScene.js';
@@ -159,7 +160,7 @@ export function createControlPage({ leftEl, viewEl, rightEl, onMachine }) {
     const x = position(m.axes.x);
     const y = position(m.axes.y);
     // Machine 2 axes : le chariot droit suit le gauche
-    model.setPose({ x, y, u: fourAxes ? position(m.axes.u) : x, v: fourAxes ? position(m.axes.v) : y });
+    model.setPose(modelPose(m, { x, y, u: fourAxes ? position(m.axes.u) : x, v: fourAxes ? position(m.axes.v) : y }));
     model.wire.material.color.set(status.spindle > 0 ? HOT_WIRE_COLOR : COLD_WIRE_COLOR);
   }
 

@@ -6,6 +6,7 @@ import { store } from '../core/store.js';
 import { pathSettings } from '../cut/path.js';
 import { applyPoint, invertRigid } from '../geometry/matrix.js';
 import { createSyncEditor } from './syncEditor.js';
+import { wireEnds } from '../machine/machine.js';
 import { numberField, toolSection, checkbox } from './cutSections.js';
 
 /** Pièces dont l'éditeur de points de synchronisation est ouvert (retenu tant que l'appli est ouverte). */
@@ -158,7 +159,8 @@ function yawField({ machine, cut, path, update }) {
  * Les points sont enregistrés dans le repère de la pièce ; l'éditeur les montre dans le repère des
  * nervures (profils vus dans l'axe du fil), d'où les changements de repère ci-dessous.
  */
-export function syncSection({ piece, path, renderTools }) {
+export function syncSection({ piece, machine, path, renderTools }) {
+  const sides = wireEnds(machine); // côté où l'opérateur voit chaque profil
   const sync = piece.sync || [];
   const toRibs = path.ends.matrix;          // repère de la pièce -> repère des nervures
   const fromRibs = invertRigid(toRibs);
@@ -187,7 +189,7 @@ export function syncSection({ piece, path, renderTools }) {
   });
   const editor = createSyncEditor({
     colors: SYNC_COLORS,
-    names: { A: 'profil gauche', B: 'profil droit' },
+    names: { A: `profil ${sides.L.side}`, B: `profil ${sides.R.side}` },
     onAdd: (pa, pb) => save([...sync, {
       a: applyPoint(fromRibs, [pa.x, wA, pa.y]),
       b: applyPoint(fromRibs, [pb.x, wB, pb.y]),
@@ -197,8 +199,8 @@ export function syncSection({ piece, path, renderTools }) {
   });
   body.push(
     h('div', { class: 'sync-legend' },
-      h('span', {}, h('i', { style: { background: SYNC_COLORS.A } }), 'gauche (X/Y)'),
-      h('span', {}, h('i', { style: { background: SYNC_COLORS.B } }), 'droit (U/V)'),
+      h('span', {}, h('i', { style: { background: SYNC_COLORS.A } }), `${sides.L.side} (${sides.L.letters})`),
+      h('span', {}, h('i', { style: { background: SYNC_COLORS.B } }), `${sides.R.side} (${sides.R.letters})`),
       h('span', {}, h('i', { class: 'thin' }), 'coupés ensemble')),
     editor.el);
   if (sync.length && path.mode === 'silhouette') {

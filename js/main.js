@@ -28,6 +28,7 @@ import { createAeroPage } from './ui/aeroPage.js';
 import { openSettingsDialog } from './ui/settingsDialog.js';
 import { openNewsDialog, showNewsIfUpdated } from './ui/newsDialog.js';
 import { machines } from './machine/machineStore.js';
+import { originFront } from './machine/machine.js';
 import { countOpenEdges } from './geometry/mesh.js';
 
 /** Pages de l'application : identifiant (aussi l'id de leur élément dans index.html) -> nom affiché. */
@@ -221,6 +222,15 @@ const aeroPage = createAeroPage({ leftEl: $('aero-left'), viewEl: $('aero-view')
 for (const pageViewer of [cutPage.viewer, machinePage.viewer, simPage.viewer, controlPage.viewer, toolsPage.viewer]) {
   pageViewer.setViewMode('machine');
 }
+// Origine devant l'opérateur : les vues machine sont prises depuis l'origine (la page Machine suit la
+// machine qu'elle affiche, voir machinePage.js)
+const followMachineOrigin = () => {
+  for (const pageViewer of [cutPage.viewer, simPage.viewer, controlPage.viewer, toolsPage.viewer]) {
+    pageViewer.setMachineFront(originFront(machines.current));
+  }
+};
+machines.addEventListener('change', followMachineOrigin);
+followMachineOrigin();
 
 // Boutons de vue (Iso, Face, Dessus…) et d'affichage de chaque page
 onClickAll('[data-tools-view]', (button) => toolsPage.setView(button.dataset.toolsView));

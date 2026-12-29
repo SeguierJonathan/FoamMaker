@@ -1,10 +1,12 @@
 // État de l'application : pièces, groupes, sélection, historique (annuler / rétablir).
 // Les maillages sont traités comme immuables : un instantané = des tableaux de références.
 //
-// Pièce  : { id, name, mesh, color, visible, groupId, source, cut, spars, sync }
+// Pièce  : { id, name, mesh, color, visible, groupId, source, cut, spars, sync, loft }
 //           cut = réglages de découpe (orientation, bloc, placement), voir cut/job.js
 //           spars = clés d'aile (tubes de carbone) traversant la pièce, voir cut/spars.js
 //           sync  = points de synchronisation entre les deux bouts (découpe 4 axes), voir geometry/sync.js
+//           loft  = profils et réglages du volume créé depuis des profils (null sinon), pour le modifier
+//                   ensuite ; loft.matrix suit les rotations et miroirs appliqués depuis, voir ui/loftDialog.js
 //          `source` = chemin d'origine dans le fichier importé (ex. "AVION / AILE"), à titre indicatif.
 // Groupe : { id, name, color } — regroupement choisi par l'utilisateur (aile, fuselage, dérive…).
 //
@@ -43,8 +45,9 @@ export function makePiece({
   cut = null,
   spars = [],
   sync = [],
+  loft = null,
 }) {
-  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut, spars, sync };
+  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut, spars, sync, loft };
 }
 
 /** Nouveau groupe ; sa couleur est la première de la palette que les groupes existants n'utilisent pas. */

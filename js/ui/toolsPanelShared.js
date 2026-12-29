@@ -27,8 +27,9 @@ const DEFAULT_MAX_LENGTH = 1000;
  * modification, les réglages ne peuvent donc pas vivre dans les champs).
  */
 export const params = {
-  // identifiant de l'outil déplié : 'cut', 'divide', 'spar', 'block', 'arrange', 'organize' ou null
-  open: 'cut',
+  // identifiant de l'outil déplié : 'cut', 'divide', 'spar', 'block', 'arrange', 'organize' ou null.
+  // Au départ, aucun : l'utilisateur ouvre l'outil qu'il veut (un plan de coupe affiché d'office surprend).
+  open: null,
   // Clé d'aile : axe du tube, position (pu, pv) sur les deux autres axes, étendue (mode, from, to),
   // calage sur la corde (pct, vert, end = extrémité de référence). `key` : sélection pour laquelle
   // ces réglages ont été faits.
