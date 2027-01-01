@@ -3,7 +3,7 @@
 import { h, icon, numberInput, fmt } from './dom.js';
 import { heatGcode } from '../machine/machine.js';
 import { materials } from '../cut/materials.js';
-import { layoutJob } from '../cut/job.js';
+import { layoutItem } from '../cut/items.js';
 import { fluidnc } from '../machine/fluidnc.js';
 import { axisIndex, hasRightCarriage, send, confirmSend, setZero, goZero } from './controlCommands.js';
 
@@ -25,7 +25,7 @@ const DEFAULT_HTTP_PORT = 80;   // le port n'est affiché que s'il est différen
  * @param {HTMLElement} leftEl
  * @param {object} page  ce que le panneau demande à la page
  * @param {() => object|null} page.machine  machine courante
- * @param {() => object|null} page.piece  pièce courante
+ * @param {() => object|null} page.piece  pièce ou bloc courant (cut/items.js)
  * @param {() => {host: string, port: number, storage: string}} page.connection  réglages de liaison
  * @param {() => void} page.onMachine  ouvre les réglages de la machine
  * @param {() => void} page.onToggleConnect  bouton Connecter / Déconnecter
@@ -102,7 +102,7 @@ export function createLeftPanel(leftEl, { machine, piece, connection, onMachine,
   /** Carte « Chauffe du fil » : allumer / couper à la main, à la puissance du matériau de la pièce. */
   function heatCard(m) {
     const currentPiece = piece();
-    const material = materials.resolve(currentPiece ? layoutJob(currentPiece, m).cut.materialId : null);
+    const material = materials.resolve(currentPiece ? layoutItem(currentPiece, m).cut.materialId : null);
     const percent = numberInput({ value: material.heat, step: 1, min: 0, max: 100, unit: '%' });
     return h('section', { class: 'card' },
       h('h2', {}, 'Chauffe du fil'),

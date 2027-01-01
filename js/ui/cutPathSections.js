@@ -8,6 +8,7 @@ import { applyPoint, invertRigid } from '../geometry/matrix.js';
 import { createSyncEditor } from './syncEditor.js';
 import { wireEnds } from '../machine/machine.js';
 import { numberField, toolSection, checkbox } from './cutSections.js';
+import { entryPicker } from './entryPicker.js';
 
 /** Pièces dont l'éditeur de points de synchronisation est ouvert (retenu tant que l'appli est ouverte). */
 const syncOpen = new Set();
@@ -109,8 +110,73 @@ export function pathSection(ctx) {
     numberField('Distance de départ hors du bloc', settings.lead,
       (v) => setPath({ lead: Math.max(0, v) }, 'Trajectoire', 'lead'),
       { hint: 'Le fil chauffe à cette distance du bloc avant d’entrer' }),
+    arcField(settings.arc, (v) => setPath({ arc: v }, 'Trajectoire', 'arc')),
     pathStats(path, true),
   );
+}
+
+/**
+ * Rayon des arcs d'entrée et de sortie tangents au contour (cut/pathLead.js). Pièce seule et bloc.
+ */
+export function arcField(value, onChange) {
+  return numberField('Arc d’entrée tangent (rayon)', value, (v) => onChange(Math.max(0, Math.min(20, v))),
+    { hint: 'Le fil rejoint le contour en arc de cercle, sans s’arrêter dessus : pas de creux au point d’entrée. 0 : il arrive droit.' });
+}
+
+/** Enregistre le point d'entrée d'une pièce (annulable). */
+function setEntry(pieceId, entry, label) {
+  store.updatePiece(pieceId, { entry }, label);
+}
+
+/** Point d'entrée du fil d'une pièce seule : choix sur son profil, avec les points d'accroche. */
+export function entrySection({ piece, path }) {
+  if (!path.entry) {
+    if (path.mode !== 'delta') return null;
+    return toolSection('Point d’entrée du fil', 'target',
+      h('p', { class: 'hint small' }, 'Mode Delta : le fil entre toujours par le bord d’attaque.'));
+  }
+  return toolSection('Point d’entrée du fil', 'target',
+    entryPicker({
+      info: path.entry,
+      entry: piece.entry,
+      auto: 'Le point le plus proche du côté d’entrée',
+      onSet: (entry, label) => setEntry(piece.id, entry, label),
+    }));
+}
+
+/** Pièce du bloc dont on règle le point d'entrée (retenue tant que l'appli est ouverte). */
+const blockEntryPiece = new Map();
+
+/** Point d'entrée de chaque pièce d'un bloc : choix de la pièce, puis du point sur son profil. */
+export function blockEntrySection({ block, path, renderTools }) {
+  const entries = path.entries || [];
+  if (!entries.length) return null;
+  let info = entries.find((e) => e.id === blockEntryPiece.get(block.id)) || entries[0];
+  const select = h('select', {}, ...entries.map((e, i) => h('option', { value: e.id, selected: e.id === info.id }, `${i + 1}. ${e.name}`)));
+  select.addEventListener('change', () => {
+    blockEntryPiece.set(block.id, Number(select.value));
+    renderTools();
+  });
+  const piece = store.get(info.id);
+  const applyAll = h('button', {
+    class: 'btn ghost small',
+    title: 'Le même choix pour toutes les pièces du bloc',
+    onclick: () => store.commit('Point d’entrée', () => {
+      const ids = new Set(entries.map((e) => e.id));
+      const value = piece.entry;
+      store.pieces = store.pieces.map((p) => (ids.has(p.id) ? { ...p, entry: Array.isArray(value) ? [...value] : value ?? null } : p));
+    }),
+  }, 'Appliquer à toutes les pièces du bloc');
+  return toolSection('Point d’entrée du fil', 'target',
+    h('label', { class: 'field' }, h('span', {}, 'Pièce (dans l’ordre de coupe)'), select),
+    entryPicker({
+      info,
+      entry: piece && piece.entry,
+      auto: 'Le point le plus haut de la pièce',
+      onSet: (entry, label) => setEntry(info.id, entry, label),
+    }),
+    entries.length > 1 ? applyAll : null,
+    h('p', { class: 'hint small' }, 'Dans un bloc, le fil arrive par le dessus : un point qu’il ne peut pas rejoindre sans traverser la pièce est remplacé par le point le plus haut (voir les vérifications).'));
 }
 
 // ---------------------------------------------------------------- rotation de l'aile à plat

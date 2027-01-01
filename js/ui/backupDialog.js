@@ -4,14 +4,15 @@ import { createDialogBackdrop } from './dialogBackdrop.js';
 import { downloadBlob } from '../io/stl.js';
 import { materials } from '../cut/materials.js';
 import { machines } from '../machine/machineStore.js';
+import { library } from '../io/library.js';
 import { askMaterialCopies } from './materialConflicts.js';
 import {
   BACKUP_EXT, BACKUP_PARTS, createBackup, readBackup, countReplaced, restoreBackup,
 } from '../io/backup.js';
 
-const PART_NAMES = { materials: 'Matériaux', machines: 'Machines', settings: 'Réglages du logiciel' };
+const PART_NAMES = { materials: 'Matériaux', machines: 'Machines', library: 'Bibliothèque de projets', settings: 'Réglages du logiciel' };
 /** Nom court, pour le fichier. */
-const PART_SLUGS = { materials: 'materiaux', machines: 'machines', settings: 'reglages' };
+const PART_SLUGS = { materials: 'materiaux', machines: 'machines', library: 'bibliotheque', settings: 'reglages' };
 const SETTINGS_HINT = 'Thème, vues 3D, options des outils et des fenêtres.';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -57,19 +58,22 @@ function openPartsDialog({ title, intro, rows, confirmLabel, onConfirm }) {
 export async function openExportDialog(checked = BACKUP_PARTS) {
   await machines.ready;
   const machineCount = machines.machines.length;
+  await library.load();
+  const projectCount = library.entries.length;
   const hints = {
     materials: plural(materials.list.length, 'matériau').replace('matériaus', 'matériaux'),
     machines: machineCount ? `${plural(machineCount, 'machine')}, avec les modèles 3D importés.` : 'Aucune machine enregistrée.',
+    library: projectCount ? plural(projectCount, 'projet') + '.' : 'Bibliothèque vide.',
     settings: SETTINGS_HINT,
   };
   openPartsDialog({
     title: 'Exporter',
-    intro: 'Choisis ce que tu veux mettre dans le fichier. Les projets s’enregistrent à part (.foam).',
+    intro: 'Choisis ce que tu veux mettre dans le fichier. Le projet ouvert s’enregistre à part (.foam).',
     rows: BACKUP_PARTS.map((part) => ({
       part,
       hint: hints[part],
       checked: checked.includes(part),
-      disabled: part === 'machines' && !machineCount,
+      disabled: (part === 'machines' && !machineCount) || (part === 'library' && !projectCount),
     })),
     confirmLabel: 'Exporter',
     onConfirm: async (parts) => {
@@ -98,6 +102,7 @@ export async function openImportDialog(file) {
   try {
     data = readBackup(await file.text());
     await machines.ready;
+    await library.load();
   } catch (e) {
     toast('Import impossible : ' + e.message, 'error', 7000);
     return;
@@ -105,7 +110,8 @@ export async function openImportDialog(file) {
   const replaced = countReplaced(data);
   const summary = (part) => {
     const total = data[part].list.length, updated = replaced[part];
-    const known = data[part].list.filter((item) => (part === 'materials' ? materials.get(item.id) : machines.get(item.machine.id))).length;
+    const isKnown = { materials: (item) => materials.get(item.id), machines: (item) => machines.get(item.machine.id), library: (item) => library.get(item.id) }[part];
+    const known = data[part].list.filter(isKnown).length;
     const added = total - known, same = known - updated;
     const names = data[part].list.map((item) => (item.machine || item).name).join(', ');
     const counts = [added ? `${added} à ajouter` : '', updated ? (part === 'materials' ? `${updated} avec d’autres réglages que les tiens` : `${updated} à remplacer`) : '',

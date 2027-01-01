@@ -9,6 +9,8 @@
 //                   ensuite ; loft.matrix suit les rotations et miroirs appliqués depuis, voir ui/loftDialog.js
 //          `source` = chemin d'origine dans le fichier importé (ex. "AVION / AILE"), à titre indicatif.
 // Groupe : { id, name, color } — regroupement choisi par l'utilisateur (aile, fuselage, dérive…).
+// Bloc   : plusieurs pièces rangées dans un même bloc de mousse et coupées à la suite (page Mise en bloc) ;
+//          { kind: 'block', id, name, color, members: [{ id, rotation, x, y }], ...réglages }, voir cut/blocks.js.
 //
 // Le magasin émet deux événements : « change » (pièces ou groupes modifiés ; detail : { label, load?,
 // undo?, redo? }) et « selection ».
@@ -46,8 +48,9 @@ export function makePiece({
   spars = [],
   sync = [],
   loft = null,
+  entry = null,
 }) {
-  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut, spars, sync, loft };
+  return { id: nextId++, name, mesh, color: color || nextColor(), source, groupId, visible, cut, spars, sync, loft, entry };
 }
 
 /** Nouveau groupe ; sa couleur est la première de la palette que les groupes existants n'utilisent pas. */
@@ -57,11 +60,20 @@ export function makeGroup({ name, color }, existing = []) {
   return { id: nextGroupId++, name, color: color || free || GROUP_PALETTE[existing.length % GROUP_PALETTE.length] };
 }
 
+/** Les blocs, sans les pièces de `block` dans les autres blocs (une pièce n'est que dans un bloc). */
+function withoutOthers(block, blocks) {
+  const ids = new Set(block.members.map((m) => m.id));
+  return blocks.map((b) => (b.id === block.id || !b.members.some((m) => ids.has(m.id))
+    ? b
+    : { ...b, members: b.members.filter((m) => !ids.has(m.id)) }));
+}
+
 class Store extends EventTarget {
   constructor() {
     super();
     this.pieces = [];
     this.groups = [];
+    this.blocks = [];
     this.selection = new Set();
     this.undoStack = [];
     this.redoStack = [];
@@ -72,9 +84,10 @@ class Store extends EventTarget {
   }
 
   /** Remplace tout le contenu (ouverture / nouveau projet) : l'historique repart de zéro. */
-  load(pieces, groups = []) {
+  load(pieces, groups = [], blocks = []) {
     this.pieces = pieces;
     this.groups = groups;
+    this.blocks = blocks;
     this.selection = new Set();
     this.undoStack = [];
     this.redoStack = [];
@@ -86,6 +99,7 @@ class Store extends EventTarget {
     return {
       pieces: this.pieces.map((p) => ({ ...p })),
       groups: this.groups.map((g) => ({ ...g })),
+      blocks: this.blocks.slice(), // les blocs sont remplacés, jamais modifiés sur place
       selection: [...this.selection],
     };
   }
@@ -93,6 +107,7 @@ class Store extends EventTarget {
   restore(s) {
     this.pieces = s.pieces;
     this.groups = s.groups;
+    this.blocks = s.blocks || [];
     this.selection = new Set(s.selection);
     this.cleanSelection();
   }
@@ -138,11 +153,16 @@ class Store extends EventTarget {
     return s.label;
   }
 
-  /** Retire de la sélection les pièces qui n'existent plus. */
+  /** Retire de la sélection (et des blocs) les pièces qui n'existent plus. */
   cleanSelection() {
     const ids = new Set(this.pieces.map((p) => p.id));
     for (const id of [...this.selection]) {
       if (!ids.has(id)) this.selection.delete(id);
+    }
+    if (this.blocks.some((b) => b.members.some((m) => !ids.has(m.id)))) {
+      this.blocks = this.blocks.map((b) => (b.members.every((m) => ids.has(m.id))
+        ? b
+        : { ...b, members: b.members.filter((m) => ids.has(m.id)) }));
     }
   }
 
@@ -164,10 +184,45 @@ class Store extends EventTarget {
     return this.pieces.filter((p) => p.groupId === id);
   }
 
+  block(id) {
+    return this.blocks.find((b) => b.id === id) || null;
+  }
+
+  /** Bloc qui contient la pièce, ou null. */
+  blockOf(pieceId) {
+    return this.blocks.find((b) => b.members.some((m) => m.id === pieceId)) || null;
+  }
+
+  // ---------------------------------------------------------------- blocs (Mise en bloc)
+
+  addBlock(block, label = 'Nouveau bloc') {
+    this.commit(label, () => {
+      this.blocks = [...withoutOthers(block, this.blocks), block];
+    });
+  }
+
+  /**
+   * Remplace un bloc par `next` (mêmes identifiant). Une pièce ne va que dans un bloc : celles que `next`
+   * contient sont retirées des autres blocs.
+   */
+  updateBlock(next, label = 'Mise en bloc', coalesceKey = null) {
+    this.commit(label, () => {
+      this.blocks = withoutOthers(next, this.blocks).map((b) => (b.id === next.id ? next : b));
+    }, coalesceKey);
+  }
+
+  removeBlock(id, label = 'Supprimer le bloc') {
+    this.commit(label, () => {
+      this.blocks = this.blocks.filter((b) => b.id !== id);
+    });
+  }
+
   // ---------------------------------------------------------------- pièces
 
-  addPieces(pieces, label = 'Import') {
+  addPieces(pieces, label = 'Import', newGroups = [], newBlocks = []) {
     this.commit(label, () => {
+      if (newGroups.length) this.groups = [...this.groups, ...newGroups];
+      if (newBlocks.length) this.blocks = [...this.blocks, ...newBlocks];
       this.pieces.push(...pieces);
       this.selection = new Set(pieces.map((p) => p.id));
     });

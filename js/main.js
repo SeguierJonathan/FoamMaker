@@ -20,8 +20,11 @@ import { createCutPage } from './ui/cutPage.js';
 import { createMachinePage } from './ui/machinePage.js';
 import { createMaterialsPage } from './ui/materialsPage.js';
 import { openImportDialog } from './ui/backupDialog.js';
+import { openLibraryDialog } from './ui/libraryDialog.js';
 import { BACKUP_EXT } from './io/backup.js';
 import { createSimPage } from './ui/simPage.js';
+import { createNestPage } from './ui/nestPage.js';
+import { current } from './cut/current.js';
 import { createControlPage } from './ui/controlPage.js';
 import { createToolsPage } from './ui/toolsPage.js';
 import { createAeroPage } from './ui/aeroPage.js';
@@ -34,6 +37,7 @@ import { countOpenEdges } from './geometry/mesh.js';
 /** Pages de l'application : identifiant (aussi l'id de leur élément dans index.html) -> nom affiché. */
 const PAGE_TITLES = {
   prep: 'Préparation',
+  nest: 'Mise en bloc',
   cut: 'Découpe',
   sim: 'Simulation',
   control: 'Commande',
@@ -42,7 +46,7 @@ const PAGE_TITLES = {
   materials: 'Matériaux',
   aero: 'Soufflerie',
 };
-const PAGE_IDS = ['prep', 'cut', 'sim', 'control', 'outils', 'aero', 'machine', 'materials'];
+const PAGE_IDS = ['prep', 'nest', 'cut', 'sim', 'control', 'outils', 'aero', 'machine', 'materials'];
 /** Pages qui ne s'ouvrent pas sans machine enregistrée. */
 const PAGES_NEEDING_MACHINE = ['cut', 'sim', 'control', 'outils'];
 
@@ -170,6 +174,7 @@ async function showSection(name) {
   });
   perfTime('ouverture de la page', () => {
     if (name === 'cut') cutPage.open();
+    if (name === 'nest') nestPage.open();
     if (name === 'machine') machinePage.open();
     if (name === 'materials') materialsPage.open();
     if (name === 'sim') simPage.open();
@@ -201,12 +206,25 @@ const cutPage = createCutPage({
     toolsPanel.openTool('block');
     showSection('prep');
   },
+  // Pièce rangée dans un bloc de plusieurs pièces : page Mise en bloc, sur ce bloc
+  onNest: (id) => {
+    current.id = id;
+    showSection('nest');
+  },
+});
+const nestPage = createNestPage({
+  blocksEl: $('nest-blocks'),
+  piecesEl: $('nest-pieces'),
+  viewEl: $('nest-view'),
+  toolsEl: $('nest-tools'),
+  onCut: () => showSection('cut'),
 });
 const simPage = createSimPage({
   listEl: $('sim-list'),
   infoEl: $('sim-info'),
   viewEl: $('sim-view'),
   sideEl: $('sim-side'),
+  // Modifier : réglages de coupe de la pièce ou du bloc, dans Découpe
   onEdit: () => showSection('cut'),
 });
 const controlPage = createControlPage({
@@ -373,6 +391,19 @@ dropzone.querySelector('.dz-icon').append(icon('upload'));
 }));
 document.addEventListener('drop', (e) => {
   for (const file of e.dataTransfer.files) importFile(file);
+});
+
+// ------------------------------------------------------------ bibliothèque de projets
+$('btn-library').append(icon('library'));
+$('btn-library').addEventListener('click', () => openLibraryDialog(project));
+$('btn-library-import').prepend(icon('library'));
+$('btn-library-import').addEventListener('click', () => openLibraryDialog(project));
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'b' || document.querySelector('#modal-root > *, .modal-backdrop')) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  e.preventDefault();
+  openLibraryDialog(project);
 });
 
 $('btn-loft').prepend(icon('wing'));

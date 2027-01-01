@@ -143,8 +143,13 @@ function drawFace(face, side, sim, pose, passed) {
   drawBlock(view, block, path.material.color, rotary, pose);
 
   // Pièce (profil sans saignée)
-  const profile = rotary ? rotary.passes[passIndex].loop : side === 'a' ? path.profiles.A : path.profiles.B;
-  drawPieceProfile(view, profile, passed >= cutFrames.length);
+  if (path.loops) {
+    // Bloc de plusieurs pièces : chacune est libérée quand son contour est fini
+    for (const loop of path.loops) drawPieceProfile(view, side === 'a' ? loop.A : loop.B, passed >= loop.doneAt - path.cutStart);
+  } else {
+    const profile = rotary ? rotary.passes[passIndex].loop : side === 'a' ? path.profiles.A : path.profiles.B;
+    drawPieceProfile(view, profile, passed >= cutFrames.length);
+  }
 
   // Cycles de chauffe en indices de cutFrames : [début, fin[ ; en tournage, seulement la passe en cours
   const runs = path.cuts

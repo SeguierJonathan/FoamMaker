@@ -1,12 +1,13 @@
-// Page « Découpe » : choix de la machine et de la pièce, réglages de coupe de la pièce choisie
-// (panneau de droite) et vue 3D du bloc de mousse posé sur la machine.
+// Page « Découpe » : choix de la machine et de ce qu'on coupe (une pièce seule, ou un bloc de plusieurs
+// pièces rangé dans la page Mise en bloc), réglages de coupe (panneau de droite) et vue 3D du bloc de
+// mousse posé sur la machine.
 //
 // Le panneau de réglages est découpé en sections, une fonction par section :
 //   - cutSections.js     : en-tête, matériau, broche rotative, bloc, placement, clés d'aile, vérifications…
 //   - cutPathSections.js : trajectoire du fil, rotation de l'aile à plat, points de synchronisation
 //   - cutScene.js        : contenu de la vue 3D (bloc, pièce, tracé de la coupe)
 import * as THREE from 'three';
-import { h } from './dom.js';
+import { h, icon, fmt } from './dom.js';
 import { createDeferredQueue, deferredDot } from './deferred.js';
 import { perfTime } from '../core/perfLog.js';
 import { Viewer } from '../viewer/viewer.js';
@@ -18,11 +19,15 @@ import { materials } from '../cut/materials.js';
 import { computePath } from '../cut/path.js';
 import { current } from '../cut/current.js';
 import { cutSettings, layoutJob, worstLevel } from '../cut/job.js';
+import { itemById, layoutItem, itemPath, isBlock, cutItems } from '../cut/items.js';
+import { blockSettings } from '../cut/blocks.js';
 import {
   headerSection, materialSection, spindleSection, blockSection, placementSection, sparSection,
-  simulateCard, checksSection, groupApplyCard, resetCard, emptyCard,
+  simulateCard, checksSection, groupApplyCard, resetCard, emptyCard, toolSection, numberField,
 } from './cutSections.js';
-import { pathSection, rotaryPathSection, syncSection } from './cutPathSections.js';
+import {
+  pathSection, rotaryPathSection, syncSection, arcField, entrySection, blockEntrySection,
+} from './cutPathSections.js';
 import { clearScene, addPieceToScene } from './cutScene.js';
 
 /**
@@ -36,9 +41,10 @@ import { clearScene, addPieceToScene } from './cutScene.js';
  * @param {Function} options.onManageMachines  ouvre la page Machine
  * @param {Function} options.onSimulate        ouvre la simulation
  * @param {Function} [options.onEditBlock]     ouvre Préparation sur le bloc de la pièce (reçoit son id)
+ * @param {Function} [options.onNest]          ouvre la page Mise en bloc sur un bloc (reçoit son id) : rangement des pièces
  * @returns {{ open: Function, viewer: Viewer, setView: Function }}
  */
-export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMachines, onSimulate, onEditBlock }) {
+export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMachines, onSimulate, onEditBlock, onNest }) {
   const viewer = new Viewer(viewEl);
   let model = null;      // modèle 3D de la machine affichée
   let modelFor = null;   // identifiant + date de la machine affichée
@@ -47,7 +53,8 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
   let fitted = false;    // la vue a déjà été cadrée sur la machine
 
   const machine = () => machines.current;
-  const piece = () => store.get(current.id);
+  /** Pièce ou bloc choisi (voir cut/items.js). */
+  const piece = () => itemById(current.id);
 
   // ---------------------------------------------------------------- machine
 
@@ -104,13 +111,15 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     const currentMachine = machine();
     // État de chaque pièce (placement sur la machine) : calculé après l'affichage de la page
     const status = currentMachine
-      ? deferredDot(statusQueue, h, () => worstLevel(layoutJob(item, currentMachine).checks))
+      ? deferredDot(statusQueue, h, () => worstLevel(layoutItem(item, currentMachine).checks))
       : '';
     const row = h('li', { class: 'piece' + (indent ? ' indent' : '') + (item.id === current.id ? ' sel' : '') },
       h('span', { class: 'swatch', style: { background: item.color } }),
       h('div', { class: 'p-text' },
         h('div', { class: 'p-name' }, item.name),
-        h('div', { class: 'p-sub' }, item.cut ? 'réglée' : 'réglages par défaut')),
+        h('div', { class: 'p-sub' }, isBlock(item)
+          ? `bloc de ${item.members.length} pièce${item.members.length > 1 ? 's' : ''}`
+          : item.cut ? 'réglée' : 'réglages par défaut')),
       status);
     row.addEventListener('click', () => {
       current.id = item.id;
@@ -119,7 +128,10 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     return row;
   }
 
-  /** Liste des pièces, rangées par groupe puis « Sans groupe ». */
+  /**
+   * Liste : les blocs de plusieurs pièces d'abord (leurs pièces se coupent avec eux et ne sont pas
+   * proposées seules), puis les pièces rangées par groupe, puis « Sans groupe ».
+   */
   function renderList() {
     listEl.innerHTML = '';
     statusQueue.reset();
@@ -128,8 +140,17 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         'Aucune pièce : prépare d\'abord ton modèle dans la section 1.'));
       return;
     }
+    const { blocks, pieces: free } = cutItems();
+    if (blocks.length) {
+      listEl.append(h('li', { class: 'group-row static' },
+        h('span', { class: 'g-swatch empty' }),
+        h('span', { class: 'g-name' }, 'Blocs'),
+        h('span', { class: 'g-count' }, blocks.length)));
+      for (const item of blocks) listEl.append(pieceRow(item, true));
+    }
+    const freeIds = new Set(free.map((item) => item.id));
     for (const group of store.groups) {
-      const pieces = store.piecesOfGroup(group.id);
+      const pieces = store.piecesOfGroup(group.id).filter((item) => freeIds.has(item.id));
       if (!pieces.length) continue;
       listEl.append(h('li', { class: 'group-row static' },
         h('span', { class: 'g-swatch', style: { background: group.color } }),
@@ -137,14 +158,14 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
         h('span', { class: 'g-count' }, pieces.length)));
       for (const item of pieces) listEl.append(pieceRow(item, true));
     }
-    const loose = store.pieces.filter((item) => item.groupId === null);
-    if (loose.length && store.groups.length) {
+    const loose = free.filter((item) => item.groupId === null);
+    if (loose.length && (store.groups.length || blocks.length)) {
       listEl.append(h('li', { class: 'group-row static loose' },
         h('span', { class: 'g-swatch empty' }),
         h('span', { class: 'g-name' }, 'Sans groupe'),
         h('span', { class: 'g-count' }, loose.length)));
     }
-    for (const item of loose) listEl.append(pieceRow(item, store.groups.length > 0));
+    for (const item of loose) listEl.append(pieceRow(item, store.groups.length > 0 || blocks.length > 0));
   }
 
   // ---------------------------------------------------------------- réglages
@@ -202,6 +223,11 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
       toolsEl.append(emptyCard('Aucune machine : crée-la dans la page Machine.'));
       return;
     }
+    // Bloc de plusieurs pièces (rangé dans la page Mise en bloc) : ses propres réglages de coupe
+    if (isBlock(target)) {
+      buildBlockTools(target, currentMachine);
+      return;
+    }
     const job = layoutJob(target, currentMachine);
     // Tout ce dont les sections ont besoin ; `path` est ajouté plus bas, une fois calculé
     const ctx = {
@@ -228,12 +254,63 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     ctx.path = computePath(job, currentMachine, target.mesh);
     toolsEl.append(sparSection(ctx));
     toolsEl.append(rotary ? rotaryPathSection(ctx) : pathSection(ctx));
+    if (!rotary) {
+      const entry = entrySection(ctx);
+      if (entry) toolsEl.append(entry);
+    }
     // Points de synchronisation (4 axes) : tronçons de fuselage, couples de formes différentes
     if (!rotary && ctx.path.ends && currentMachine.type !== '2axes') toolsEl.append(syncSection(ctx));
     toolsEl.append(simulateCard(ctx));
     toolsEl.append(checksSection(ctx));
     if (ctx.group && store.piecesOfGroup(ctx.group.id).length > 1) toolsEl.append(groupApplyCard(ctx));
     if (target.cut) toolsEl.append(resetCard(ctx));
+  }
+
+  /**
+   * Modifie un bloc de plusieurs pièces : `mutator` reçoit une copie du bloc, dont les réglages de coupe
+   * (matériau, placement, trajectoire) sont à la racine.
+   */
+  function updateBlock(target, mutator, label, key) {
+    const next = structuredClone(target);
+    next.place = next.place || {};
+    mutator(next);
+    store.updateBlock(next, label, key ? `nest:${target.id}:${key}` : null);
+  }
+
+  /** Réglages de coupe d'un bloc : matériau, placement sur la table, trajectoire, vérifications. */
+  function buildBlockTools(target, currentMachine) {
+    const update = (mutator, label, key) => updateBlock(target, mutator, label, key);
+    const settings = blockSettings(target);
+    const rearrange = h('button', {
+      class: 'btn',
+      onclick: () => onNest && onNest(target.id),
+      title: 'Pièces du bloc, taille, espace entre les pièces, ordre de coupe',
+    }, icon('layers'), 'Modifier la mise en bloc');
+    if (!target.members.length) {
+      toolsEl.append(h('section', { class: 'card' }, h('h2', {}, target.name),
+        h('p', { class: 'hint' }, 'Bloc vide : range d’abord des pièces dedans (page Mise en bloc).'), rearrange));
+      return;
+    }
+    const job = layoutItem(target, currentMachine);
+    const [depth, length, height] = job.block.size;
+    const count = target.members.length;
+    toolsEl.append(h('div', { class: 'tool-head' },
+      h('div', { class: 'title' }, target.name),
+      h('div', { class: 'dims' }, `Bloc ${fmt(length)} × ${fmt(depth)} × ${fmt(height)} mm (fil × profondeur × hauteur)`),
+      h('div', { class: 'p-sub' }, `${count} pièce${count > 1 ? 's' : ''} coupée${count > 1 ? 's' : ''} à la suite`),
+      rearrange));
+    toolsEl.append(materialSection({ cut: settings, update }));
+    toolsEl.append(placementSection({ machine: currentMachine, cut: settings, job, update }));
+    const path = itemPath(target, job, currentMachine);
+    toolsEl.append(toolSection('Trajectoire', 'flame',
+      numberField('Distance d’entrée', settings.lead, (v) => update((next) => { next.lead = Math.max(2, v); }, 'Trajectoire', 'lead'),
+        { hint: 'Le fil part de devant le bloc, à cette distance' }),
+      arcField(settings.arc, (v) => update((next) => { next.arc = v; }, 'Trajectoire', 'arc')),
+      h('p', { class: 'hint small' }, 'Le fil entre par l’avant, passe entre les pièces (dans l’espace laissé entre elles) jusqu’au-dessus de chacune, en fait le tour, clés d’aile comprises, puis repart par le même chemin. Dans un bloc, l’arc est limité par l’espace entre les pièces.')));
+    const entry = blockEntrySection({ block: target, path, renderTools });
+    if (entry) toolsEl.append(entry);
+    toolsEl.append(simulateCard({ path, onSimulate }));
+    toolsEl.append(checksSection({ job, path }));
   }
 
   // ---------------------------------------------------------------- scène : bloc + pièce
@@ -245,7 +322,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     const currentMachine = machine();
     if (!currentMachine) return;
     if (model) model.setSpindleMounted(false);
-    if (target) addPieceToScene(scene, { piece: target, machine: currentMachine, model });
+    if (target && !(isBlock(target) && !target.members.length)) addPieceToScene(scene, { piece: target, machine: currentMachine, model });
     if (!fitted && model) {
       viewer.setView('iso', model.bounds());
       fitted = true;
@@ -254,7 +331,13 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
 
   /** Redessine toute la page (carte machine, liste, réglages, vue 3D). */
   function renderAll() {
-    if (!piece() && store.pieces.length) current.id = store.pieces[0].id;
+    // Pièce rangée dans un bloc (choisie dans Préparation) : c'est le bloc qu'on coupe
+    const nest = store.get(current.id) && store.blockOf(current.id);
+    if (nest) current.id = nest.id;
+    if (!piece() && store.pieces.length) {
+      const { blocks, pieces } = cutItems();
+      current.id = (pieces[0] || blocks[0] || store.pieces[0]).id;
+    }
     renderMachine();
     renderList();
     renderTools();
@@ -287,7 +370,7 @@ export function createCutPage({ machineEl, listEl, toolsEl, viewEl, onManageMach
     if (!model) return;
     const target = piece();
     if (name === 'bloc' && target) {
-      const block = layoutJob(target, machine()).block;
+      const block = layoutItem(target, machine()).block;
       const bounds = {
         min: block.min,
         max: block.max,

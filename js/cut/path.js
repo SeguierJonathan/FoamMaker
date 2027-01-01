@@ -15,6 +15,7 @@ import { perfActive, perfNote, perfAdd } from '../core/perfLog.js';
 import { materials } from './materials.js';
 import { buildWirePath } from './pathWire.js';
 import { buildRotaryPath } from './pathRotary.js';
+import { ARC_DEFAULT } from './pathLead.js';
 
 export { formatDuration } from '../core/format.js';
 export { rotaryLocal } from './pathRotary.js';
@@ -25,11 +26,12 @@ export { kerfBySpeed } from './pathProfiles.js';
  *  mode  : 'auto' | 'profiles' | 'delta' | 'silhouette' (« delta » n'est jamais choisi tout seul)
  *  lead  : distance d'entrée, hors du bloc (mm)
  *  entry : 'front' | 'back', côté du bloc par où le fil entre
+ *  arc   : rayon des arcs d'entrée et de sortie tangents au contour (mm), 0 : entrée directe (voir pathLead.js)
  *  split : fendre le bloc au point opposé à l'entrée (bord de fuite si entrée par l'avant) : le fil sort
  *          par la face opposée du bloc puis revient par sa saignée ; les dépouilles du dessus et du
  *          dessous sont séparées.
  */
-export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front', split: false };
+export const PATH_DEFAULTS = { mode: 'auto', lead: 10, entry: 'front', split: false, arc: ARC_DEFAULT };
 
 export function pathSettings(cut) {
   return { ...PATH_DEFAULTS, ...((cut && cut.path) || {}) };
@@ -41,7 +43,7 @@ const cache = new WeakMap();
 /** Tout ce dont dépend le résultat : si rien n'a changé, le calcul précédent est réutilisé. */
 function cacheKey(job, machine, material) {
   return JSON.stringify([
-    job.cut, job.block, job.shift, job.spars, job.sync, material,
+    job.cut, job.block, job.shift, job.spars, job.sync, job.entry, material,
     machine.id, machine.updatedAt, machine.span, machine.travel, machine.feed, machine.type, machine.table,
     machine.spindle,
   ]);

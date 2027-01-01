@@ -6,6 +6,7 @@
 // référencés par { offset, length } (en nombre d'éléments) depuis le JSON.
 
 import { numberSpars } from '../cut/spars.js';
+import { validEntry } from '../cut/pathLead.js';
 
 export const PROJECT_EXT = '.foam';
 const MAGIC = 'FMKP';
@@ -20,7 +21,9 @@ const isGzip = (bytes) => bytes[0] === 0x1f && bytes[1] === 0x8b;
 
 /**
  * Écrit un projet. Retourne un Blob (compressé si le navigateur le permet).
- * project : { name, groups:[{id,name,color}], pieces:[{name,color,source,groupId,visible,mesh}], view, data }
+ * project : { name, groups:[{id,name,color}], pieces:[{name,color,source,groupId,visible,mesh}], blocks, view, data }
+ * blocks : blocs de plusieurs pièces (page Mise en bloc) ; dans le fichier, leurs pièces sont désignées par
+ * leur rang dans `pieces` (members[].piece) et non par leur identifiant, propre à chaque session.
  * `data` est libre : chaque section y range ses réglages (découpe, G-code, machine…).
  */
 export async function encodeProject(project) {
@@ -50,6 +53,7 @@ export async function encodeProject(project) {
     view: project.view || null,
     data: project.data || {},
     groups: (project.groups || []).map((g) => ({ id: g.id, name: g.name, color: g.color })),
+    blocks: encodeBlocks(project.blocks || [], project.pieces),
     pieces: project.pieces.map((p) => ({
       name: p.name,
       color: p.color,
@@ -60,6 +64,7 @@ export async function encodeProject(project) {
       spars: p.spars || [],
       sync: p.sync || [],
       loft: p.loft || null,
+      entry: p.entry || null,
       positions: addArray(asFloat64(p.mesh.positions)),
       indices: addArray(asUint32(p.mesh.indices)),
     })),
@@ -120,6 +125,7 @@ export async function decodeProject(buffer) {
     spars: Array.isArray(p.spars) ? p.spars : [],
     sync: Array.isArray(p.sync) ? p.sync : [],
     loft: p.loft && p.loft.A && p.loft.B ? p.loft : null,
+    entry: validEntry(p.entry) ? p.entry : null,
     mesh: { positions: f64(p.positions), indices: u32(p.indices) },
   }));
 
@@ -129,6 +135,29 @@ export async function decodeProject(buffer) {
     data: json.data || {},
     savedAt: json.savedAt,
     groups: (json.groups || []).map((g) => ({ id: g.id, name: g.name, color: g.color })),
+    // Blocs : members[].piece = rang de la pièce dans `pieces` (l'appelant le remplace par l'identifiant)
+    blocks: Array.isArray(json.blocks) ? json.blocks.filter((b) => b && Array.isArray(b.members)) : [],
     pieces: numberSpars(pieces), // anciens projets : les clés d'aile reçoivent un numéro
   };
+}
+
+/** Blocs du projet, leurs pièces désignées par leur rang dans `pieces`. */
+function encodeBlocks(blocks, pieces) {
+  const rank = new Map(pieces.map((p, i) => [p.id, i]));
+  return blocks.map((block) => ({
+    ...block,
+    members: block.members.filter((m) => rank.has(m.id)).map(({ id, ...rest }) => ({ ...rest, piece: rank.get(id) })),
+  }));
+}
+
+/**
+ * Blocs d'un projet lu, reliés aux pièces recréées (`ids[rang]` = nouvel identifiant de la pièce, undefined
+ * si la pièce n'est pas reprise). Les blocs qui n'ont plus de pièce sont écartés.
+ */
+export function decodeBlocks(blocks, ids) {
+  return blocks.map((block) => ({
+    ...block,
+    kind: 'block',
+    members: block.members.filter((m) => ids[m.piece] != null).map(({ piece, ...rest }) => ({ ...rest, id: ids[piece] })),
+  })).filter((block) => block.members.length);
 }

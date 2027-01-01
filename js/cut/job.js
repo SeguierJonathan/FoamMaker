@@ -183,6 +183,7 @@ function layoutJobNow(piece, machine) {
     rib,
     spars: piece.spars || [],
     sync: piece.sync || [],
+    entry: piece.entry || null, // point d'entrée du fil choisi dans Préparation (pathLead.js)
     checks: checkJob(block, placed, machine, materials.resolve(cut.materialId)),
   };
 }
@@ -443,3 +444,6 @@ export function worstLevel(checks) {
   if (checks.some((c) => c.level === 'error')) return 'error';
   return checks.some((c) => c.level === 'warn') ? 'warn' : 'ok';
 }
+
+/** Contrôles de placement d'un bloc sur la machine (aussi pour les blocs de plusieurs pièces, cut/blocks.js). */
+export { checkJob as checkPlacement };

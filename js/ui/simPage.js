@@ -18,8 +18,9 @@ import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
 import { materials } from '../cut/materials.js';
-import { computePath, poseAt } from '../cut/path.js';
-import { layoutJob, worstLevel, cutSettings } from '../cut/job.js';
+import { poseAt } from '../cut/path.js';
+import { worstLevel, cutSettings } from '../cut/job.js';
+import { itemById, layoutItem, itemPath, isBlock, cutItems } from '../cut/items.js';
 import { realPiece } from '../cut/realPiece.js';
 import { current } from '../cut/current.js';
 import {
@@ -110,8 +111,9 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     return machines.current;
   }
 
+  /** Pièce ou bloc choisi (voir cut/items.js). */
   function piece() {
-    return store.get(current.id);
+    return itemById(current.id);
   }
 
   // ---------------------------------------------------------------- liste et résumé
@@ -124,8 +126,18 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       listEl.append(h('li', { class: 'list-empty' }, 'Aucune pièce à simuler.'));
       return;
     }
+    // Blocs de plusieurs pièces d'abord ; leurs pièces ne sont pas proposées seules
+    const { blocks, pieces: free } = cutItems();
+    if (blocks.length) {
+      listEl.append(h('li', { class: 'group-row static' },
+        h('span', { class: 'g-swatch empty' }),
+        h('span', { class: 'g-name' }, 'Blocs'),
+        h('span', { class: 'g-count' }, blocks.length)));
+      for (const block of blocks) listEl.append(pieceRow(block, true));
+    }
+    const freeIds = new Set(free.map((p) => p.id));
     for (const group of store.groups) {
-      const pieces = store.piecesOfGroup(group.id);
+      const pieces = store.piecesOfGroup(group.id).filter((p) => freeIds.has(p.id));
       if (!pieces.length) continue;
       listEl.append(h('li', { class: 'group-row static' },
         h('span', { class: 'g-swatch', style: { background: group.color } }),
@@ -133,14 +145,14 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
         h('span', { class: 'g-count' }, pieces.length)));
       for (const p of pieces) listEl.append(pieceRow(p, true));
     }
-    const loose = store.pieces.filter((p) => p.groupId === null);
-    if (loose.length && store.groups.length) {
+    const loose = free.filter((p) => p.groupId === null);
+    if (loose.length && (store.groups.length || blocks.length)) {
       listEl.append(h('li', { class: 'group-row static loose' },
         h('span', { class: 'g-swatch empty' }),
         h('span', { class: 'g-name' }, 'Sans groupe'),
         h('span', { class: 'g-count' }, loose.length)));
     }
-    for (const p of loose) listEl.append(pieceRow(p, store.groups.length > 0));
+    for (const p of loose) listEl.append(pieceRow(p, store.groups.length > 0 || blocks.length > 0));
   }
 
   /** Ligne d'une pièce dans la liste, avec sa pastille d'état. */
@@ -149,14 +161,16 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     // État de chaque pièce (trajectoire complète) : calculé après l'affichage de la page
     const dot = m
       ? deferredDot(statusQueue, h, () => {
-        const job = layoutJob(p, m);
-        const path = computePath(job, m, p.mesh);
+        const job = layoutItem(p, m);
+        const path = itemPath(p, job, m);
         return worstLevel([...job.checks, ...path.checks]);
       })
       : h('span', { class: 'status-dot ok' });
     const row = h('li', { class: 'piece' + (indent ? ' indent' : '') + (p.id === current.id ? ' sel' : '') },
       h('span', { class: 'swatch', style: { background: p.color } }),
-      h('div', { class: 'p-text' }, h('div', { class: 'p-name' }, p.name)),
+      h('div', { class: 'p-text' },
+        h('div', { class: 'p-name' }, p.name),
+        isBlock(p) ? h('div', { class: 'p-sub' }, `${p.members.length} pièce${p.members.length > 1 ? 's' : ''}`) : null),
       dot);
     row.addEventListener('click', () => {
       current.id = p.id;
@@ -178,7 +192,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       onCopy: () => {
         if (sim.gcode) copyGcode(sim.gcode.text);
       },
-      onSpindle: (on) => setSpindle(p, on),
+      onSpindle: isBlock(p) ? null : (on) => setSpindle(p, on),
     });
   }
 
@@ -205,8 +219,8 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       applySim();
       return;
     }
-    const job = layoutJob(p, m);
-    const path = computePath(job, m, p.mesh);
+    const job = layoutItem(p, m);
+    const path = itemPath(p, job, m);
     if (p.id !== sim.pieceId) {
       sim.pieceId = p.id;
       sim.time = 0;
@@ -225,7 +239,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
       job,
       path,
       blockColor: material.color,
-      pieceColor: (store.group(p.groupId) || p).color,
+      pieceColor: isBlock(p) ? p.color : (store.group(p.groupId) || p).color,
       showPiece: show.piece,
     });
 
@@ -378,7 +392,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
     if (!model) return;
     const p = piece();
     if (name === 'bloc' && p) {
-      const block = layoutJob(p, machine()).block;
+      const block = layoutItem(p, machine()).block;
       const blockBounds = { min: block.min, max: block.max, size: block.size, center: blockCenter(block) };
       viewer.setView('iso', blockBounds, model.bounds()); // grille à la taille de la machine
       return;
@@ -412,7 +426,7 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
   });
 
   function renderAll() {
-    if (!piece() && store.pieces.length) current.id = store.pieces[0].id;
+    if (!piece() && store.pieces.length) current.id = store.blocks.length ? store.blocks[0].id : store.pieces[0].id;
     perfTime('scène 3D de la page', renderScene);
     renderList();
     renderInfo();

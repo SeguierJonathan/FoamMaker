@@ -19,6 +19,7 @@ import { failedPath } from './pathResult.js';
 import { readEndProfiles, applyKerf, wingSweep, liftToMachine } from './pathProfiles.js';
 import { deltaProfiles, deltaOrder, squareCaps } from './pathDelta.js';
 import { travelOrder, findSlots, syncSlots, splitIndex, contourPoints } from './pathContour.js';
+import { entryIndex, entryInfo, leadArcs, crossesPair } from './pathLead.js';
 import { WireRecorder } from './wireRecorder.js';
 
 /**
@@ -118,26 +119,20 @@ export function buildWirePath(job, machine, material, settings, timed) {
   // ---------------------------------------------------------------- 3. contour
   const fromBack = settings.entry === 'back';
   const entrySign = fromBack ? -1 : 1;
-  const order = delta ? deltaOrder(delta, entrySign) : travelOrder(A, B, entrySign);
+  // Point d'entrée : choisi (Préparation, Découpe), sinon le bord d'attaque d'un profil d'aile, sinon le
+  // point le plus proche du côté d'entrée. Le mode Delta entre toujours par le bord d'attaque.
+  const entry = delta ? { index: -1, chosen: false } : entryIndex(A, B, job.matrix, job.entry);
+  if (delta && job.entry && job.entry !== 'le') {
+    checks.push({ level: 'warn', text: 'Mode Delta : le fil entre toujours par le bord d’attaque, le point d’entrée choisi n’est pas utilisé.' });
+  }
+  // Entrée par l'arrière sans point choisi : le point le plus en arrière, comme avant
+  if (fromBack && !entry.chosen) entry.index = -1;
+  const order = delta ? deltaOrder(delta, entrySign) : travelOrder(A, B, entrySign, entry.index);
+  const entryAt = delta ? null : entryInfo(A, B, order[0], job.matrix, (wA + wB) / 2);
   // Profils dans l'ordre du parcours (le dernier point referme sur le premier)
   let contourA = order.map((i) => A[i]), contourB = order.map((i) => B[i]);
-
-  // Départ hors du bloc, à la hauteur du point d'entrée
   const block = job.block;
   const startX = fromBack ? block.max[0] + settings.lead : block.min[0] - settings.lead;
-  const start = {
-    a: { x: startX, y: contourA[0].y, w: contourA[0].w },
-    b: { x: startX, y: contourB[0].y, w: contourB[0].w },
-    side: fromBack ? 'back' : 'front',
-  };
-
-  // Le fil passe au-dessus du bloc pour aller derrière (et revenir)
-  if (fromBack && block.max[2] + 2 > machine.travel.y) {
-    checks.push({
-      level: 'error',
-      text: 'Entrée par l’arrière : le fil ne peut pas passer au-dessus du bloc (course Y trop courte). Choisis l’entrée par l’avant.',
-    });
-  }
 
   // Clés d'aile : fente verticale depuis l'intrados ou l'extrados, coupée pendant le contour
   const slots = findSlots(holes, contourA, contourB, checks);
@@ -165,6 +160,19 @@ export function buildWirePath(job, machine, material, settings, timed) {
     });
   }
 
+  // Arrivée et départ tangents au contour, puis chemin jusqu'au départ hors du bloc
+  const safeY = Math.min(machine.travel.y, block.max[2] + 10);
+  const lead = approach(contourA, contourB, leadArcs(contourA, contourB, settings.arc), { startX, safeY, checks, direct: !!delta });
+  const start = { a: lead.start[0], b: lead.start[1], side: fromBack ? 'back' : 'front' };
+
+  // Le fil passe au-dessus du bloc pour aller derrière (et revenir)
+  if (fromBack && block.max[2] + 2 > machine.travel.y) {
+    checks.push({
+      level: 'error',
+      text: 'Entrée par l’arrière : le fil ne peut pas passer au-dessus du bloc (course Y trop courte). Choisis l’entrée par l’avant.',
+    });
+  }
+
   // ---------------------------------------------------------------- 4. déroulement
   const span = machine.span;
   const recorder = new WireRecorder({
@@ -173,14 +181,15 @@ export function buildWirePath(job, machine, material, settings, timed) {
     wB,
     feed,
     rapid: machine.feed.rapid,
-    safeY: Math.min(machine.travel.y, block.max[2] + 10),
+    safeY,
     preheat: material.preheat || 0,
   });
-  // Tour complet par le dessus, sortie par la saignée
-  const firstFrame = recorder.cycle(start, [...contour.points, [start.a, start.b]], null);
+  // Arrivée tangente, tour complet par le dessus, départ tangent et retour hors du bloc
+  const firstFrame = recorder.cycle(start, [...lead.before, ...contour.points, ...lead.after], null);
+  const contourFirst = firstFrame + 1 + lead.before.length; // image du point d'entrée
   for (const hole of contour.holes) {
     hole.cycle = 0;
-    hole.doneAt = firstFrame + 1 + hole.done; // image où le trou est fini
+    hole.doneAt = contourFirst + hole.done; // image où le trou est fini
   }
   recorder.goHome();
 
@@ -193,7 +202,7 @@ export function buildWirePath(job, machine, material, settings, timed) {
     frames, cuts, cutStart: cuts[0][0], cutEnd: cuts[cuts.length - 1][1],
     holes: contour.holes,
     contour: {
-      first: firstFrame + 1,
+      first: contourFirst,
       kinds: contour.kinds,
       ...(delta && { keep: contour.points.findIndex(([a]) => a === A[delta.leading]) }),
     },
@@ -203,7 +212,57 @@ export function buildWirePath(job, machine, material, settings, timed) {
     // Profils des deux bouts en correspondance, dans le repère des nervures (points de synchronisation)
     ends: ruled ? { A: ruled.A, B: ruled.B, matrix: frameMatrix, wA: faceA, wB: faceB } : null,
     synced, sweep, yaw: rib ? rib.yaw : 0,
+    // Choix du point d'entrée sur le profil (page Découpe) : profil moyen, points d'accroche
+    entry: entryAt,
   };
+}
+
+/**
+ * Chemin du fil entre le départ hors du bloc et le contour (ordonné depuis le point d'entrée) : arc
+ * d'entrée s'il y en a un ; à la fin, arc de sortie puis retour au départ. Le fil arrive à
+ * l'horizontale, à la hauteur de l'entrée ; si la pièce est sur ce chemin (point d'entrée sur le
+ * dessus…), il passe au-dessus du bloc et descend.
+ * Mode Delta (direct) : toujours à l'horizontale (ses profils ont des bouts carrés qui vont jusqu'au bloc).
+ * @returns {{start: Array, before: Array<[a, b]>, after: Array<[a, b]>}}  start : départ [a, b] hors du bloc
+ */
+function approach(A, B, arcs, { startX, safeY, checks, direct }) {
+  const entry = [A[0], B[0]];
+  const first = arcs ? arcs.into[0] : entry;
+  const last = arcs ? arcs.out[arcs.out.length - 1] : entry;
+  const side = (pair) => pair.map((p) => ({ x: startX, y: p.y, w: p.w }));
+  const above = (pair) => pair.map((p) => ({ x: p.x, y: safeY, w: p.w }));
+  const clear = (from, to) => direct || !crossesPair(from, to, A, B);
+  let warned = false;
+  const blocked = () => !warned && (warned = true) && checks.push({
+    level: 'error',
+    text: 'Le fil ne peut pas rejoindre le point d’entrée sans traverser la pièce, ni par le côté ni par le dessus : choisis un autre point d’entrée (Préparation).',
+  });
+
+  let start = side(first);
+  const before = [];
+  if (!clear(start, first)) {
+    if (clear(above(first), first)) {
+      start = side(above(first));
+      before.push(above(first)); // au-dessus du point d'entrée, puis descente
+    } else {
+      blocked();
+    }
+  }
+  if (arcs) before.push(...arcs.into);
+
+  const after = arcs ? [...arcs.out] : [];
+  if (clear(last, side(last))) {
+    after.push(side(last));
+  } else if (clear(last, above(last))) {
+    after.push(above(last), side(above(last)));
+  } else {
+    after.push(side(last));
+    blocked();
+  }
+  const end = after[after.length - 1];
+  const same = (p, q) => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
+  if (!same(end[0], start[0]) || !same(end[1], start[1])) after.push(start);
+  return { start, before, after };
 }
 
 function notRuledWarning(dev, synced) {

@@ -2,7 +2,7 @@
 import { makePiece, nextColor } from './store.js';
 import { transformSpars, mergeSpars } from '../cut/spars.js';
 import { transformSync } from '../geometry/sync.js';
-import { multiply } from '../geometry/matrix.js';
+import { multiply, applyPoint } from '../geometry/matrix.js';
 import { splitByPlane, sliceAlong } from '../geometry/split.js';
 import {
   splitConnected, mergeMeshes, weldMesh, transformMesh, boundsOfMany, computeBounds, countOpenEdges,
@@ -26,7 +26,17 @@ function childPiece(parent, mesh, name, first) {
     groupId: parent.groupId,
     cut: inheritCut(parent),
     spars: structuredClone(parent.spars || []),
+    entry: copyEntry(parent.entry), // le point d'entrée sert à tous les morceaux (vu dans l'axe du fil)
   });
+}
+
+/**
+ * Point d'entrée du fil (piece.entry, cut/pathLead.js) : un point du modèle suit la matrice `m` ; un
+ * point d'accroche (« bord d'attaque »…) se retrouve sur le contour et reste tel quel.
+ */
+function copyEntry(entry, m = null) {
+  if (Array.isArray(entry)) return m ? applyPoint(m, entry) : [...entry];
+  return entry || null;
 }
 
 export const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
@@ -156,6 +166,7 @@ export function mergePieces(pieces, name) {
     groupId: first.groupId,
     cut: inheritCut(first),
     spars: mergeSpars(pieces.map((p) => p.spars)),
+    entry: first.entry || null,
   });
 }
 
@@ -200,6 +211,7 @@ export function transformPieces(pieces, m) {
     spars: transformSpars(p.spars, m),
     sync: transformSync(p.sync, m),
     loft: followLoft(p.loft, m),
+    entry: copyEntry(p.entry, m),
   }));
 }
 
@@ -226,5 +238,6 @@ export function mirrorCopies(pieces, axis) {
     spars: transformSpars(transformSpars(p.spars, m, ids), t), // le miroir de la clé suit le miroir de l'aile
     sync: transformSync(transformSync(p.sync, m), t),
     loft: followLoft(followLoft(p.loft, m), t),
+    entry: copyEntry(copyEntry(p.entry, m), t),
   }));
 }

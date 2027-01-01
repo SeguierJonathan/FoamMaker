@@ -2,6 +2,38 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.13.0 — 1er janvier 2027
+
+### Mise en bloc (nouvelle page, étape 2)
+- **Plusieurs pièces dans un même bloc, coupées à la suite** : tranches de fuselage, couples, nervures… Crée un bloc (avec les pièces sélectionnées dans Préparation, ou vide), puis **coche les pièces à y mettre** (une case par groupe pour tout prendre d'un coup). Une pièce n'est que dans un bloc.
+- Le fil traverse le bloc dans son **épaisseur** (l'axe où les pièces sont le plus minces, ou celui que tu choisis) ; les pièces sont rangées dans le plan perpendiculaire au fil.
+- **Rangement automatique** par rangées, du haut vers le bas, les pièces couchées si elles sont moins hautes ainsi ; ou **manuel** : glisse les pièces dans la vue, **R** pour un quart de tour, **Suppr** pour retirer une pièce du bloc.
+- **Ordre de coupe** automatique (du haut vers le bas, puis de l'avant vers l'arrière) ou choisi à la main. Les numéros dans la vue montrent l'ordre.
+- **Bloc ajusté aux pièces** (profondeur maxi des rangées) ou **bloc dont tu disposes** (ses dimensions), avec les marges et l'espace entre les pièces.
+- **Un seul programme** : le fil entre par l'avant, passe entre les pièces jusqu'au-dessus de chacune (plus court chemin), en fait le tour et repart par le même chemin, sans jamais traverser une autre pièce. La vue montre son trajet.
+- Les **trous des clés d'aile** sont coupés aussi dans un bloc (fente par l'intrados ou l'extrados, comme pour une pièce seule).
+- Les étapes se suivent : **Mise en bloc** range les pièces, puis **« Passer à la découpe »** : dans **Découpe**, le bloc apparaît dans la liste (rubrique « Blocs ») avec son matériau, son placement sur la table, sa trajectoire et ses vérifications, comme une pièce seule. Ses pièces ne sont plus proposées seules.
+- Le bloc se **simule** comme une pièce (Simulation et G-code, Commande) : la vue en bout montre chaque pièce libérée à son tour. « Modifier » ramène à Découpe.
+- Les blocs sont enregistrés dans le projet `.foam`.
+
+### Point d'entrée et entrée tangente
+- **Entrée au bord d'attaque par défaut** : un profil d'aile est reconnu (pièce allongée, bord de fuite fin) et le fil entre par son bord d'attaque, même si l'aile est posée bord d'attaque vers l'arrière, et aussi dans un bloc. Les autres pièces entrent par leur point le plus en avant (le plus haut dans un bloc).
+- **Point d'entrée dans Découpe** : le profil est dessiné tel que le fil le voit ; clique dessus pour choisir le point d'entrée. **Points d'accroche** : bord d'attaque, bord de fuite, dessus, dessous, avant, arrière (boutons, ou ronds sur le dessin) ; ils se retrouvent sur le contour même si la pièce change de pose. Pour un bloc : choix pièce par pièce, ou le même pour toutes.
+- Aussi dans Préparation (outil **« Point d'entrée du fil »**) : points d'accroche, ou clic à l'endroit voulu sur la pièce. Le point suit les déplacements et les miroirs, et les morceaux d'une découpe en héritent ; avec plusieurs tranches sélectionnées, un seul clic sert à toutes (chacune entre au point de son contour le plus proche, vu dans l'axe du fil).
+- **Entrée tangente**, comme en découpe laser : le fil rejoint le contour par un quart de cercle et le quitte de même à la fin du tour, de l'autre côté du point d'entrée. Il ne s'arrête plus sur la pièce et n'y laisse pas de creux. Rayon réglable dans Découpe, pour une pièce comme pour un bloc (3 mm par défaut, 0 pour l'ancienne entrée droite).
+- Si le point d'entrée est sur le dessus de la pièce, le fil passe au-dessus du bloc et descend ; s'il n'est accessible ni par le côté ni par le dessus, un message le signale.
+
+### Bibliothèque de projets
+- **Range tes projets dans une bibliothèque** (bouton à côté d'« Enregistrer », ou **Ctrl+B**) pour les réutiliser : le projet ouvert (« Ranger le projet ouvert ») ou des fichiers `.foam` (bouton, ou glissés dans la fenêtre).
+- Pour chaque projet : vignette, groupes et pièces avec leurs dimensions. **Coche ce que tu veux reprendre** (un groupe entier, quelques pièces, ou tout) puis **« Ajouter au projet »** : ce sont des copies, avec leurs réglages, leurs matériaux et leurs blocs, posées à côté de tes pièces. Ton projet reste complet tout seul.
+- **Ouvrir**, **renommer**, **exporter** (.foam) ou **supprimer** un projet de la bibliothèque ; recherche par nom de projet ou de pièce.
+- La bibliothèque est gardée dans ce navigateur et part avec la **sauvegarde** (Paramètres → Exporter, case « Bibliothèque de projets »).
+
+### Commande
+- Choisir une autre pièce dans la liste de la page Commande la gardait bien : avant, on revenait toujours à la première pièce.
+
+### Affichage
+- Barre du haut plus compacte sur les écrans étroits (le nom du projet rétrécit d'abord).
 ## 1.12.0 — 29 décembre 2026
 
 ### Préparation

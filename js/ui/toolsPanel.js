@@ -11,6 +11,7 @@ import { cutBody, cutPreviewPlanes } from './toolsPanelCut.js';
 import { divideBody, dividePreviewPlanes } from './toolsPanelDivide.js';
 import { sparBody, sparTubes } from './toolsPanelSpar.js';
 import { blockBody, blockPreview } from './toolsPanelBlock.js';
+import { entryBody, entryMarkers, stopEntryPick } from './toolsPanelEntry.js';
 import { arrangeBody } from './toolsPanelArrange.js';
 import { organizeBody } from './toolsPanelOrganize.js';
 import { openLoftDialog } from './loftDialog.js';
@@ -79,7 +80,9 @@ export function createToolsPanel(root, viewer) {
     viewer.clearPlanes();
 
     if (!selection.length) {
+      stopEntryPick();
       viewer.setTubes(sparTubes());
+      viewer.setMarkers(entryMarkers());
       root.append(emptyCard());
       return;
     }
@@ -90,6 +93,7 @@ export function createToolsPanel(root, viewer) {
       tool('cut', 'slice', 'Couper par un plan', cutBody(selection, bounds, panel)),
       tool('divide', 'split', 'Diviser en tronçons', divideBody(selection, bounds, panel)),
       tool('spar', 'wing', 'Clé d’aile (tube de carbone)', sparBody(selection, bounds, panel)),
+      tool('entry', 'target', 'Point d’entrée du fil', entryBody(selection, panel)),
       tool('block', 'box', 'Bloc de matière', blockBody(selection)),
       tool('arrange', 'rotate', 'Orientation', arrangeBody(selection, bounds, panel)),
       tool('organize', 'layers', 'Organiser', organizeBody(selection)),
@@ -114,6 +118,7 @@ export function createToolsPanel(root, viewer) {
       } else if (params.open === id) {
         params.open = null;
       }
+      if (params.open !== 'entry') stopEntryPick();
       updatePreview();
     });
     return details;
@@ -124,6 +129,7 @@ export function createToolsPanel(root, viewer) {
     const selection = store.selected();
     viewer.clearPlanes();
     viewer.setTubes(sparTubes());
+    viewer.setMarkers(entryMarkers());
     if (!selection.length) return;
     const bounds = ops.selectionBounds(selection);
     const planeSize = Math.max(...bounds.size) * PLANE_SIZE_FACTOR + PLANE_SIZE_MARGIN;
@@ -144,7 +150,10 @@ export function createToolsPanel(root, viewer) {
   }
 
   store.addEventListener('change', rebuild);
-  store.addEventListener('selection', () => render());
+  store.addEventListener('selection', () => {
+    stopEntryPick(); // le point choisi irait à l'ancienne sélection
+    render();
+  });
   render();
   return { render, openTool };
 }

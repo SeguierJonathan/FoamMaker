@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FoamMaker — Générateur G-code fil chaud</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=665795ff">
+  <link rel="stylesheet" href="css/style.css?v=5f83b09d">
   <script>
     // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
     (function () {
@@ -19,7 +19,7 @@
   <script>
     // Mise à jour automatique (site en ligne) : si une nouvelle version a été publiée, la page se recharge
     // d'elle-même en contournant le cache (comme Ctrl+F5). Numéro écrit par tools/stamp.mjs.
-    window.fmBuild = 'cbe1c58369';
+    window.fmBuild = '3fa4b8ac01';
     (function () {
       if (!/^https?:$/.test(location.protocol)) return; // application Windows : rien à faire
       var url = new URL(location.href);
@@ -51,23 +51,27 @@
         "./js/aero/lbm.js": "./js/aero/lbm.js?v=9366a1c4",
         "./js/aero/voxelize.js": "./js/aero/voxelize.js?v=4faaa72d",
         "./js/aero/wing3d.js": "./js/aero/wing3d.js?v=6d951b3e",
-        "./js/core/db.js": "./js/core/db.js?v=d488633b",
+        "./js/core/db.js": "./js/core/db.js?v=82801d36",
         "./js/core/format.js": "./js/core/format.js?v=73016159",
-        "./js/core/operations.js": "./js/core/operations.js?v=647657ba",
+        "./js/core/operations.js": "./js/core/operations.js?v=5841cdaf",
         "./js/core/perfLog.js": "./js/core/perfLog.js?v=33f48b0f",
         "./js/core/settings.js": "./js/core/settings.js?v=14869e96",
-        "./js/core/store.js": "./js/core/store.js?v=f72ef843",
+        "./js/core/store.js": "./js/core/store.js?v=ca9836df",
+        "./js/cut/blocks.js": "./js/cut/blocks.js?v=c21fc3e6",
         "./js/cut/current.js": "./js/cut/current.js?v=7f650325",
         "./js/cut/gcode.js": "./js/cut/gcode.js?v=862225f8",
-        "./js/cut/job.js": "./js/cut/job.js?v=27663e11",
+        "./js/cut/items.js": "./js/cut/items.js?v=af810a56",
+        "./js/cut/job.js": "./js/cut/job.js?v=71d16ed6",
         "./js/cut/materials.js": "./js/cut/materials.js?v=69576868",
-        "./js/cut/path.js": "./js/cut/path.js?v=77a02f62",
-        "./js/cut/pathContour.js": "./js/cut/pathContour.js?v=9464aa0f",
+        "./js/cut/path.js": "./js/cut/path.js?v=2cfd150d",
+        "./js/cut/pathBlock.js": "./js/cut/pathBlock.js?v=2187b603",
+        "./js/cut/pathContour.js": "./js/cut/pathContour.js?v=04d5ced3",
         "./js/cut/pathDelta.js": "./js/cut/pathDelta.js?v=e8c948f9",
+        "./js/cut/pathLead.js": "./js/cut/pathLead.js?v=9fcade54",
         "./js/cut/pathProfiles.js": "./js/cut/pathProfiles.js?v=b2e40351",
         "./js/cut/pathResult.js": "./js/cut/pathResult.js?v=e8fa1fb0",
         "./js/cut/pathRotary.js": "./js/cut/pathRotary.js?v=daf6f137",
-        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=209cccf5",
+        "./js/cut/pathWire.js": "./js/cut/pathWire.js?v=58111706",
         "./js/cut/realPiece.js": "./js/cut/realPiece.js?v=ad59c73f",
         "./js/cut/spars.js": "./js/cut/spars.js?v=016ca1a7",
         "./js/cut/wireRecorder.js": "./js/cut/wireRecorder.js?v=6cecbe8b",
@@ -79,18 +83,20 @@
         "./js/geometry/split.js": "./js/geometry/split.js?v=6079a663",
         "./js/geometry/sync.js": "./js/geometry/sync.js?v=3d4f97e1",
         "./js/io/airfoil.js": "./js/io/airfoil.js?v=aac7e848",
-        "./js/io/backup.js": "./js/io/backup.js?v=6932b4d6",
+        "./js/io/backup.js": "./js/io/backup.js?v=e28f756e",
         "./js/io/cad2d.js": "./js/io/cad2d.js?v=2dca28a6",
+        "./js/io/library.js": "./js/io/library.js?v=c88a5090",
         "./js/io/meshImport.js": "./js/io/meshImport.js?v=395c5807",
-        "./js/io/project.js": "./js/io/project.js?v=7925cffa",
+        "./js/io/project.js": "./js/io/project.js?v=ffa0b95f",
         "./js/io/step.js": "./js/io/step.js?v=e7401ac9",
         "./js/io/stl.js": "./js/io/stl.js?v=4e83ad3a",
+        "./js/io/thumbnail.js": "./js/io/thumbnail.js?v=7776d914",
         "./js/machine/fluidnc.js": "./js/machine/fluidnc.js?v=a1438cb8",
         "./js/machine/machine.js": "./js/machine/machine.js?v=5a213b08",
         "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=4c55e074",
         "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=dffc37bd",
         "./js/machine/tableRuler.js": "./js/machine/tableRuler.js?v=cc0b384b",
-        "./js/main.js": "./js/main.js?v=37e62671",
+        "./js/main.js": "./js/main.js?v=645c67e3",
         "./js/tools/toolPaths.js": "./js/tools/toolPaths.js?v=471db9b8",
         "./js/ui/aboutDialog.js": "./js/ui/aboutDialog.js?v=f079ef4a",
         "./js/ui/aeroChart.js": "./js/ui/aeroChart.js?v=38deda02",
@@ -98,19 +104,21 @@
         "./js/ui/aeroPlane.js": "./js/ui/aeroPlane.js?v=24287a1d",
         "./js/ui/aeroProfile.js": "./js/ui/aeroProfile.js?v=9734777f",
         "./js/ui/aeroTunnel.js": "./js/ui/aeroTunnel.js?v=55ea1e36",
-        "./js/ui/backupDialog.js": "./js/ui/backupDialog.js?v=2f7217e2",
+        "./js/ui/backupDialog.js": "./js/ui/backupDialog.js?v=cacdcce9",
         "./js/ui/controlCommands.js": "./js/ui/controlCommands.js?v=2cc44385",
-        "./js/ui/controlLeft.js": "./js/ui/controlLeft.js?v=d67adaf4",
-        "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=55d0c6f2",
-        "./js/ui/controlRight.js": "./js/ui/controlRight.js?v=e4aa8654",
-        "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=c89516e0",
-        "./js/ui/cutPathSections.js": "./js/ui/cutPathSections.js?v=15b9af1f",
-        "./js/ui/cutScene.js": "./js/ui/cutScene.js?v=565f7ae1",
+        "./js/ui/controlLeft.js": "./js/ui/controlLeft.js?v=c77e5feb",
+        "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=8203df12",
+        "./js/ui/controlRight.js": "./js/ui/controlRight.js?v=1d465aeb",
+        "./js/ui/cutPage.js": "./js/ui/cutPage.js?v=6eb28ae8",
+        "./js/ui/cutPathSections.js": "./js/ui/cutPathSections.js?v=a54fc097",
+        "./js/ui/cutScene.js": "./js/ui/cutScene.js?v=c9c7ffeb",
         "./js/ui/cutSections.js": "./js/ui/cutSections.js?v=ddf8a5b2",
         "./js/ui/deferred.js": "./js/ui/deferred.js?v=597be58e",
         "./js/ui/dialogBackdrop.js": "./js/ui/dialogBackdrop.js?v=edf27d3e",
         "./js/ui/dom.js": "./js/ui/dom.js?v=20562485",
-        "./js/ui/icons.js": "./js/ui/icons.js?v=541bcbfa",
+        "./js/ui/entryPicker.js": "./js/ui/entryPicker.js?v=fad182d3",
+        "./js/ui/icons.js": "./js/ui/icons.js?v=6d730a5f",
+        "./js/ui/libraryDialog.js": "./js/ui/libraryDialog.js?v=ecb9c4e8",
         "./js/ui/loftDialog.js": "./js/ui/loftDialog.js?v=b0e8f146",
         "./js/ui/machineForm.js": "./js/ui/machineForm.js?v=61994e79",
         "./js/ui/machineFormConnection.js": "./js/ui/machineFormConnection.js?v=36befc0c",
@@ -123,18 +131,19 @@
         "./js/ui/materialsDialog.js": "./js/ui/materialsDialog.js?v=66c1e523",
         "./js/ui/materialsManager.js": "./js/ui/materialsManager.js?v=77c48a52",
         "./js/ui/materialsPage.js": "./js/ui/materialsPage.js?v=d7f8273b",
+        "./js/ui/nestPage.js": "./js/ui/nestPage.js?v=ee6a2247",
         "./js/ui/newsDialog.js": "./js/ui/newsDialog.js?v=59f29522",
         "./js/ui/piecesPanel.js": "./js/ui/piecesPanel.js?v=0d681f97",
-        "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=e7451715",
-        "./js/ui/settingsDialog.js": "./js/ui/settingsDialog.js?v=f2365cc9",
+        "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=3949afb0",
+        "./js/ui/settingsDialog.js": "./js/ui/settingsDialog.js?v=67615591",
         "./js/ui/simCode.js": "./js/ui/simCode.js?v=03bc5831",
-        "./js/ui/simFaces.js": "./js/ui/simFaces.js?v=1fc634e6",
-        "./js/ui/simInfo.js": "./js/ui/simInfo.js?v=251b8e92",
-        "./js/ui/simPage.js": "./js/ui/simPage.js?v=34668d27",
+        "./js/ui/simFaces.js": "./js/ui/simFaces.js?v=d0169fa6",
+        "./js/ui/simInfo.js": "./js/ui/simInfo.js?v=54d6313d",
+        "./js/ui/simPage.js": "./js/ui/simPage.js?v=3228d0e6",
         "./js/ui/simReal.js": "./js/ui/simReal.js?v=bdaceb39",
         "./js/ui/simScene.js": "./js/ui/simScene.js?v=3b68ea99",
         "./js/ui/simSide.js": "./js/ui/simSide.js?v=62d953c2",
-        "./js/ui/sparView.js": "./js/ui/sparView.js?v=2cb6e06d",
+        "./js/ui/sparView.js": "./js/ui/sparView.js?v=9834095c",
         "./js/ui/syncEditor.js": "./js/ui/syncEditor.js?v=67b50d72",
         "./js/ui/theme.js": "./js/ui/theme.js?v=35865cf0",
         "./js/ui/toolsDress.js": "./js/ui/toolsDress.js?v=13d62692",
@@ -142,11 +151,12 @@
         "./js/ui/toolsHeat.js": "./js/ui/toolsHeat.js?v=ace074f1",
         "./js/ui/toolsKerf.js": "./js/ui/toolsKerf.js?v=f0f2bce9",
         "./js/ui/toolsPage.js": "./js/ui/toolsPage.js?v=16b55c13",
-        "./js/ui/toolsPanel.js": "./js/ui/toolsPanel.js?v=7463c99b",
+        "./js/ui/toolsPanel.js": "./js/ui/toolsPanel.js?v=1e5b655c",
         "./js/ui/toolsPanelArrange.js": "./js/ui/toolsPanelArrange.js?v=388385bb",
         "./js/ui/toolsPanelBlock.js": "./js/ui/toolsPanelBlock.js?v=74c4939d",
         "./js/ui/toolsPanelCut.js": "./js/ui/toolsPanelCut.js?v=60c5f285",
         "./js/ui/toolsPanelDivide.js": "./js/ui/toolsPanelDivide.js?v=6f2c340d",
+        "./js/ui/toolsPanelEntry.js": "./js/ui/toolsPanelEntry.js?v=ee7df772",
         "./js/ui/toolsPanelOrganize.js": "./js/ui/toolsPanelOrganize.js?v=ee092206",
         "./js/ui/toolsPanelShared.js": "./js/ui/toolsPanelShared.js?v=9c836054",
         "./js/ui/toolsPanelSpar.js": "./js/ui/toolsPanelSpar.js?v=58450714",
@@ -157,7 +167,7 @@
         "./js/viewer/axesGizmo.js": "./js/viewer/axesGizmo.js?v=6a1516c0",
         "./js/viewer/prewarm.js": "./js/viewer/prewarm.js?v=394ff318",
         "./js/viewer/viewCube.js": "./js/viewer/viewCube.js?v=12a3ba31",
-        "./js/viewer/viewer.js": "./js/viewer/viewer.js?v=ff2407a6"
+        "./js/viewer/viewer.js": "./js/viewer/viewer.js?v=e6439a17"
       }
     }
   </script>
@@ -166,19 +176,21 @@
   <header class="topbar">
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 5v14M18 5v14" /><path class="hot" d="M6 12c3-3 9 3 12 0" /></svg>
-      <span>Foam<b>Maker</b></span>
+      <span class="brand-name">Foam<b>Maker</b></span>
       <div class="project">
         <span class="project-name" id="project-name" title="Projet en cours">Sans titre</span>
         <button class="icon-btn" id="btn-new" title="Nouveau projet"></button>
         <button class="icon-btn" id="btn-open" title="Ouvrir un projet (Ctrl+O)"></button>
         <button class="icon-btn" id="btn-save" title="Enregistrer (Ctrl+S) — Maj+clic : enregistrer sous"></button>
+        <button class="icon-btn" id="btn-library" title="Bibliothèque de projets (Ctrl+B)"></button>
       </div>
     </div>
     <nav class="steps" id="steps">
       <button class="step active" data-step="prep"><span class="num">1</span>Préparation</button>
-      <button class="step" data-step="cut"><span class="num">2</span>Découpe</button>
-      <button class="step" data-step="sim"><span class="num">3</span>Simulation &amp; G-code</button>
-      <button class="step" data-step="control"><span class="num">4</span>Commande</button>
+      <button class="step" data-step="nest" title="Ranger plusieurs pièces dans un même bloc et les couper à la suite"><span class="num">2</span>Mise en bloc</button>
+      <button class="step" data-step="cut"><span class="num">3</span>Découpe</button>
+      <button class="step" data-step="sim"><span class="num">4</span>Simulation<span class="step-long">&amp; G-code</span></button>
+      <button class="step" data-step="control"><span class="num">5</span>Commande</button>
       <button class="step" data-step="outils"><span class="num">⚒</span>Outils</button>
       <button class="step" data-step="aero"><span class="num">∿</span>Soufflerie</button>
       <button class="step" data-step="machine"><span class="num">⚙</span>Machine</button>
@@ -218,6 +230,7 @@
           </label>
           <button class="btn ghost" id="btn-loft" title="Créer un volume depuis un ou deux profils (DXF, DWG, DAT, COR)">Profils → 3D</button>
         </div>
+        <button class="btn ghost block" id="btn-library-import" title="Reprendre un projet entier ou quelques pièces d'un projet rangé (Ctrl+B)">Depuis la bibliothèque</button>
       </section>
 
       <section class="card grow-card">
@@ -258,6 +271,15 @@
     </section>
 
     <aside class="panel right" id="tools"></aside>
+  </main>
+
+  <main class="workspace hidden" id="nest">
+    <aside class="panel left">
+      <section class="card" id="nest-blocks"></section>
+      <section class="card grow-card" id="nest-pieces"></section>
+    </aside>
+    <section class="viewport nest-view" id="nest-view"></section>
+    <aside class="panel right" id="nest-tools"></aside>
   </main>
 
   <main class="workspace hidden" id="cut">
@@ -400,6 +422,6 @@
   <div class="toasts" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script type="module" src="js/main.js?v=37e62671"></script>
+  <script type="module" src="js/main.js?v=645c67e3"></script>
 </body>
 </html>

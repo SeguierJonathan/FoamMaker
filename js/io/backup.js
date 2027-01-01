@@ -1,4 +1,4 @@
-// Sauvegarde FoamMaker (.fmbackup) : matériaux, machines (avec leurs fichiers 3D) et réglages du logiciel,
+// Sauvegarde FoamMaker (.fmbackup) : matériaux, machines (avec leurs fichiers 3D), bibliothèque de projets et réglages du logiciel,
 // au choix, dans un seul fichier JSON. Sert à changer d'ordinateur ou de navigateur, ou à partager.
 //
 // À l'import, un matériau ou une machine déjà présent (même identifiant) est remplacé ; les autres sont
@@ -6,6 +6,7 @@
 import { materials, sameSettings } from '../cut/materials.js';
 import { machines } from '../machine/machineStore.js';
 import { settings } from '../core/settings.js';
+import { library } from './library.js';
 
 export const BACKUP_EXT = 'fmbackup';
 const FORMAT = 'foammaker-backup';
@@ -24,7 +25,7 @@ const SETTING_KEYS = [
 ];
 
 /** Contenus possibles d'une sauvegarde. */
-export const BACKUP_PARTS = ['materials', 'machines', 'settings'];
+export const BACKUP_PARTS = ['materials', 'machines', 'library', 'settings'];
 
 /**
  * Fabrique le fichier.
@@ -42,6 +43,9 @@ export async function createBackup(parts) {
       list: await Promise.all(machines.machines.map((machine) => machines.packMachine(machine.id))),
       currentId: machines.currentId,
     };
+  }
+  if (parts.includes('library')) {
+    data.library = { list: await library.pack() };
   }
   if (parts.includes('settings')) {
     data.settings = {};
@@ -68,7 +72,8 @@ export function readBackup(text) {
   if (data.version > VERSION) throw new Error('cette sauvegarde vient d’une version plus récente de FoamMaker.');
   const isList = (part, valid) => !part || (Array.isArray(part.list) && part.list.every(valid));
   const valid = isList(data.materials, (m) => m && m.id && m.name)
-    && isList(data.machines, (m) => m && m.machine && m.machine.id && m.machine.name);
+    && isList(data.machines, (m) => m && m.machine && m.machine.id && m.machine.name)
+    && isList(data.library, (e) => e && e.id && e.name && typeof e.data === 'string' && e.summary);
   if (!valid) throw new Error('cette sauvegarde est incomplète.');
   return data;
 }
@@ -78,6 +83,7 @@ export function countReplaced(data) {
   return {
     materials: data.materials ? data.materials.list.filter((m) => materials.get(m.id) && !sameSettings(materials.get(m.id), m)).length : 0,
     machines: data.machines ? data.machines.list.filter((m) => machines.get(m.machine.id)).length : 0,
+    library: data.library ? data.library.list.filter((e) => library.get(e.id)).length : 0,
   };
 }
 
@@ -98,6 +104,9 @@ export async function restoreBackup(data, parts, copySource = null) {
     await machines.ready;
     for (const packed of data.machines.list) await machines.restoreMachine(packed);
     if (machines.get(data.machines.currentId)) machines.setCurrent(data.machines.currentId);
+  }
+  if (parts.includes('library') && data.library) {
+    for (const packed of data.library.list) await library.restore(packed);
   }
   if (!parts.includes('settings') || !data.settings) return { needsReload: false };
   for (const key of SETTING_KEYS) {

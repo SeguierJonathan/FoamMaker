@@ -23,13 +23,15 @@ function farthestIndex(A, B, direction, first) {
  * toujours par le dessus. Si le dessous était coupé en premier, la pièce s'affaisserait sur le fil et le
  * haut serait coupé de travers.
  * @param {number} entrySign  +1 : entrée par l'avant, -1 : par l'arrière
+ * @param {number} [chosen]  indice du point d'entrée choisi (Préparation), -1 : automatique
  * @returns {number[]} indices des points dans l'ordre, le premier répété à la fin pour refermer
  */
-export function travelOrder(A, B, entrySign) {
+export function travelOrder(A, B, entrySign, chosen = -1) {
   const n = A.length;
   const score = (i) => entrySign * (A[i].x + B[i].x);
   let entry = 0;
-  for (let i = 1; i < n; i++) if (score(i) < score(entry) - 1e-9) entry = i;
+  if (chosen >= 0 && chosen < n) entry = chosen;
+  else for (let i = 1; i < n; i++) if (score(i) < score(entry) - 1e-9) entry = i;
 
   // Hauteur moyenne des premiers points rencontrés dans chaque sens
   const look = Math.max(2, Math.round(n * 0.05));

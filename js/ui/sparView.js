@@ -23,7 +23,8 @@ export function sparMeshes(holes, wA, wB, segments = 40) {
     const positions = [];
     const indices = [];
     // Sommets : le contour de la face gauche (0 … count-1), puis celui de la face droite
-    for (const [outline, w] of [[outlineA, wA], [outlineB, wB]]) {
+    // Bloc de plusieurs pièces : chaque trou porte les faces de sa pièce
+    for (const [outline, w] of [[outlineA, hole.wA ?? wA], [outlineB, hole.wB ?? wB]]) {
       for (const point of outline) positions.push(point.x, w, point.y);
     }
     // Paroi : deux triangles entre chaque couple de points voisins des deux contours

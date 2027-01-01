@@ -4,9 +4,10 @@
 import { h, icon, toast, busy, choiceDialog } from './dom.js';
 import { materials } from '../cut/materials.js';
 import { store, makePiece, makeGroup } from '../core/store.js';
-import { encodeProject, decodeProject, PROJECT_EXT } from '../io/project.js';
+import { encodeProject, decodeProject, decodeBlocks, PROJECT_EXT } from '../io/project.js';
 import { downloadBlob, safeFileName } from '../io/stl.js';
 import { askMaterialCopies } from './materialConflicts.js';
+import { selectionBounds, transformPieces, translationMatrix } from '../core/operations.js';
 
 const FILE_TYPES = [{ description: 'Projet FoamMaker', accept: { 'application/x-foammaker': [PROJECT_EXT] } }];
 /** Le navigateur sait-il écrire dans un fichier choisi par l'utilisateur ? */
@@ -96,6 +97,18 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
     return materials.list.filter((material) => ids.has(material.id));
   }
 
+  /** Le projet ouvert, prêt à écrire dans un fichier .foam (Blob). */
+  function currentBlob() {
+    return encodeProject({
+      name: state.name,
+      pieces: store.pieces,
+      groups: store.groups,
+      blocks: store.blocks,
+      view: viewer.getCameraState(),
+      data: { ...state.data, materials: usedMaterials(), defaultMaterialId: materials.defaultId },
+    });
+  }
+
   /**
    * Écrit le projet dans son fichier ; demande où l'enregistrer la première fois ou pour « enregistrer
    * sous ». Rend false si l'utilisateur annule le choix du fichier.
@@ -131,13 +144,7 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
       return false;
     }
     try {
-      const blob = await busy('Enregistrement…', () => encodeProject({
-        name: state.name,
-        pieces: store.pieces,
-        groups: store.groups,
-        view: viewer.getCameraState(),
-        data: { ...state.data, materials: usedMaterials(), defaultMaterialId: materials.defaultId },
-      }));
+      const blob = await busy('Enregistrement…', currentBlob);
       if (canPickSaveFile) {
         if (!(await writeToPickedFile(blob, saveAs))) return false;
       } else {
@@ -186,7 +193,8 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
       ...piece,
       groupId: newGroupIds.has(piece.groupId) ? newGroupIds.get(piece.groupId) : null,
     }));
-    return { pieces, groups };
+    const blocks = decodeBlocks(project.blocks || [], pieces.map((piece) => piece.id));
+    return { pieces, groups, blocks };
   }
 
   /**
@@ -233,9 +241,9 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
     if (!confirmed && !(await confirmDiscard())) return;
     try {
       const project = await busy(`Ouverture de ${file.name}…`, async () => decodeProject(await file.arrayBuffer()));
-      const { pieces, groups } = rebuildContents(project);
+      const { pieces, groups, blocks } = rebuildContents(project);
       if (!(await importMaterials(project.data || {}, pieces, nameFromFile(file.name)))) return;
-      store.load(pieces, groups);
+      store.load(pieces, groups, blocks);
       Object.assign(state, { name: nameFromFile(file.name) || project.name, handle, data: project.data || {} });
       state.savedRevision = state.revision;
       refresh();
@@ -245,6 +253,67 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
       console.error(e);
       toast(`Ouverture de ${file.name} impossible : ${e.message}`, 'error', ERROR_TOAST_MS);
     }
+  }
+
+  /**
+   * Ajoute au projet ouvert des pièces d'un autre projet (bibliothèque) : ce sont des copies, avec leurs
+   * groupes, leurs réglages et leurs matériaux. Elles sont posées à côté des pièces déjà là (le long de X).
+   * @param {object} other  projet lu par decodeProject
+   * @param {number[]|null} indices  rangs des pièces à reprendre ; null : tout le projet
+   * @param {string} source  nom du projet d'origine (copies de matériaux, historique)
+   * @returns {Promise<number>}  nombre de pièces ajoutées (0 si l'utilisateur a annulé)
+   */
+  async function insertProject(other, indices, source) {
+    const ranks = other.pieces.map((_, i) => i).filter((i) => !indices || indices.includes(i));
+    let chosen = ranks.map((i) => other.pieces[i]);
+    if (!chosen.length) return 0;
+    chosen = chosen.map((piece) => ({ ...piece, cut: piece.cut ? structuredClone(piece.cut) : null }));
+    if (!(await importMaterials(other.data || {}, chosen, source))) return 0;
+
+    // Blocs communs : nouvel identifiant, sinon deux copies du même objet partageraient leur bloc
+    const sharedIds = new Map();
+    for (const { cut } of chosen) {
+      const shared = cut && cut.block && cut.block.shared;
+      if (!shared) continue;
+      if (!sharedIds.has(shared)) sharedIds.set(shared, 'b' + Date.now().toString(36) + sharedIds.size);
+      cut.block.shared = sharedIds.get(shared);
+    }
+
+    if (store.pieces.length) {
+      const here = selectionBounds(store.pieces);
+      const there = selectionBounds(chosen);
+      const gap = Math.max(20, there.size[0] * 0.1);
+      chosen = transformPieces(chosen, translationMatrix([here.max[0] + gap - there.min[0], 0, 0]));
+    }
+
+    const usedGroups = new Set(chosen.map((piece) => piece.groupId));
+    const newGroups = [];
+    const newGroupIds = new Map();
+    for (const savedGroup of other.groups) {
+      if (!usedGroups.has(savedGroup.id)) continue;
+      const existing = [...store.groups, ...newGroups];
+      const taken = (name) => existing.some((group) => group.name === name);
+      let name = savedGroup.name;
+      for (let n = 2; taken(name); n++) name = `${savedGroup.name} (${n})`;
+      const group = makeGroup({ ...savedGroup, name }, existing);
+      newGroups.push(group);
+      newGroupIds.set(savedGroup.id, group.id);
+    }
+    const pieces = chosen.map((piece) => makePiece({
+      ...piece,
+      groupId: newGroupIds.has(piece.groupId) ? newGroupIds.get(piece.groupId) : null,
+    }));
+    // Blocs de plusieurs pièces : repris avec les pièces choisies (nouvel identifiant, nom libre)
+    const ids = [];
+    ranks.forEach((rank, k) => { ids[rank] = pieces[k].id; });
+    const blocks = decodeBlocks(other.blocks || [], ids).map((block, k) => ({
+      ...block,
+      id: 'k' + Date.now().toString(36) + k,
+      name: store.blocks.some((b) => b.name === block.name) ? `${block.name} (${source})` : block.name,
+    }));
+    store.addPieces(pieces, `Bibliothèque : ${source}`, newGroups, blocks);
+    viewer.fit(getBounds());
+    return pieces.length;
   }
 
   newBtn.addEventListener('click', newProject);
@@ -275,6 +344,9 @@ export function createProjectMenu({ viewer, nameEl, newBtn, openBtn, saveBtn, ge
   return {
     openFile,
     save,
+    currentBlob,
+    insertProject,
+    confirmDiscard,
     newProject,
     get state() {
       return state;

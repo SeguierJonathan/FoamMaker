@@ -13,8 +13,7 @@ import { Viewer } from '../viewer/viewer.js';
 import { store } from '../core/store.js';
 import { machines } from '../machine/machineStore.js';
 import { materials } from '../cut/materials.js';
-import { computePath } from '../cut/path.js';
-import { layoutJob } from '../cut/job.js';
+import { itemById, layoutItem, itemPath } from '../cut/items.js';
 import { generateGcode, gcodeFileName } from '../cut/gcode.js';
 import { current } from '../cut/current.js';
 import { fluidnc } from '../machine/fluidnc.js';
@@ -56,7 +55,7 @@ export function createControlPage({ leftEl, viewEl, rightEl, onMachine }) {
   };
 
   const machine = () => machines.current;
-  const piece = () => store.get(current.id);
+  const piece = () => itemById(current.id); // pièce ou bloc (cut/items.js)
   const connection = () => machine()?.connection || DEFAULT_CONNECTION;
   const isShown = () => viewEl.offsetParent;
 
@@ -101,8 +100,8 @@ export function createControlPage({ leftEl, viewEl, rightEl, onMachine }) {
     const m = machine();
     state.program = null;
     if (p && m) {
-      const job = layoutJob(p, m);
-      const path = computePath(job, m, p.mesh);
+      const job = layoutItem(p, m);
+      const path = itemPath(p, job, m);
       const foam = foamBlockMeshes(job.block, {
         color: materials.resolve(job.cut.materialId).color,
         transparent: true,
@@ -325,7 +324,7 @@ export function createControlPage({ leftEl, viewEl, rightEl, onMachine }) {
   });
 
   function renderAll() {
-    if (!piece() && store.pieces.length) current.id = store.pieces[0].id;
+    if (!piece() && store.pieces.length) current.id = store.blocks.length ? store.blocks[0].id : store.pieces[0].id;
     renderScene();
     left.render();
     right.render();

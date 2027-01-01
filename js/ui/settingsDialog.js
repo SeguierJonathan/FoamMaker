@@ -52,7 +52,7 @@ export function openSettingsDialog() {
       toggle('tableRuler', 'Graduations sur le plateau', 'Quadrillage tous les centimètres et règles graduées au millimètre le long des bords avant et gauche, avec les centimètres écrits.'),
       settings.get('tableRuler') ? rulerOriginOptions() : null,
       h('h3', {}, 'Sauvegarde'),
-      h('p', { class: 'hint small' }, 'Matériaux, machines et réglages sont gardés dans ce navigateur. Exporte-les dans un fichier pour les mettre à l’abri, changer d’ordinateur ou les partager.'),
+      h('p', { class: 'hint small' }, 'Matériaux, machines, bibliothèque de projets et réglages sont gardés dans ce navigateur. Exporte-les dans un fichier pour les mettre à l’abri, changer d’ordinateur ou les partager.'),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn', onclick: () => leaveTo(() => openExportDialog()) }, icon('download'), 'Exporter…'),
         h('button', { class: 'btn', onclick: () => leaveTo(pickBackupFile) }, icon('folder'), 'Importer…')),

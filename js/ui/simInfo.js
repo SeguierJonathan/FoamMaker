@@ -59,7 +59,7 @@ function cutCard(path, machine, { onEdit, onSpindle }) {
         : `${path.kerf} mm`),
       fact('Chauffe', `${material.heat} %${preheatText}`),
       fact('Durée', formatDuration(path.duration))),
-    machine.type === '5axes' ? spindleField(path, onSpindle) : null,
+    machine.type === '5axes' && onSpindle ? spindleField(path, onSpindle) : null,
     h('button', { class: 'btn ghost block', onclick: onEdit }, 'Modifier les réglages'));
 }
 
@@ -70,6 +70,7 @@ function modeLabel(path) {
     return `Broche rotative (${passCount} passe${passCount > 1 ? 's' : ''})`;
   }
   if (path.mode === 'delta') return 'Delta (vitesses égales)';
+  if (path.mode === 'block') return 'Bloc de plusieurs pièces';
   return path.mode === 'profiles' ? 'Profils aux extrémités' : 'Silhouette';
 }
 

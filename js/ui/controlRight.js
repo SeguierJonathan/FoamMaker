@@ -4,6 +4,7 @@ import { h, icon, numberInput, fmt } from './dom.js';
 import { frNumber, formatDuration } from '../core/format.js';
 import { store } from '../core/store.js';
 import { current } from '../cut/current.js';
+import { cutItems } from '../cut/items.js';
 import { fluidnc } from '../machine/fluidnc.js';
 import { hasRightCarriage, send, jogMove } from './controlCommands.js';
 
@@ -176,10 +177,15 @@ export function createRightPanel(rightEl, state, page) {
 
   /** Liste déroulante des pièces ; en choisir une autre change la pièce courante de l'application. */
   function piecePicker() {
+    // Blocs de plusieurs pièces (page Mise en bloc), puis les pièces qui n'y sont pas
+    const { blocks, pieces } = cutItems();
+    const option = (item) => h('option', { value: item.id, selected: item.id === current.id }, item.name);
     const picker = h('select', {},
-      ...store.pieces.map((p) => h('option', { value: p.id, selected: p.id === current.id }, p.name)));
+      blocks.length ? h('optgroup', { label: 'Blocs' }, ...blocks.map(option)) : null,
+      ...(blocks.length ? [h('optgroup', { label: 'Pièces' }, ...pieces.map(option))] : pieces.map(option)));
     picker.addEventListener('change', () => {
-      current.id = picker.value;
+      // Les pièces ont un identifiant numérique, les blocs un identifiant texte (« k… »)
+      current.id = /^\d+$/.test(picker.value) ? Number(picker.value) : picker.value;
       page.onPieceChange();
     });
     return picker;

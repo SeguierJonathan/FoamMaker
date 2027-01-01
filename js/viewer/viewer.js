@@ -191,6 +191,8 @@ export class Viewer {
     this.scene.add(this.planes);
     this.tubes = new THREE.Group(); // tubes de carbone (clés d'aile)
     this.scene.add(this.tubes);
+    this.markers = new THREE.Group(); // repères (points d'entrée du fil)
+    this.scene.add(this.markers);
   }
 
   startRenderLoop() {
@@ -833,9 +835,50 @@ export class Viewer {
         }
         return;
       }
+      // Choix d'un point sur une pièce (outil « Point d'entrée ») : le clic ne change pas la sélection
+      if (this.pointPicker) {
+        this.pointPicker(this.pointAt(e.clientX, e.clientY), e);
+        return;
+      }
       if (!this.onPick) return;
       this.onPick(this.pieceIdAt(e.clientX, e.clientY), e);
     });
+  }
+
+  /**
+   * Le prochain clic dans la vue choisit un point sur une pièce : n({ id, point } | null, event).
+   * null : retour au clic normal (sélection).
+   */
+  setPointPicker(fn) {
+    this.pointPicker = fn;
+    this.renderer.domElement.style.cursor = fn ? 'crosshair' : '';
+  }
+
+  /** Pièce visible sous la souris et point touché (mm, repère des pièces), ou null. */
+  pointAt(clientX, clientY) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const targets = [...this.items.values()].filter((item) => item.mesh.visible).map((item) => item.mesh);
+    const hit = this.raycaster.intersectObjects(targets, false)[0];
+    return hit ? { id: hit.object.userData.pieceId, point: hit.point.toArray() } : null;
+  }
+
+  /** Repères ronds visibles à travers les pièces : [{ p: [x, y, z], r, color }] (mm). */
+  setMarkers(list) {
+    disposeChildren(this.markers);
+    for (const marker of list) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(marker.r, 20, 14),
+        new THREE.MeshBasicMaterial({ color: marker.color, transparent: true, opacity: 0.95, depthTest: false }),
+      );
+      mesh.position.set(...marker.p);
+      mesh.renderOrder = 9;
+      this.markers.add(mesh);
+    }
   }
 
   /** Identifiant de la pièce visible sous la souris (la plus proche de la caméra), ou null. */

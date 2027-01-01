@@ -1,8 +1,9 @@
-// Stockage persistant dans le navigateur (IndexedDB) : profils machine et fichiers 3D associés.
+// Stockage persistant dans le navigateur (IndexedDB) : profils machine et fichiers 3D associés,
+// bibliothèque de projets (voir io/library.js).
 // Les données restent d'un démarrage à l'autre, sur ce navigateur et ce poste.
 
 const DB_NAME = 'foammaker';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise = null;
 
 function open() {
@@ -13,6 +14,7 @@ function open() {
         const db = req.result;
         if (!db.objectStoreNames.contains('machines')) db.createObjectStore('machines', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('meshes')) db.createObjectStore('meshes', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('library')) db.createObjectStore('library', { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);

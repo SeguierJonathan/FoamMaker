@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { store } from '../core/store.js';
 import { materials } from '../cut/materials.js';
-import { computePath } from '../cut/path.js';
-import { layoutJob, worstLevel } from '../cut/job.js';
+import { worstLevel } from '../cut/job.js';
+import { layoutItem, itemPath, isBlock } from '../cut/items.js';
 import { sparMeshes } from './sparView.js';
 
 const ACCENT = '#f26b0f';            // couleur d'une pièce sans couleur propre
@@ -38,18 +38,18 @@ export function clearScene(scene) {
  *
  * @param {THREE.Group} scene
  * @param {object} context
- * @param {object} context.piece    pièce à afficher
+ * @param {object} context.piece    pièce ou bloc de plusieurs pièces (cut/items.js) à afficher
  * @param {object} context.machine  machine courante
  * @param {object|null} context.model  modèle 3D de la machine (MachineModel), s'il est chargé
  */
 export function addPieceToScene(scene, { piece, machine, model }) {
-  const job = layoutJob(piece, machine);
+  const job = layoutItem(piece, machine);
   if (model && job.rotary) model.setSpindleMounted(true);
   const { block, edges } = blockMeshes(job);
   scene.add(pieceMesh(job, piece), block, edges);
 
   // Trajectoire : profils suivis sur les deux faces de la pièce + mouvements des chariots
-  const path = computePath(job, machine, piece.mesh);
+  const path = itemPath(piece, job, machine);
   if (!path.frames.length) return;
   addCutTraces(scene, job, path);
   for (const mesh of sparMeshes(path.holes, path.faces.wA, path.faces.wB)) scene.add(mesh);
@@ -94,7 +94,7 @@ function pieceMesh(job, piece) {
   indexed.setIndex(new THREE.BufferAttribute(job.mesh.indices, 1));
   indexed.computeVertexNormals();
   const mesh = new THREE.Mesh(indexed.toNonIndexed(), new THREE.MeshStandardMaterial({
-    color: (store.group(piece.groupId) || piece).color || ACCENT,
+    color: (isBlock(piece) ? piece : store.group(piece.groupId) || piece).color || ACCENT,
     roughness: 0.6,
     side: THREE.DoubleSide,
   }));
