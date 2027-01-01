@@ -2,6 +2,11 @@
 
 Chaque mise à jour est décrite ici, la plus récente en premier. Ce fichier est aussi affiché dans l'application (bouton « Nouveautés » en haut à droite).
 
+## 1.13.1 — 1er janvier 2027
+
+### Simulation
+- **Lecture fluide** : la simulation saccadait, surtout avec un bloc de plusieurs pièces (plusieurs milliers de lignes de G-code). À chaque image, le navigateur refaisait la mise en page de toute la liste du G-code ; il ne met plus en page que les lignes visibles, et la position du fil, le compteur de lignes et les vues en bout ne touchent plus la page que si quelque chose change.
+
 ## 1.13.0 — 1er janvier 2027
 
 ### Mise en bloc (nouvelle page, étape 2)

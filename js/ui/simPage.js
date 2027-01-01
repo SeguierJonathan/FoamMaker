@@ -367,7 +367,8 @@ export function createSimPage({ listEl, infoEl, viewEl, sideEl, onEdit }) {
 
     showPlayIcon(sim.playing ? 'pause' : 'play');
     bar.slider.value = path.duration ? Math.round((sim.time / path.duration) * SLIDER_STEPS) : 0;
-    bar.time.textContent = `${formatDuration(sim.time)} / ${formatDuration(path.duration)}`;
+    const time = `${formatDuration(sim.time)} / ${formatDuration(path.duration)}`;
+    if (bar.time.textContent !== time) bar.time.textContent = time; // change une fois par seconde
     side.draw(pose, passed);
   }
 

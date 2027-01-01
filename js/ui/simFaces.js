@@ -52,7 +52,16 @@ export function createFaceViews(pane, sim, redraw) {
     h('span', {}, h('i', { class: 'lg done' }), 'coupé'));
   pane.append(legend, faceA.card, faceB.card);
 
-  const resizeObserver = new ResizeObserver(redraw);
+  // Taille affichée des vues : gardée ici quand elle change, pour ne pas la lire à chaque image (lire
+  // clientWidth après une modification de la page force le navigateur à recalculer toute la mise en page,
+  // liste du G-code comprise : la lecture saccadait)
+  const resizeObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const box = entry.contentRect;
+      canvasSize.set(entry.target, { width: Math.round(box.width), height: Math.round(box.height) });
+    }
+    redraw();
+  });
   resizeObserver.observe(faceA.canvas);
   resizeObserver.observe(faceB.canvas);
 
@@ -169,13 +178,29 @@ function drawFace(face, side, sim, pose, passed) {
   if (pose) drawWire(view, pose[side], pose.cut);
 }
 
+/** Taille affichée de chaque vue (px CSS), tenue à jour par l'observateur de taille de createFaceViews. */
+const canvasSize = new WeakMap();
+
+/** Taille affichée d'une vue : celle gardée, sinon lue une fois (avant le premier relevé de l'observateur). */
+function sizeOf(canvas) {
+  let size = canvasSize.get(canvas);
+  if (!size) {
+    size = { width: canvas.clientWidth, height: canvas.clientHeight };
+    if (size.width && size.height) canvasSize.set(canvas, size);
+  }
+  return size;
+}
+
 /** Donne à la zone de dessin une hauteur proportionnée au bloc. */
 function fitCanvasHeight(canvas, block) {
+  const size = sizeOf(canvas);
+  if (!size.width) return;
   const ratio = (block.size[2] + BLOCK_VERTICAL_MARGIN) / (block.size[0] + BLOCK_SIDE_MARGIN);
   const wanted = Math.round(
-    Math.max(CANVAS_MIN_HEIGHT, Math.min(CANVAS_MAX_HEIGHT, canvas.clientWidth * ratio + CANVAS_EXTRA_HEIGHT)),
+    Math.max(CANVAS_MIN_HEIGHT, Math.min(CANVAS_MAX_HEIGHT, size.width * ratio + CANVAS_EXTRA_HEIGHT)),
   );
-  if (Math.abs(canvas.clientHeight - wanted) > HEIGHT_TOLERANCE) canvas.style.height = wanted + 'px';
+  // Changer la hauteur relance l'observateur de taille, qui met la nouvelle taille à jour
+  if (Math.abs(size.height - wanted) > HEIGHT_TOLERANCE && canvas.style.height !== wanted + 'px') canvas.style.height = wanted + 'px';
 }
 
 /**
@@ -185,8 +210,7 @@ function fitCanvasHeight(canvas, block) {
  */
 function prepareCanvas(canvas) {
   const pixelRatio = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
+  const { width, height } = sizeOf(canvas);
   if (!width || !height) return null;
   if (canvas.width !== Math.round(width * pixelRatio) || canvas.height !== Math.round(height * pixelRatio)) {
     canvas.width = Math.round(width * pixelRatio);

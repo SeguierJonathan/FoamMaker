@@ -580,6 +580,11 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .gc-counter { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
 .gc-lines { position: relative; flex: 1; min-height: 160px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); font-family: var(--mono); font-size: 12px; line-height: 1.55; padding: 4px 0; }
 .gl { display: flex; gap: 10px; padding: 0 10px 0 0; cursor: pointer; white-space: pre; }
+/* Milliers de lignes : la liste est isolée du reste de la page (sa taille ne dépend pas de son contenu),
+   et le navigateur ne met en page que les lignes visibles. Sans ça, chaque chiffre de « Position du fil »
+   qui change pendant la lecture refaisait la mise en page de toute la liste : la simulation saccadait. */
+.gc-lines { contain: strict; }
+.gc-lines .gl { content-visibility: auto; contain-intrinsic-size: auto 18.6px; }
 .gl:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .gl .ln { flex: 0 0 44px; text-align: right; color: var(--muted); opacity: .6; user-select: none; }
 .gl .cm { color: var(--muted); }

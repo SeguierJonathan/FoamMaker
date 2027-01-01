@@ -67,19 +67,37 @@ function renderReadout(readout, machine, path, pose, time) {
   const oneDecimal = (value) => round(value, 1).toFixed(1);
   const phase = phaseLabel(path, pose, time);
   const hasRightCarriage = machine.type !== '2axes';
-  const axis = (letter, text) => h('span', {}, h('b', {}, letter), text);
   // Position de chaque axe moteur (origine devant l'opérateur : chariots échangés, voir machine.js)
   const motor = modelPose(machine, { x: pose.L.x, y: pose.L.y, u: pose.R.x, v: pose.R.y });
-  readout.innerHTML = '';
-  readout.append(
-    h('div', { class: 'phase ' + (phase === 'Coupe' || phase === 'Chauffe du fil' ? 'hot' : '') }, phase),
-    h('div', { class: 'axes-grid' },
-      axis(letters.x, oneDecimal(motor.x)),
-      axis(letters.y, oneDecimal(motor.y)),
-      hasRightCarriage ? axis(letters.u, oneDecimal(motor.u)) : null,
-      hasRightCarriage ? axis(letters.v, oneDecimal(motor.v)) : null,
-      path.mode === 'rotary' ? axis(machine.spindle.axis, oneDecimal(pose.r || 0) + '°') : null),
-  );
+  const rotary = path.mode === 'rotary';
+  const values = [
+    [letters.x, oneDecimal(motor.x)],
+    [letters.y, oneDecimal(motor.y)],
+    ...(hasRightCarriage ? [[letters.u, oneDecimal(motor.u)], [letters.v, oneDecimal(motor.v)]] : []),
+    ...(rotary ? [[machine.spindle.axis, oneDecimal(pose.r || 0) + '°']] : []),
+  ];
+  // La structure n'est refaite que si les axes changent ; à chaque image, seuls les textes changent
+  // (pas de nouveaux éléments dans la page pendant la lecture)
+  const shape = values.map(([letter]) => letter).join(',');
+  let els = readoutEls.get(readout);
+  if (!els || els.shape !== shape || !readout.contains(els.phase)) {
+    const texts = values.map(() => h('span'));
+    els = { shape, phase: h('div', { class: 'phase' }), texts };
+    readout.innerHTML = '';
+    readout.append(els.phase, h('div', { class: 'axes-grid' }, ...values.map(([letter], i) => h('span', {}, h('b', {}, letter), texts[i]))));
+    readoutEls.set(readout, els);
+  }
+  setText(els.phase, phase);
+  els.phase.classList.toggle('hot', phase === 'Coupe' || phase === 'Chauffe du fil');
+  values.forEach(([, text], i) => setText(els.texts[i], text));
+}
+
+/** Éléments de l'affichage de position, par zone d'affichage. */
+const readoutEls = new WeakMap();
+
+/** Change un texte seulement s'il est différent. */
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
 }
 
 /** Nom de l'étape de la découpe à la position `pose`. */

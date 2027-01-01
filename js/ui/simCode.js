@@ -61,8 +61,9 @@ export function createCodeList(pane, { goToLine, currentLine }) {
       return;
     }
     const index = currentLine();
-    counter.textContent = `ligne ${index + 1} / ${code.lines.length}`;
+    // Rien ne change tant que la ligne est la même : pas d'écriture dans la page à chaque image
     if (index === highlighted) return;
+    counter.textContent = `ligne ${index + 1} / ${code.lines.length}`;
     if (rows[highlighted]) rows[highlighted].classList.remove('cur');
     highlighted = index;
     const row = rows[index];
